@@ -93,6 +93,7 @@ func load(t testing.TB, q SQL, m *memory) {
 }
 
 func TestSQLMatchesReference(t *testing.T) {
+	t.Parallel()
 	r := rand.New(rand.NewPCG(10, 10))
 	for _, n := range []int{0, 1, 2, 50, 600} {
 		m := random(r, n, 0.4, 0.1)
@@ -123,6 +124,7 @@ func TestSQLMatchesReference(t *testing.T) {
 }
 
 func TestMarkSeenIsPerUser(t *testing.T) {
+	t.Parallel()
 	m := random(rand.New(rand.NewPCG(12, 12)), 30, 0, 0)
 	q := openDB(t)
 	load(t, q, m)

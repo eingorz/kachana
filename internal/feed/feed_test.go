@@ -1,6 +1,7 @@
 package feed
 
 import (
+	"cmp"
 	"context"
 	"math/rand/v2"
 	"slices"
@@ -66,27 +67,27 @@ func (m *memory) Open(_ context.Context, user int64) (View, error) {
 	return v, nil
 }
 
-func (m *memory) last(v View, thread int64) (last int64) {
+// last maps threads with a post above the floor to the newest such post.
+func (m *memory) last(v View) map[int64]int64 {
+	last := map[int64]int64{}
 	for _, p := range m.posts[v.Floor:v.Newest] {
-		if p.Thread == thread {
-			last = p.Post
-		}
+		last[p.Thread] = p.Post
 	}
 	return last
 }
 
 func (m *memory) list(v View, seen bool, limit int, rank func(Item) (int64, bool)) (out []Item) {
+	var found []ranked
 	for _, p := range m.posts[:v.Newest] {
-		if _, ok := rank(p.Item); ok && !p.deleted && (p.seen > 0 && p.seen <= v.Seen) == seen {
-			out = append(out, p.Item)
+		if k, ok := rank(p.Item); ok && !p.deleted && (p.seen > 0 && p.seen <= v.Seen) == seen {
+			found = append(found, ranked{p.Item, k})
 		}
 	}
-	slices.SortFunc(out, func(a, b Item) int {
-		x, _ := rank(a)
-		y, _ := rank(b)
-		return int(x - y)
-	})
-	return out[:min(limit, len(out))]
+	slices.SortFunc(found, func(a, b ranked) int { return cmp.Compare(a.rank, b.rank) })
+	for _, f := range found[:min(limit, len(found))] {
+		out = append(out, f.Item)
+	}
+	return out
 }
 
 func (m *memory) New(_ context.Context, v View, below int64, limit int) ([]Item, error) {
@@ -94,19 +95,21 @@ func (m *memory) New(_ context.Context, v View, below int64, limit int) ([]Item,
 }
 
 func (m *memory) Active(_ context.Context, v View, below int64, limit int) (out []Active, _ error) {
+	threads := m.last(v)
 	for _, it := range m.list(v, false, limit, func(it Item) (int64, bool) {
-		last := m.last(v, it.Thread)
+		last := threads[it.Thread]
 		return -last, it.Post == it.Thread && it.Post <= v.Floor && last > 0 && last < below
 	}) {
-		out = append(out, Active{it, m.last(v, it.Thread)})
+		out = append(out, Active{it, threads[it.Thread]})
 	}
 	return out, nil
 }
 
 func (m *memory) Older(_ context.Context, v View, from, to int64, limit int) ([]Item, error) {
+	threads := m.last(v)
 	return m.list(v, false, limit, func(it Item) (int64, bool) {
 		k := Key(it.Post)
-		return k, k >= from && k < to && it.Post <= v.Floor && (it.Post != it.Thread || m.last(v, it.Thread) == 0)
+		return k, k >= from && k < to && it.Post <= v.Floor && (it.Post != it.Thread || threads[it.Thread] == 0)
 	}), nil
 }
 
@@ -164,6 +167,7 @@ func scroll(t testing.TB, src Source, seed uint64, limit, n int) (out []Item) {
 }
 
 func TestEmptyThenFirstPost(t *testing.T) {
+	t.Parallel()
 	m := &memory{}
 	p := get(t, m, "", 1, 10)
 	for range 3 {
@@ -178,6 +182,7 @@ func TestEmptyThenFirstPost(t *testing.T) {
 }
 
 func TestOnePostForever(t *testing.T) {
+	t.Parallel()
 	for _, seen := range []float64{0, 1} {
 		m := random(rand.New(rand.NewPCG(1, 1)), 1, seen, 0)
 		cursor := ""
@@ -195,6 +200,7 @@ func TestOnePostForever(t *testing.T) {
 // A pass is a permutation of all visible posts, unseen ones first, and the
 // next passes keep the distance between two showings of one post.
 func TestPasses(t *testing.T) {
+	t.Parallel()
 	r := rand.New(rand.NewPCG(2, 2))
 	for _, n := range []int{2, 3, 7, 40, 700} {
 		for _, seen := range []float64{0, 0.5, 1} {
@@ -230,6 +236,7 @@ func TestPasses(t *testing.T) {
 
 // Posts added, seen and deleted while scrolling neither repeat nor hide others.
 func TestChangesWhileScrolling(t *testing.T) {
+	t.Parallel()
 	r := rand.New(rand.NewPCG(3, 3))
 	for range 60 {
 		m := random(r, 2+r.IntN(400), r.Float64(), 0.05)
@@ -271,6 +278,7 @@ func TestChangesWhileScrolling(t *testing.T) {
 }
 
 func TestPageSizeDoesNotMatter(t *testing.T) {
+	t.Parallel()
 	m := random(rand.New(rand.NewPCG(4, 4)), 500, 0.3, 0.1)
 	want := scroll(t, m, 9, 1, 1500)
 	for _, limit := range []int{3, 10, 50} {
@@ -285,6 +293,7 @@ func TestPageSizeDoesNotMatter(t *testing.T) {
 
 // 300 new posts in one thread must not take over the feed.
 func TestFlood(t *testing.T) {
+	t.Parallel()
 	m := &memory{}
 	for i := range 1500 {
 		m.add(int64(i - i%5 + 1))
@@ -314,14 +323,16 @@ func TestFlood(t *testing.T) {
 }
 
 func TestMix(t *testing.T) {
+	t.Parallel()
 	m := random(rand.New(rand.NewPCG(6, 6)), 5000, 0, 0)
 	v, _ := m.Open(ctx, 1)
+	threads := m.last(v)
 	var fresh, active, older int
 	for _, it := range scroll(t, m, 6, 20, 100) {
 		switch {
 		case it.Post > v.Floor:
 			fresh++
-		case it.Post == it.Thread && m.last(v, it.Thread) > 0:
+		case it.Post == it.Thread && threads[it.Thread] > 0:
 			active++
 		default:
 			older++
