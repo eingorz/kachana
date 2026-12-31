@@ -4,6 +4,8 @@
 # Usage: scripts/test-install.sh [image...]
 set -euo pipefail
 cd "$(dirname "$0")/.."
+exec 9<"$0" # two runs would clean up each other's containers
+flock -n 9 || { echo "another run is in progress" >&2; exit 1; }
 images=("$@")
 [ $# -gt 0 ] || images=(debian:12 debian:13 ubuntu:22.04 ubuntu:24.04)
 work=$(mktemp -d)
