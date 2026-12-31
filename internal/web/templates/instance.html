@@ -7,6 +7,7 @@
 <div class="field"><span>{{.T "instance.accent"}}</span>{{template "accent-field" pair . .Data.Accent}}</div>
 <label class="field"><span>{{.T "instance.theme"}}</span><select name="theme">{{template "theme-options" pair . .Data.Theme}}</select></label>
 <label class="field"><span>{{.T "instance.lang"}}</span><select name="lang">{{template "lang-options" pair . .Data.Lang}}</select></label>
+<label class="field"><span>{{.T "instance.video_mb"}}</span><input type="number" name="video_mb" value="{{.Data.VideoMB}}" min="1" max="2000" required></label>
 <label class="field"><span>{{.T "instance.rules"}}</span><textarea name="rules" rows="8" maxlength="10000">{{.Data.Rules}}</textarea></label>
 <div class="field"><span></span><button class="primary">{{.T "action.save"}}</button></div>
 </form></div>{{end}}

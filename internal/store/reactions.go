@@ -63,7 +63,7 @@ func (s *Store) seedReactions(ctx context.Context) (err error) {
 				return err
 			}
 			f := media.File{Data: b, Mime: "image/png", Width: cfg.Width, Height: cfg.Height}
-			key, err := s.writeFile(&media.Image{Full: f, Thumb: f})
+			key, err := s.writeFile(upload{image: &media.Image{Full: f, Thumb: f}})
 			if err != nil {
 				return err
 			}
@@ -78,7 +78,7 @@ func (s *Store) seedReactions(ctx context.Context) (err error) {
 }
 
 func insertReaction(ctx context.Context, tx *sql.Tx, name string, position int, key string, im *media.Image) error {
-	file, err := insertFile(ctx, tx, key, im)
+	file, err := insertFile(ctx, tx, key, upload{image: im})
 	if err != nil {
 		return err
 	}
@@ -112,7 +112,7 @@ func (s *Store) Reactions(ctx context.Context) ([]Reaction, error) {
 }
 
 func (s *Store) AddReaction(ctx context.Context, name string, position int, im *media.Image) error {
-	key, err := s.writeFile(im)
+	key, err := s.writeFile(upload{image: im})
 	if err != nil {
 		return err
 	}

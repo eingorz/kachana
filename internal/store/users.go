@@ -186,7 +186,7 @@ func (s *Store) SetAvatar(ctx context.Context, id int64, im *media.Image) error 
 	var key string
 	if im != nil {
 		var err error
-		if key, err = s.writeFile(im); err != nil {
+		if key, err = s.writeFile(upload{image: im}); err != nil {
 			return err
 		}
 	}
@@ -196,7 +196,7 @@ func (s *Store) SetAvatar(ctx context.Context, id int64, im *media.Image) error 
 		if old, err = deleteFileRows(ctx, tx, "id = (SELECT avatar_file_id FROM users WHERE id = ?)", id); err != nil || im == nil {
 			return err
 		}
-		file, err := insertFile(ctx, tx, key, im)
+		file, err := insertFile(ctx, tx, key, upload{image: im})
 		if err != nil {
 			return err
 		}

@@ -118,6 +118,25 @@ type Video struct {
 // Size is the exact number of bytes WriteTo produces.
 func (v *Video) Size() int64 { return v.size }
 
+// HeadSize is how many bytes Is needs.
+const HeadSize = 12
+
+// Is tells from the beginning of a file whether to give it to Process. Photos
+// in HEIC and AVIF use the same container as MP4 but are not videos.
+func Is(head []byte) bool {
+	if len(head) < HeadSize {
+		return false
+	}
+	if string(head[4:8]) == "ftyp" {
+		switch string(head[8:12]) {
+		case "heic", "heix", "heim", "heis", "mif1", "avif":
+			return false
+		}
+		return true
+	}
+	return bytes.HasPrefix(head, []byte{0x1A, 0x45, 0xDF, 0xA3})
+}
+
 // Process checks an upload of the given size. The source must not change until
 // WriteTo is done. Nothing but WriteTo output may be stored or served.
 func Process(src io.ReaderAt, size, maxBytes int64) (*Video, error) {

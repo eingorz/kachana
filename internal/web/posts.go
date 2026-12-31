@@ -10,7 +10,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/eingorz/kachana/internal/markup"
-	"github.com/eingorz/kachana/internal/media"
 	"github.com/eingorz/kachana/internal/push"
 	"github.com/eingorz/kachana/internal/store"
 )
@@ -216,16 +215,10 @@ func (q *request) readPost(f postForm) (postForm, store.NewPost, error) {
 	if utf8.RuneCountInString(f.Subject) > maxSubject {
 		return f, np, invalid("error.too_long", maxSubject)
 	}
-	data, err := q.upload("image")
-	if err != nil {
+	if err := q.attachment(&np); err != nil {
 		return f, np, err
 	}
-	if data != nil {
-		if np.Image, err = media.Process(data); err != nil {
-			return f, np, imageError(err)
-		}
-	}
-	if f.Body == "" && np.Image == nil {
+	if f.Body == "" && np.Image == nil && np.Video == nil {
 		return f, np, invalid("error.empty_post")
 	}
 	return f, np, nil
@@ -577,10 +570,19 @@ func (s *Server) file(q *request) error {
 	}
 	thumb := q.URL.Query().Has("thumb")
 	f, mime, err := s.store.OpenFile(q.Context(), key, thumb)
+	if errors.Is(err, store.ErrNoThumb) {
+		http.ServeFileFS(q.w, q.Request, assets, "static/video.svg")
+		return nil
+	}
 	if err != nil {
 		return err
 	}
 	defer f.Close()
+	if strings.HasPrefix(mime, "video/") {
+		if err := http.NewResponseController(q.w).SetWriteDeadline(time.Now().Add(transferTime)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+			return err
+		}
+	}
 	h := q.w.Header()
 	h.Set("Content-Type", mime)
 	// Revalidated every time, so a file is not shown after logging out.

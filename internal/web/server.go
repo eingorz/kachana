@@ -9,11 +9,13 @@ import (
 	"embed"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"html/template"
 	"io/fs"
 	"log"
 	"net/http"
 	"net/netip"
+	"os"
 	"path"
 	"strconv"
 	"strings"
@@ -23,7 +25,6 @@ import (
 	"github.com/eingorz/kachana/internal/auth"
 	"github.com/eingorz/kachana/internal/config"
 	"github.com/eingorz/kachana/internal/i18n"
-	"github.com/eingorz/kachana/internal/media"
 	"github.com/eingorz/kachana/internal/push"
 	"github.com/eingorz/kachana/internal/store"
 )
@@ -143,7 +144,6 @@ var (
 	errForbidden = httpError{http.StatusForbidden, "error.forbidden"}
 	errCSRF      = httpError{http.StatusForbidden, "error.csrf"}
 	errBadInput  = httpError{http.StatusBadRequest, "error.bad_input"}
-	errTooLarge  = httpError{http.StatusRequestEntityTooLarge, "error.image_bytes"}
 )
 
 // formError is shown next to the form that caused it.
@@ -165,6 +165,7 @@ type request struct {
 	csrf     string
 	settings store.Settings
 	lang     string
+	files    map[string]*os.File // uploaded, see readMultipart
 }
 
 func (q *request) T(key string, args ...any) string { return i18n.T(q.lang, key, args...) }
@@ -277,7 +278,7 @@ func (s *Server) Handler() http.Handler {
 	guarded := cross.Handler(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' blob:; style-src 'self'; script-src 'self'; "+
+		h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' blob:; media-src 'self' blob:; style-src 'self'; script-src 'self'; "+
 			"font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
@@ -292,11 +293,6 @@ func (s *Server) Handler() http.Handler {
 	})
 }
 
-const (
-	maxForm      = 1 << 20
-	maxMultipart = media.MaxBytes + maxForm
-)
-
 func (s *Server) serve(w http.ResponseWriter, r *http.Request, l level, h func(*request) error) {
 	q := &request{Request: r, w: w, s: s, lang: "cs"}
 	defer func() {
@@ -307,9 +303,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, l level, h func(*
 			s.fail(q, errors.New("panic"))
 			s.log.Printf("panic in %s: %v", r.Pattern, v)
 		}
-		if r.MultipartForm != nil {
-			r.MultipartForm.RemoveAll()
-		}
+		q.closeFiles()
 	}()
 	w.Header().Set("Cache-Control", "no-store")
 	if err := q.authenticate(); err != nil {
@@ -383,18 +377,22 @@ func (q *request) parseForm() error {
 	limit := int64(maxForm)
 	multi := strings.HasPrefix(q.Header.Get("Content-Type"), "multipart/form-data")
 	if multi && q.user != nil {
-		limit = maxMultipart
+		limit = maxUpload(q.settings)
 	}
 	q.Body = http.MaxBytesReader(q.w, q.Body, limit)
 	var err error
 	if multi {
-		err = q.ParseMultipartForm(4 << 20)
+		err = q.readMultipart()
 	} else {
 		err = q.ParseForm()
 	}
 	var tooBig *http.MaxBytesError
 	if errors.As(err, &tooBig) {
-		return errTooLarge
+		return tooLarge(q)
+	}
+	var file *os.PathError // the server's own trouble, such as a full disk
+	if errors.As(err, &file) {
+		return err
 	}
 	if err != nil {
 		return errBadInput
@@ -449,6 +447,7 @@ func (p page) Lang() string               { return p.lang }
 func (p page) User() *store.User          { return p.user }
 func (p page) CSRF() string               { return p.csrf }
 func (p page) Settings() store.Settings   { return p.settings }
+func (p page) VideoMB() int64             { return p.settings.VideoBytes() >> 20 }
 func (p page) Path() string               { return p.URL.Path }
 
 func (p page) Date(t time.Time) string {
@@ -552,6 +551,10 @@ func (s *Server) parseTemplates() error {
 		"pair": func(p page, v any) pair { return pair{p, v} },
 		"presets": func() []string {
 			return []string{"#0e9f6e", "#0070f3", "#5e6ad2", "#c026d3", "#e5484d", "#f76b15", "#d9a400"}
+		},
+		"mmss": func(d time.Duration) string {
+			s := int(max(d, time.Second).Round(time.Second) / time.Second)
+			return fmt.Sprintf("%d:%02d", s/60, s%60)
 		},
 		"iso": func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
 		"kb": func(n int64) string {

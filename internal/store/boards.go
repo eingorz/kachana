@@ -8,6 +8,7 @@ import (
 
 	"github.com/eingorz/kachana/internal/markup"
 	"github.com/eingorz/kachana/internal/media"
+	"github.com/eingorz/kachana/internal/video"
 )
 
 type Category struct {
@@ -178,21 +179,21 @@ type Post struct {
 
 const postCols = `p.id, p.thread_id, coalesce(p.user_id, 0), coalesce(u.name, ''), CASE WHEN a.missing = 0 THEN a.key ELSE '' END, coalesce(u.role, ''),
 	coalesce(p.anon_number, 0), p.body, p.created_at, p.deleted,
-	f.id, coalesce(f.key, ''), coalesce(f.mime, ''), coalesce(f.size, 0), coalesce(f.width, 0), coalesce(f.height, 0), coalesce(f.missing, 0)`
+	f.id, coalesce(f.key, ''), coalesce(f.mime, ''), coalesce(f.size, 0), coalesce(f.width, 0), coalesce(f.height, 0), coalesce(f.duration, 0), coalesce(f.missing, 0)`
 const postJoins = ` LEFT JOIN users u ON u.id = p.user_id LEFT JOIN files a ON a.id = u.avatar_file_id LEFT JOIN files f ON f.id = p.file_id `
 
 func scanPost(row interface{ Scan(...any) error }, before ...any) (p Post, err error) {
-	var created int64
+	var created, duration int64
 	var fid sql.NullInt64
 	var f File
 	dest := append(before, &p.ID, &p.ThreadID, &p.UserID, &p.UserName, &p.AvatarKey, &p.Role, &p.AnonNumber, &p.Body, &created, &p.Deleted,
-		&fid, &f.Key, &f.Mime, &f.Size, &f.Width, &f.Height, &f.Missing)
+		&fid, &f.Key, &f.Mime, &f.Size, &f.Width, &f.Height, &duration, &f.Missing)
 	if err = row.Scan(dest...); err != nil {
 		return p, notFound(err)
 	}
 	p.CreatedAt = time.Unix(created, 0)
 	if fid.Valid {
-		f.ID = fid.Int64
+		f.ID, f.Duration = fid.Int64, time.Duration(duration)*time.Millisecond
 		p.File = &f
 	}
 	return p, nil
@@ -342,6 +343,9 @@ type NewPost struct {
 	Anon   bool
 	Body   string
 	Image  *media.Image
+	// Video replaces Image; Poster is its preview, nil when there is none.
+	Video  *video.Video
+	Poster *media.Image
 }
 
 // CreateThread returns the number of the new thread.
@@ -373,8 +377,12 @@ func (s *Store) CreateReply(ctx context.Context, thread int64, np NewPost) (int6
 
 func (s *Store) create(ctx context.Context, np NewPost, place func(tx *sql.Tx, post int64) (thread int64, err error)) (id int64, err error) {
 	var key string
-	if np.Image != nil {
-		if key, err = s.writeFile(np.Image); err != nil {
+	up := upload{image: np.Image}
+	if np.Video != nil {
+		up = upload{image: np.Poster, video: np.Video}
+	}
+	if up != (upload{}) {
+		if key, err = s.writeFile(up); err != nil {
 			return 0, err
 		}
 		defer func() {
@@ -386,7 +394,7 @@ func (s *Store) create(ctx context.Context, np NewPost, place func(tx *sql.Tx, p
 	err = s.tx(ctx, func(tx *sql.Tx) error {
 		var file any
 		if key != "" {
-			if file, err = insertFile(ctx, tx, key, np.Image); err != nil {
+			if file, err = insertFile(ctx, tx, key, up); err != nil {
 				return err
 			}
 		}

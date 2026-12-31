@@ -195,7 +195,33 @@ document.addEventListener("submit", (e) => {
 });
 addEventListener("pageshow", () => document.querySelectorAll(".compose").forEach((f) => delete f.dataset.sent));
 
-// Picked file: name and a small preview; an image can also be pasted.
+// Picked file: name and a small preview; it can also be pasted. The server
+// cannot decode videos, so the browser makes the preview of one.
+
+const isVideo = (file) => !!file && file.type.startsWith("video/");
+
+// makePoster puts a picture from near the start of the video into the form.
+// When it fails, or the form goes out sooner, the server has a substitute.
+function makePoster(input, video) {
+  const file = input.files[0];
+  const poster = input.form.elements.poster;
+  video.addEventListener("loadeddata", () => {
+    video.currentTime = Math.min(1, (video.duration || 0) / 4);
+  }, { once: true });
+  video.addEventListener("seeked", () => {
+    const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      if (!blob || input.files[0] !== file) return;
+      const data = new DataTransfer();
+      data.items.add(new File([blob], "poster.jpg", { type: blob.type }));
+      poster.files = data.files;
+    }, "image/jpeg", 0.85);
+  }, { once: true });
+}
 
 function showPicked(input) {
   const span = input.nextElementSibling;
@@ -203,6 +229,9 @@ function showPicked(input) {
   span.textContent = file ? file.name : span.dataset.empty;
   const form = input.closest(".compose");
   if (!form) return;
+  input.setCustomValidity(isVideo(file) && file.size > Number(input.dataset.max) ? input.dataset.tooBig : "");
+  input.reportValidity();
+  form.elements.poster.value = "";
   const old = form.querySelector(".picked");
   if (old) {
     URL.revokeObjectURL(old.src);
@@ -214,6 +243,14 @@ function showPicked(input) {
     img.alt = "";
     img.src = URL.createObjectURL(file);
     form.querySelector(".compose-row").before(img);
+  } else if (isVideo(file)) {
+    const video = document.createElement("video");
+    video.className = "picked";
+    video.muted = video.playsInline = true;
+    video.preload = "auto";
+    makePoster(input, video);
+    video.src = URL.createObjectURL(file);
+    form.querySelector(".compose-row").before(video);
   }
 }
 document.addEventListener("change", (e) => { if (e.target.type === "file") showPicked(e.target); });
@@ -245,10 +282,11 @@ function applyLive(u) {
       posts.append(post);
       continue;
     }
-    // A picture that did not change stays, so it neither blinks nor closes.
+    // A picture that did not change stays, so it neither blinks nor closes and
+    // a video plays on.
     const [a, b] = [old, post].map((e) => e.querySelector(".post-main"));
     const same = (sel) => [a, b].map((e) => { const x = e.querySelector(sel); return x ? x.dataset.full || x.innerHTML : ""; });
-    const [t1, t2] = same(".text"), [i1, i2] = same(".image img");
+    const [t1, t2] = same(".text"), [i1, i2] = same(".image img, .video");
     if (t1 === t2 && i1 === i2) b.replaceWith(a);
     old.replaceWith(post);
   }

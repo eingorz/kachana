@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -33,17 +34,19 @@ type env struct {
 	app   *Server
 	srv   *httptest.Server
 	clock time.Time
+	dir   string
 }
 
 func newEnv(t *testing.T) *env { return newEnvWith(t, nil) }
 
 func newEnvWith(t *testing.T, pushClient *http.Client) *env {
 	t.Helper()
-	st, err := store.Open(t.TempDir())
+	dir := t.TempDir()
+	st, err := store.Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{t: t, st: st, clock: time.Now()}
+	e := &env{t: t, st: st, clock: time.Now(), dir: dir}
 	st.Now = func() time.Time { return e.clock }
 	cfg := &config.Config{Port: 8080, PublicURL: &url.URL{Scheme: "http", Host: "kachna.test:9000"}}
 	if e.app, err = newServer(st, cfg, log.New(io.Discard, "", 0), pushClient); err != nil {
@@ -207,6 +210,15 @@ func picture(w, h int) string {
 	var b bytes.Buffer
 	png.Encode(&b, img)
 	return b.String()
+}
+
+func atoi(t *testing.T, s string) int64 {
+	t.Helper()
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
 }
 
 func contains(t *testing.T, body string, want ...string) {

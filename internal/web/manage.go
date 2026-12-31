@@ -322,7 +322,8 @@ func (s *Server) instancePage(q *request) error {
 
 func (s *Server) saveInstance(q *request) error {
 	st := store.Settings{Accent: strings.ToLower(q.PostFormValue("accent")), Theme: q.PostFormValue("theme"),
-		Lang: q.PostFormValue("lang"), Rules: q.text("rules")}
+		Lang: q.PostFormValue("lang"), Rules: q.text("rules"),
+		VideoMB: q.settings.VideoMB}
 	again := func(err error) error {
 		return q.renderErr(http.StatusUnprocessableEntity, "instance", q.T("instance.title"), st, err)
 	}
@@ -338,6 +339,13 @@ func (s *Server) saveInstance(q *request) error {
 	}
 	if utf8.RuneCountInString(st.Rules) > maxRules {
 		return again(invalid("error.too_long", maxRules))
+	}
+	if q.PostForm.Has("video_mb") {
+		n, err := q.number("video_mb", 1, store.MaxVideoMB)
+		if err != nil {
+			return again(err)
+		}
+		st.VideoMB = strconv.Itoa(n)
 	}
 	// Nobody may look like the anonymous author.
 	if _, err := s.store.UserByName(q.Context(), st.AnonName); err == nil {

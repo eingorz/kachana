@@ -3,12 +3,19 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"github.com/eingorz/kachana/internal/auth"
 	"github.com/eingorz/kachana/internal/media"
+	"github.com/eingorz/kachana/internal/video"
 )
+
+// ErrNoThumb means a video that came without a preview.
+var ErrNoThumb = errors.New("no preview")
 
 type File struct {
 	ID            int64
@@ -17,7 +24,16 @@ type File struct {
 	ThumbMime     string
 	Size          int64
 	Width, Height int
+	Duration      time.Duration // 0 for an image
 	Missing       bool
+}
+
+func (f File) IsVideo() bool { return strings.HasPrefix(f.Mime, "video/") }
+
+// upload is a checked file on its way to disk.
+type upload struct {
+	image *media.Image // the whole file, or the preview of a video (may be nil)
+	video *video.Video
 }
 
 func (s *Store) path(key string, thumb bool) string {
@@ -27,22 +43,53 @@ func (s *Store) path(key string, thumb bool) string {
 	return filepath.Join(s.uploads, key[:2], key)
 }
 
-// writeFile puts the image on disk under a random key. The key says nothing
+// TempFile returns a private file for an upload that has not been checked yet.
+// It has no name, so the original, with its location and all, is gone the
+// moment it is closed, even by a crash. The prefix is one that backups skip and
+// clean up (see tmpPrefix in internal/ops).
+func (s *Store) TempFile() (*os.File, error) {
+	f, err := os.CreateTemp(filepath.Dir(s.uploads), ".kachana-tmp-upload-")
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Remove(f.Name()); err != nil && !os.IsNotExist(err) {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
+// writeFile puts the file on disk under a random key. The key says nothing
 // about who uploaded it or what the file was called.
-func (s *Store) writeFile(im *media.Image) (string, error) {
-	key := auth.Token()
+func (s *Store) writeFile(u upload) (key string, err error) {
+	key = auth.Token()
+	defer func() {
+		if err != nil {
+			s.removeFiles(key)
+		}
+	}()
 	if err := os.MkdirAll(filepath.Dir(s.path(key, false)), 0o700); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(s.path(key, false), im.Full.Data, 0o600); err != nil {
-		s.removeFiles(key)
-		return "", err
+	if u.video == nil {
+		err = os.WriteFile(s.path(key, false), u.image.Full.Data, 0o600)
+	} else {
+		err = s.writeVideo(key, u.video)
 	}
-	if err := os.WriteFile(s.path(key, true), im.Thumb.Data, 0o600); err != nil {
-		s.removeFiles(key)
-		return "", err
+	if err == nil && u.image != nil {
+		err = os.WriteFile(s.path(key, true), u.image.Thumb.Data, 0o600)
 	}
-	return key, nil
+	return key, err
+}
+
+// writeVideo stores the cleaned file, never the original.
+func (s *Store) writeVideo(key string, v *video.Video) error {
+	f, err := os.OpenFile(s.path(key, false), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = v.WriteTo(f)
+	return errors.Join(err, f.Close())
 }
 
 func (s *Store) removeFiles(keys ...string) {
@@ -52,9 +99,23 @@ func (s *Store) removeFiles(keys ...string) {
 	}
 }
 
-func insertFile(ctx context.Context, tx *sql.Tx, key string, im *media.Image) (int64, error) {
-	res, err := tx.ExecContext(ctx, `INSERT INTO files (key, mime, thumb_mime, size, width, height)
-		VALUES (?, ?, ?, ?, ?, ?)`, key, im.Full.Mime, im.Thumb.Mime, len(im.Full.Data), im.Full.Width, im.Full.Height)
+// columns are mime, thumb_mime, size, width, height and duration.
+func (u upload) columns() []any {
+	thumb := ""
+	if u.image != nil {
+		thumb = u.image.Thumb.Mime
+	}
+	if v := u.video; v != nil {
+		// Never 0, which would mean an image.
+		return []any{v.Mime, thumb, v.Size(), v.Width, v.Height, max(1, v.Duration.Milliseconds())}
+	}
+	im := u.image.Full
+	return []any{im.Mime, thumb, len(im.Data), im.Width, im.Height, 0}
+}
+
+func insertFile(ctx context.Context, tx *sql.Tx, key string, u upload) (int64, error) {
+	res, err := tx.ExecContext(ctx, `INSERT INTO files (key, mime, thumb_mime, size, width, height, duration)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`, append([]any{key}, u.columns()...)...)
 	if err != nil {
 		return 0, err
 	}
@@ -79,7 +140,7 @@ func deleteFileRows(ctx context.Context, tx *sql.Tx, where string, args ...any) 
 	return keys, rows.Err()
 }
 
-// OpenFile returns an uploaded file and its content type.
+// OpenFile returns an uploaded file and its content type, or ErrNoThumb.
 func (s *Store) OpenFile(ctx context.Context, key string, thumb bool) (*os.File, string, error) {
 	var mime, thumbMime string
 	err := s.db.QueryRowContext(ctx, "SELECT mime, thumb_mime FROM files WHERE key = ? AND missing = 0", key).Scan(&mime, &thumbMime)
@@ -87,7 +148,9 @@ func (s *Store) OpenFile(ctx context.Context, key string, thumb bool) (*os.File,
 		return nil, "", notFound(err)
 	}
 	if thumb {
-		mime = thumbMime
+		if mime = thumbMime; mime == "" {
+			return nil, "", ErrNoThumb
+		}
 	}
 	f, err := os.Open(s.path(key, thumb))
 	if os.IsNotExist(err) {

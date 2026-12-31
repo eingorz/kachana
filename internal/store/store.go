@@ -12,12 +12,14 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
 
 	"github.com/eingorz/kachana/internal/push"
+	"github.com/eingorz/kachana/internal/video"
 )
 
 //go:embed migrations/*.sql
@@ -170,12 +172,25 @@ func fromNull(n sql.NullInt64) time.Time {
 // Settings are the instance-wide options an admin can change.
 type Settings struct {
 	Name, AnonName, Accent, Theme, Lang, Rules string
+	VideoMB                                    string // size limit of a video
+}
+
+// MaxVideoMB is the highest limit an admin can choose.
+const MaxVideoMB = 2000
+
+// VideoBytes is VideoMB as a number of bytes.
+func (st Settings) VideoBytes() int64 {
+	n, err := strconv.ParseInt(st.VideoMB, 10, 64)
+	if err != nil || n < 1 || n > MaxVideoMB {
+		return video.DefaultMaxBytes
+	}
+	return n << 20
 }
 
 func (st *Settings) fields() map[string]*string {
 	return map[string]*string{
 		"name": &st.Name, "anon_name": &st.AnonName, "accent": &st.Accent,
-		"theme": &st.Theme, "lang": &st.Lang, "rules": &st.Rules,
+		"theme": &st.Theme, "lang": &st.Lang, "rules": &st.Rules, "video_mb": &st.VideoMB,
 	}
 }
 

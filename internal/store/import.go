@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bufio"
 	"context"
 	"database/sql"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"github.com/eingorz/kachana/internal/auth"
 	"github.com/eingorz/kachana/internal/bordimport"
 	"github.com/eingorz/kachana/internal/media"
+	"github.com/eingorz/kachana/internal/video"
 )
 
 // AvatarSide is the size avatars are stored in.
@@ -169,55 +171,84 @@ func (t *importTx) AddPost(ctx context.Context, p bordimport.Post, author, file 
 	return err
 }
 
-// file re-encodes the file the same way as an upload and writes it to disk.
-func (t *importTx) file(f bordimport.File) (string, *media.Image, error) {
+// file cleans the file the same way as an upload and writes it to disk.
+func (t *importTx) file(f bordimport.File) (string, upload, error) {
 	r, err := f.Open()
 	if err != nil {
-		return "", nil, err
+		return "", upload{}, err
 	}
 	defer r.Close()
-	data, err := io.ReadAll(io.LimitReader(r, media.MaxBytes+1))
-	if err != nil {
-		return "", nil, err
+	in := bufio.NewReader(r)
+	head, err := in.Peek(video.HeadSize)
+	if err != nil && err != io.EOF {
+		return "", upload{}, err
 	}
-	var im *media.Image
+	var up upload
+	if !f.Avatar && video.Is(head) {
+		tmp, err := t.s.TempFile()
+		if err != nil {
+			return "", up, err
+		}
+		defer tmp.Close()
+		n, err := io.Copy(tmp, in)
+		if err != nil {
+			return "", up, err
+		}
+		// It was good enough for the old board, so only the format matters and
+		// not the size limit for new uploads. Nobody can make a preview here.
+		up.video, err = video.Process(tmp, n, max(n, 1))
+		var bad *video.Error
+		if errors.As(err, &bad) {
+			return "", up, fmt.Errorf("%w: %w", bordimport.ErrBadFile, err)
+		} else if err != nil {
+			return "", up, err
+		}
+		return t.save(up)
+	}
+	data, err := io.ReadAll(io.LimitReader(in, media.MaxBytes+1))
+	if err != nil {
+		return "", up, err
+	}
 	if f.Avatar {
-		im, err = media.Square(data, AvatarSide)
+		up.image, err = media.Square(data, AvatarSide)
 	} else {
-		im, err = media.Process(data)
+		up.image, err = media.Process(data)
 	}
 	if err != nil {
-		return "", nil, fmt.Errorf("%w: %w", bordimport.ErrBadFile, err)
+		return "", up, fmt.Errorf("%w: %w", bordimport.ErrBadFile, err)
 	}
-	key, err := t.s.writeFile(im)
-	if err != nil {
-		return "", nil, err
+	return t.save(up)
+}
+
+func (t *importTx) save(up upload) (string, upload, error) {
+	key, err := t.s.writeFile(up)
+	if err == nil {
+		t.written = append(t.written, key)
 	}
-	t.written = append(t.written, key)
-	return key, im, nil
+	return key, up, err
 }
 
 func (t *importTx) AddFile(ctx context.Context, f bordimport.File) (int64, error) {
 	if f.Open == nil {
 		return t.exec(ctx, "INSERT INTO files (key, mime, thumb_mime, size, width, height, missing) VALUES (?, '', '', 0, 0, 0, 1)", auth.Token())
 	}
-	key, im, err := t.file(f)
+	key, up, err := t.file(f)
 	if err != nil {
 		return 0, err
 	}
-	return insertFile(ctx, t.tx, key, im)
+	return insertFile(ctx, t.tx, key, up)
 }
 
 func (t *importTx) FillFile(ctx context.Context, id int64, f bordimport.File) error {
 	if _, ok, err := t.find(ctx, "SELECT id FROM files WHERE id = ? AND missing = 1", id); err != nil || !ok {
 		return err
 	}
-	key, im, err := t.file(f)
+	key, up, err := t.file(f)
 	if err != nil {
 		return err
 	}
-	_, err = t.exec(ctx, "UPDATE files SET key = ?, mime = ?, thumb_mime = ?, size = ?, width = ?, height = ?, missing = 0 WHERE id = ?",
-		key, im.Full.Mime, im.Thumb.Mime, len(im.Full.Data), im.Full.Width, im.Full.Height, id)
+	_, err = t.exec(ctx, "UPDATE files SET key = ?, mime = ?, thumb_mime = ?, size = ?, width = ?, height = ?, duration = ?, missing = 0 WHERE id = ?",
+		append(append([]any{key}, up.columns()...), id)...)
 	return err
 }
 

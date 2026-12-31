@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/png"
 	"io"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -45,11 +46,35 @@ func TestImportTransaction(t *testing.T) {
 		if err := tx.FillFile(ctx, id, file(pic.Bytes())); err != nil {
 			t.Fatal(err)
 		}
+		clip, err := os.ReadFile("../video/testdata/h264_aac_keys.mp4")
+		if err != nil {
+			t.Fatal(err)
+		}
+		hevc, err := os.ReadFile("../video/testdata/hevc.mp4")
+		if err != nil {
+			t.Fatal(err)
+		}
+		vid, err := tx.AddFile(ctx, file(clip))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var row File
+		var ms int64
+		if err := tx.(*importTx).tx.QueryRow("SELECT key, mime, thumb_mime, duration FROM files WHERE id = ?", vid).Scan(&row.Key, &row.Mime, &row.ThumbMime, &ms); err != nil {
+			t.Fatal(err)
+		}
+		if b, err := os.ReadFile(st.path(row.Key, false)); err != nil || row.Mime != "video/mp4" || row.ThumbMime != "" || ms < 500 ||
+			len(b) != len(clip) || !bytes.Contains(clip, []byte("+12.3456")) || bytes.Contains(b, []byte("+12.3456")) {
+			t.Errorf("imported video: %+v, %d ms, %v", row, ms, err)
+		}
+		if _, err := tx.AddFile(ctx, file(hevc)); !errors.Is(err, bordimport.ErrBadFile) {
+			t.Errorf("hevc: %v", err)
+		}
 		if err := tx.FillFile(ctx, 9999, file(pic.Bytes())); err != nil {
 			t.Fatal(err)
 		}
 		now, _ := filepath.Glob(filepath.Join(dir, "uploads", "*", "*"))
-		if len(now)-len(before) != 4 {
+		if len(now)-len(before) != 5 { // two images with previews, a video without
 			t.Errorf("%d new files during the import", len(now)-len(before))
 		}
 		return stop

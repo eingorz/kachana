@@ -13,7 +13,7 @@
 {{define "author"}}{{$p := .P}}{{with .V}}{{if .AnonNumber}}<span class="name anon">{{$p.Settings.AnonName}} {{.AnonNumber}}</span>{{if .RealName}} <a class="real" href="/u/{{.RealName}}" title="{{$p.T "post.real_name"}}">{{.RealName}}</a>{{end}}{{else if .Name}}<a class="name" href="/u/{{.Name}}">{{template "avatar" pair $p .AvatarKey}}{{.Name}}</a>{{if ne (printf "%s" .Role) "user"}} <span class="tag">{{$p.T (printf "role.%s" .Role)}}</span>{{end}}{{else}}<span class="name anon">{{$p.T "post.unknown_author"}}</span>{{end}}{{end}}{{end}}
 
 {{define "post-body"}}{{$p := .P}}{{with .V}}<div class="post-main">
-{{with .File}}{{if .Missing}}<p class="missing">{{$p.T "post.missing_file"}}</p>{{else}}<a class="image" href="/file/{{.Key}}" target="_blank" rel="noopener"><img src="/file/{{.Key}}?thumb" data-full="/file/{{.Key}}" alt="{{$p.T "post.image"}} {{.Width}}×{{.Height}}" width="{{.Width}}" height="{{.Height}}" loading="lazy"></a>{{end}}{{end}}
+{{with .File}}{{if .Missing}}<p class="missing">{{$p.T "post.missing_file"}}</p>{{else if .IsVideo}}<video class="video" src="/file/{{.Key}}" data-full="/file/{{.Key}}" poster="/file/{{.Key}}?thumb" width="{{.Width}}" height="{{.Height}}" controls playsinline preload="none" aria-label="{{$p.T "post.video"}} {{mmss .Duration}}"></video>{{else}}<a class="image" href="/file/{{.Key}}" target="_blank" rel="noopener"><img src="/file/{{.Key}}?thumb" data-full="/file/{{.Key}}" alt="{{$p.T "post.image"}} {{.Width}}×{{.Height}}" width="{{.Width}}" height="{{.Height}}" loading="lazy"></a>{{end}}{{end}}
 <div class="text">{{if .Deleted}}<p class="muted">{{$p.T "post.deleted"}}</p>{{else}}{{.HTML}}{{end}}</div>
 </div>{{end}}{{end}}
 
@@ -45,7 +45,8 @@
 {{if .Thread}}<input name="subject" maxlength="100" value="{{.Subject}}" placeholder="{{$p.T "form.subject"}}" aria-label="{{$p.T "form.subject"}}" autocomplete="off">{{end}}
 <textarea name="body" rows="5" maxlength="10000" placeholder="{{if .Thread}}{{$p.T "form.body_thread"}}{{else}}{{$p.T "form.body_reply"}}{{end}}" aria-label="{{$p.T "form.body"}}">{{.Body}}</textarea>
 <div class="compose-row">
-<label class="file"><input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif"><span data-empty="{{$p.T "form.image"}}">{{$p.T "form.image"}}</span></label>
+<label class="file"><input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" data-max="{{$p.Settings.VideoBytes}}" data-too-big="{{$p.T "error.video_bytes" $p.VideoMB}}"><span data-empty="{{$p.T "form.image"}}">{{$p.T "form.image"}}</span></label>
+<input type="file" name="poster" hidden tabindex="-1">
 <fieldset class="segmented"><legend class="sr">{{$p.T "form.post_as"}}</legend>
 <label><input type="radio" name="as" value="name"{{if not .Anon}} checked{{end}}><span>{{$p.User.Name}}</span></label>
 <label><input type="radio" name="as" value="anon"{{if .Anon}} checked{{end}}><span>{{$p.T "form.anon"}}</span></label>

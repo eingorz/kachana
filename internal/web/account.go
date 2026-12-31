@@ -3,7 +3,6 @@ package web
 import (
 	"crypto/subtle"
 	"errors"
-	"io"
 	"net/http"
 	"regexp"
 	"strings"
@@ -355,39 +354,4 @@ func (s *Server) changePassword(q *request) error {
 		return err
 	}
 	return q.redirect("/settings?ok=password")
-}
-
-// upload reads a file field; nil means nothing was sent.
-func (q *request) upload(field string) ([]byte, error) {
-	f, h, err := q.FormFile(field)
-	if errors.Is(err, http.ErrMissingFile) || errors.Is(err, http.ErrNotMultipart) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, errBadInput
-	}
-	defer f.Close()
-	if h.Size == 0 {
-		return nil, nil
-	}
-	if h.Size > media.MaxBytes {
-		return nil, imageError(media.ErrBytes)
-	}
-	return io.ReadAll(f)
-}
-
-func imageError(err error) error {
-	switch {
-	case errors.Is(err, media.ErrType):
-		return invalid("error.image_type")
-	case errors.Is(err, media.ErrBytes):
-		return invalid("error.image_bytes")
-	case errors.Is(err, media.ErrPixels):
-		return invalid("error.image_pixels")
-	case errors.Is(err, media.ErrAnimated):
-		return invalid("error.image_animated")
-	case errors.Is(err, media.ErrBroken):
-		return invalid("error.image_broken")
-	}
-	return err
 }

@@ -85,6 +85,7 @@ internal/web                       stránky, přihlášení, oprávnění
     ├── internal/markup            >>odkazy, @zmínky, :reakce: a greentext na bezpečné HTML
     ├── internal/push              notifikace a instalace na plochu, viz internal/push/README.md
     ├── internal/media             kontrola a překódování obrázků
+    ├── internal/video             kontrola videí a odstranění metadat, bez převodu
     ├── internal/auth              hesla, tokeny, limit pokusů
     ├── internal/i18n              všechny texty, cs.json a en.json
     ▼
@@ -102,6 +103,8 @@ datová složka: kachana.db (SQLite), uploads/, kachana.conf
   stejně jako stránka pro daného člověka a pošle jen rozdíly. Konec přihlášení spojení ukončí.
 - Výchozí reakce jsou v `internal/store/reactions`. Do instance se nahrají jednou, dál je spravuje admin.
 - Nahraný obrázek se vždy překóduje, takže v něm nezůstane EXIF ani GPS. Soubory se vydávají jen přihlášeným.
+- Video MP4 a WebM se nepřevádí, jen zkontroluje a zbaví metadat. Originál leží jen v dočasném souboru beze jména,
+  takže zmizí i při pádu. Náhled vyrobí prohlížeč při nahrávání. Limit velikosti nastaví admin v části Instance.
 - Migrace databáze jsou v `internal/store/migrations` a běží při startu.
 - Maskot je jeden soubor, `internal/web/static/mascot.svg`. Stačí obrys na průhledném pozadí (SVG nebo PNG),
   obarví se podle motivu.
