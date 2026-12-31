@@ -14,6 +14,7 @@ type FeedPost struct {
 	Post
 	BoardSlug, BoardName, Subject string
 	Closed                        bool
+	Replies                       int // in the thread
 }
 
 // FeedPosts loads posts in the given order. Those deleted meanwhile are left out.
@@ -30,7 +31,8 @@ func (s *Store) FeedPosts(ctx context.Context, items []feed.Item) ([]FeedPost, e
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT t.id, b.slug, b.name, t.subject, t.locked OR t.archived_at IS NOT NULL
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT t.id, b.slug, b.name, t.subject, t.locked OR t.archived_at IS NOT NULL,
+		(SELECT count(*) - 1 FROM posts x WHERE x.thread_id = t.id)
 		FROM posts p JOIN threads t ON t.id = p.thread_id JOIN boards b ON b.id = t.board_id WHERE p.id IN `+list, args...)
 	if err != nil {
 		return nil, err
@@ -40,7 +42,7 @@ func (s *Store) FeedPosts(ctx context.Context, items []feed.Item) ([]FeedPost, e
 	for rows.Next() {
 		var id int64
 		var f FeedPost
-		if err := rows.Scan(&id, &f.BoardSlug, &f.BoardName, &f.Subject, &f.Closed); err != nil {
+		if err := rows.Scan(&id, &f.BoardSlug, &f.BoardName, &f.Subject, &f.Closed, &f.Replies); err != nil {
 			return nil, err
 		}
 		threads[id] = f

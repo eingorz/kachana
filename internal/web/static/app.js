@@ -3,10 +3,16 @@
 // Everything works without this file; it only makes things nicer.
 
 const local = (root) => root.querySelectorAll("time").forEach((t) => {
-  const d = new Date(t.dateTime);
+  const d = new Date(t.dateTime), lang = document.documentElement.lang;
   if (isNaN(d)) return;
-  t.title = d.toLocaleString(document.documentElement.lang);
-  t.textContent = d.toLocaleString(document.documentElement.lang, { dateStyle: "medium", timeStyle: "short" });
+  t.title = d.toLocaleString(lang);
+  if (t.classList.contains("ago")) return; // the same everywhere
+  const today = t.classList.contains("clock") && d.toDateString() === new Date().toDateString();
+  t.textContent = today
+    ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
+    : t.classList.contains("clock") && Date.now() - d < 300 * 864e5
+      ? d.toLocaleString(lang, { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })
+      : d.toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
 });
 local(document);
 
@@ -126,19 +132,19 @@ document.addEventListener("click", (e) => {
     return;
   }
 
-  const menu = document.querySelector(".menu[open]");
-  if (menu && !menu.contains(t)) menu.open = false;
+  document.querySelectorAll(".menu[open]").forEach((menu) => { if (!menu.contains(t)) menu.open = false; });
 
-  // № puts the quote into the reply form
+  // The number of a post starts a reply to it
   const num = t.closest("a[data-quote]");
-  const body = document.querySelector("#reply textarea");
-  if (num && body) {
+  if (num && document.querySelector("#thread-form .compose")) {
     e.preventDefault();
-    const before = body.value.slice(0, body.selectionStart);
-    const text = `${before && !before.endsWith("\n") ? "\n" : ""}>>${num.dataset.quote}\n`;
-    body.setRangeText(text, body.selectionStart, body.selectionEnd, "end");
-    body.focus();
-    body.scrollIntoView({ block: "center" });
+    replyTo(num.dataset.quote);
+    return;
+  }
+  if (t.closest(".reply-to")) {
+    const form = t.closest(".compose");
+    setTarget(form, "");
+    form.elements.body.focus();
     return;
   }
 
@@ -148,7 +154,8 @@ document.addEventListener("click", (e) => {
     e.preventDefault();
     const img = image.querySelector("img");
     const open = image.parentElement.classList.toggle("open");
-    img.src = open ? img.dataset.full : `${img.dataset.full}?thumb`;
+    img.dataset.small ??= img.getAttribute("src");
+    img.src = open ? img.dataset.full : img.dataset.small;
     return;
   }
 
@@ -190,11 +197,56 @@ document.addEventListener("submit", (e) => {
   }
   // One post per click, also on a slow connection.
   if (e.target.matches(".compose")) {
-    if (e.target.dataset.sent) e.preventDefault();
+    if (e.target.dataset.sent) {
+      e.preventDefault();
+      return;
+    }
     e.target.dataset.sent = "1";
+    const to = e.target.dataset.to;
+    if (to) {
+      e.target.elements.body.value = `>>${to}\n${e.target.elements.body.value}`;
+      setTarget(e.target, "");
+    }
   }
 });
-addEventListener("pageshow", () => document.querySelectorAll(".compose").forEach((f) => delete f.dataset.sent));
+addEventListener("pageshow", () => document.querySelectorAll(".compose").forEach((f) => { delete f.dataset.sent; grow(f.elements.body); }));
+
+// The first quoted post stands in front of the field, further ones go to the
+// text where the cursor is.
+
+function setTarget(form, id) {
+  const button = form.querySelector(".reply-to");
+  form.dataset.to = id;
+  button.hidden = !id;
+  button.textContent = id && `>>${id}`;
+  button.setAttribute("aria-label", id ? button.dataset.label.replace("%s", `>>${id}`) : "");
+}
+
+function replyTo(id) {
+  const form = document.querySelector("#thread-form .compose");
+  if (!form || form.parentElement.hidden) return;
+  const body = form.elements.body;
+  if (!body.value.trim()) {
+    setTarget(form, id);
+  } else {
+    const before = body.value.slice(0, body.selectionStart);
+    body.setRangeText(`${before && !before.endsWith("\n") ? "\n" : ""}>>${id}\n`, body.selectionStart, body.selectionEnd, "end");
+    grow(body);
+  }
+  body.focus();
+}
+
+function grow(body) {
+  if (!body || !body.closest("#thread-form")) return;
+  body.style.height = "";
+  if (body.scrollHeight > body.clientHeight) body.style.height = `${body.scrollHeight}px`;
+}
+document.addEventListener("input", (e) => { if (e.target.name === "body") grow(e.target); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey) || e.isComposing || !e.target.matches(".compose textarea, .compose input")) return;
+  e.preventDefault();
+  e.target.form.requestSubmit();
+});
 
 // Picked file: name and a small preview; it can also be pasted. The server
 // cannot decode videos, so the browser makes the preview of one.
@@ -268,8 +320,20 @@ document.addEventListener("paste", (e) => {
 const posts = document.querySelector("#posts[data-live]");
 let source = null, retry = 0;
 
+// keepPicture replaces everything in the old post except the picture. Moving a
+// video would start it over, so what is around it changes level by level.
+function keepPicture(old, a, post, b) {
+  while (a !== old) {
+    const [box, fresh] = [a.parentNode, b.parentNode];
+    [...box.childNodes].forEach((e) => { if (e !== a) box.removeChild(e); });
+    while (fresh.firstChild !== b) box.insertBefore(fresh.firstChild, a);
+    while (b.nextSibling) box.append(b.nextSibling);
+    [a, b] = [box, fresh];
+  }
+}
+
 function applyLive(u) {
-  const at = new Map([...posts.children].map((e) => [e.id, e]));
+  const at = new Map([...document.querySelectorAll("#op > article, #posts > article")].map((e) => [e.id, e]));
   const sent = new Map(u.posts.map((p) => [`p${p.id}`, p.html]));
   for (const id of u.ids) {
     const old = at.get(`p${id}`);
@@ -285,22 +349,24 @@ function applyLive(u) {
     }
     // A picture that did not change stays, so it neither blinks nor closes and
     // a video plays on.
-    const [a, b] = [old, post].map((e) => e.querySelector(".post-main"));
-    const same = (sel) => [a, b].map((e) => { const x = e.querySelector(sel); return x ? x.dataset.full || x.innerHTML : ""; });
-    const [t1, t2] = same(".text"), [i1, i2] = same(".image img, .video");
-    if (t1 !== t2 || i1 !== i2) {
-      old.replaceWith(post);
+    const [a, b] = [old, post].map((e) => e.querySelector(".image, .video"));
+    const file = (e) => (e.dataset.full || e.querySelector("img").dataset.full);
+    if (a && b && file(a) === file(b)) {
+      keepPicture(old, a, post, b);
       continue;
     }
-    // Everything around it is replaced. Moving a video would start it over.
-    [...old.childNodes].forEach((e) => { if (e !== a) old.removeChild(e); });
-    while (post.firstChild !== b) a.before(post.firstChild);
-    b.remove();
-    old.append(...post.childNodes);
+    if (old.classList.contains("sel")) post.classList.add("sel");
+    const focused = old === document.activeElement;
+    old.replaceWith(post);
+    if (focused) {
+      post.tabIndex = -1;
+      post.focus({ preventScroll: true });
+    }
   }
   at.forEach((e) => e.remove());
   document.getElementById("thread-status").innerHTML = u.status;
   document.getElementById("thread-closed").innerHTML = u.closed;
+  document.getElementById("gallery").innerHTML = u.gallery;
   const form = document.getElementById("thread-form");
   if (form) form.hidden = u.closed !== "";
   posts.dataset.rev = u.rev;
@@ -319,10 +385,12 @@ function closeLive() {
 function openLive() {
   closeLive();
   source = new EventSource(`${posts.dataset.live}?rev=${posts.dataset.rev}`);
+  source.onopen = () => { document.getElementById("live").hidden = false; };
   source.onmessage = (e) => applyLive(JSON.parse(e.data));
   // Logged out, banned, or the thread is gone: the server decides what to show.
   source.addEventListener("end", () => { closeLive(); leave(); });
   source.onerror = async () => {
+    document.getElementById("live").hidden = true;
     // After a dropped connection the browser reconnects on its own.
     if (!source || source.readyState !== EventSource.CLOSED) return;
     closeLive();

@@ -477,7 +477,7 @@ func TestAnonymousAuthorIsHidden(t *testing.T) {
 
 	paths := []string{"/", "/b/b", "/b/b/catalog", "/b/b/archive", "/u/alice", "/u/bob", "/u/divak", "/rules",
 		"/t/" + wa.first, "/t/" + wa.second, "/p/" + wa.first + "/preview", "/p/" + wa.reply + "/preview", "/p/" + wa.reply,
-		"/p/" + wa.reply + "/react", "/p/" + wa.first + "/react",
+		"/p/" + wa.reply + "/react", "/p/" + wa.first + "/react", "/new?board=b", "/search", "/search?q=anonymni", "/search?q=alice", "/search?q=bob",
 		"/feed", "/feed/more", "/p/" + wa.reply + "/reply"}
 	modPaths := append([]string{"/mod/users", "/mod/invites"}, paths...)
 	for _, role := range []struct {
@@ -713,6 +713,18 @@ func TestClientIP(t *testing.T) {
 
 func TestAccentIsReadable(t *testing.T) {
 	t.Parallel()
+	value := func(vars, name string) rgb {
+		_, v, _ := strings.Cut(vars, "--"+name+":")
+		return parseHex(v[:7])
+	}
+	for _, bg := range []string{lightBG, darkBG} {
+		for _, c := range []string{"#000000", "#ffffff", "#ffff00", "#0000ff", "#e5b800", "#808080", "#ff00ff"} {
+			vars := accentVars(c, bg)
+			if a, b := contrast(value(vars, "accent"), parseHex(bg)), contrast(value(vars, "fill"), value(vars, "on-fill")); a < 4.5 || b < 4.5 {
+				t.Errorf("%s on %s: text %.2f, button %.2f", c, bg, a, b)
+			}
+		}
+	}
 	for _, bg := range []string{"#ffffff", "#0a0a0a"} {
 		for _, c := range []string{"#000000", "#ffffff", "#ffff00", "#0000ff", "#0e9f6e", "#808080", "#ff00ff"} {
 			if got := contrast(readable(parseHex(c), parseHex(bg)), parseHex(bg)); got < 4.5 {

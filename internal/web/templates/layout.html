@@ -2,44 +2,59 @@
 <html lang="{{.Lang}}" data-theme="{{.Theme}}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>{{if .Title}}{{.Title}} · {{end}}{{.Settings.Name}}</title>
 <link rel="icon" href="/static/icon.svg?v={{.Version}}" type="image/svg+xml">
-<link rel="preload" href="/static/Geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/GeistMono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/Syne.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/app.css?v={{.Version}}">
 <link rel="stylesheet" href="/accent/{{.Accent}}">
-{{if .Mascot}}<link rel="stylesheet" href="/mascot.css?v={{.Version}}">
+{{if and .Mascot (not .Drawing)}}<link rel="stylesheet" href="/mascot.css?v={{.Version}}">
 {{end}}{{.Head}}<script src="/static/app.js?v={{.Version}}" defer></script>
-</head>
-<body>
+{{if .User}}<script src="/static/keys.js?v={{.Version}}" defer></script>
+{{end}}</head>
+<body class="page-{{.Name}}{{if .User}} member{{end}}" data-board="{{.Board}}">
 <header class="top">
-  <a class="brand" href="/">{{template "logo"}}<span>{{.Settings.Name}}</span></a>
+  <a class="brand" href="/">{{.Settings.Name}}</a>
   {{if .User}}
-  <a class="to-feed" href="/feed"{{if eq .Path "/feed"}} aria-current="page"{{end}}>{{.T "feed.title"}}</a>
-  <nav class="quick" aria-label="{{.T "nav.boards"}}">{{range .Boards}}<a href="/b/{{.Slug}}" title="{{.Name}}">/{{.Slug}}/</a>{{end}}</nav>
+  <nav class="quick" aria-label="{{.T "nav.boards"}}">{{range .Boards}}<a href="/b/{{.Slug}}/catalog" title="{{.Name}}"{{if eq .Slug $.Board}} aria-current="true"{{end}}>{{.Slug}}</a>{{end}}</nav>
+  <a class="find" href="/search" data-open="palette">{{.T "nav.search"}} <kbd>[Ctrl K]</kbd></a>
   <details class="menu">
-    <summary>{{template "avatar" pair . .User.AvatarKey}}<span>{{.User.Name}}</span></summary>
-    <div class="menu-items">
-      <a href="/u/{{.User.Name}}">{{.T "nav.profile"}}</a>
-      <a href="/settings">{{.T "nav.settings"}}</a>
-      <a href="/rules">{{.T "nav.rules"}}</a>
-      {{if .User.IsMod}}<hr>
-      <a href="/mod/invites">{{.T "nav.invites"}}</a>
-      <a href="/mod/users">{{.T "nav.users"}}</a>{{end}}
-      {{if .User.IsAdmin}}<a href="/admin/boards">{{.T "nav.manage_boards"}}</a>
-      <a href="/admin/reactions">{{.T "nav.reactions"}}</a>
-      <a href="/admin/instance">{{.T "nav.instance"}}</a>{{end}}
-      <hr>
-      <form method="post" action="/logout">{{template "csrf" .}}<button class="plain">{{.T "nav.logout"}}</button></form>
-    </div>
+    <summary>{{.User.Name}}</summary>
+    {{template "menu-items" .}}
   </details>
   {{end}}
 </header>
-<main>
+<main id="main">
 {{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
 {{template "content" .}}
 </main>
+{{if .User}}
+<footer class="keys">
+{{if eq .Name "thread"}}<span class="when-writing"><span><kbd>[Tab]</kbd> {{.T "keys.identity"}}</span><span><kbd>[Ctrl V]</kbd> {{.T "keys.paste"}}</span><span><kbd>[Ctrl Enter]</kbd> {{.T "keys.send"}}</span><span><kbd>[Esc]</kbd> {{.T "keys.back"}}</span></span>{{end}}
+<span class="when-reading">{{if or (eq .Tab "boards") (eq .Name "feed")}}<span><kbd>[↑ ↓]</kbd> {{.T "keys.move"}}</span>{{if ne .Name "thread"}}<button type="button" class="plain" data-key="Enter"><kbd>[Enter]</kbd> {{.T "keys.open"}}</button>{{end}}<button type="button" class="plain" data-key="r"><kbd>[R]</kbd> {{.T "keys.reply"}}</button>{{end}}<a href="/new{{with .Board}}?board={{.}}{{end}}"><kbd>[N]</kbd> {{.T "keys.new"}}</a><a href="/feed"{{if eq .Name "feed"}} hidden{{end}}><kbd>[G]</kbd> {{.T "keys.feed"}}</a><button type="button" class="plain" data-open="help"><kbd>[?]</kbd> {{.T "keys.help"}}</button></span>
+</footer>
+<nav class="tabbar" aria-label="{{.T "nav.more"}}">{{$tab := .Tab}}
+<a href="/feed"{{if eq $tab "feed"}} aria-current="page"{{end}}>{{.T "feed.title"}}</a>
+<a href="/"{{if eq $tab "boards"}} aria-current="page"{{end}}>{{.T "nav.boards"}}</a>
+<a href="/search" data-open="palette"{{if eq $tab "search"}} aria-current="page"{{end}}>{{.T "nav.search"}}</a>
+<a href="/new{{with .Board}}?board={{.}}{{end}}"{{if eq $tab "new"}} aria-current="page"{{end}}>{{.T "nav.new"}}</a>
+<details class="menu"><summary{{if eq $tab "me"}} aria-current="page"{{end}}>{{.T "nav.me"}}</summary>{{template "menu-items" .}}</details>
+</nav>
+<dialog class="palette" id="palette" aria-label="{{.T "palette.title"}}">
+<div class="bar"><span>{{.T "palette.title"}}</span><button type="button" class="plain" data-close aria-label="{{.T "keys.close"}}"><span class="by-key">Esc</span><span class="by-touch">{{.T "keys.close"}}</span></button></div>
+<form action="/search" role="search"><label><span class="prompt" aria-hidden="true">&gt;</span><input name="q" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="results" aria-label="{{.T "palette.input"}}"></label></form>
+<div class="results" id="results" role="listbox" aria-label="{{.T "palette.title"}}" data-offline="{{.T "error.search_offline"}}"></div>
+<div class="hints"><span><kbd>[↑ ↓]</kbd> {{.T "keys.move"}}</span><span><kbd>[Enter]</kbd> {{.T "keys.open"}}</span><span><kbd>[Ctrl J]</kbd> {{.T "keys.jump"}}</span></div>
+</dialog>
+<dialog class="help" id="help" aria-label="{{.T "keys.title"}}">
+<div class="bar"><span>{{.T "keys.title"}}</span><button type="button" class="plain" data-close aria-label="{{.T "keys.close"}}"><span class="by-key">Esc</span><span class="by-touch">{{.T "keys.close"}}</span></button></div>
+<dl><dt>Ctrl K</dt><dd>{{.T "keys.search"}}</dd><dt>↑ ↓ ← →</dt><dd>{{.T "keys.move"}}</dd><dt>Enter</dt><dd>{{.T "keys.open"}}</dd><dt>R</dt><dd>{{.T "keys.reply"}}</dd><dt>N</dt><dd>{{.T "keys.new"}}</dd><dt>G</dt><dd>{{.T "keys.feed"}}</dd><dt>A</dt><dd>{{.T "keys.identity"}}</dd><dt>Ctrl Enter</dt><dd>{{.T "keys.send"}}</dd><dt>Esc</dt><dd>{{.T "keys.back"}}</dd><dt>?</dt><dd>{{.T "keys.help"}}</dd></dl>
+<p class="muted">{{.T "keys.note"}}</p>
+</dialog>
+<p class="toast" id="toast" role="status" hidden></p>
+{{end}}
 </body>
 </html>
 {{end}}

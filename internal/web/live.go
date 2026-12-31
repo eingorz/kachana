@@ -87,6 +87,8 @@ type liveUpdate struct {
 	Posts  []livePost `json:"posts"` // new and changed ones
 	Status string     `json:"status"`
 	Closed string     `json:"closed"` // "" when it is possible to reply
+	// Pictures of the replies, as small links to them.
+	Gallery string `json:"gallery"`
 }
 
 // liveThread is GET /t/{id}/live?rev=N, a stream of server-sent events. N is
@@ -197,7 +199,11 @@ func (q *request) liveState(id int64, known map[int64][32]byte) (int64, liveUpda
 	u := liveUpdate{Rev: v.Rev, IDs: []int64{}, Posts: []livePost{}}
 	seen := map[int64]bool{}
 	for _, p := range append([]postView{v.OP}, v.Posts...) {
-		html, err := q.part("post", p)
+		name, view := "post", any(p)
+		if p.IsOP {
+			name, view = "op", v
+		}
+		html, err := q.part(name, view)
 		if err != nil {
 			return 0, u, err
 		}
@@ -214,6 +220,9 @@ func (q *request) liveState(id int64, known map[int64][32]byte) (int64, liveUpda
 		}
 	}
 	if u.Status, err = q.part("thread-status", v); err != nil {
+		return 0, u, err
+	}
+	if u.Gallery, err = q.part("gallery", v); err != nil {
 		return 0, u, err
 	}
 	u.Closed, err = q.part("thread-closed", v)

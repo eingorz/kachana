@@ -1,4 +1,19 @@
-{{define "logo"}}<svg class="logo" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="crest" d="M10.2 5.2C9.4 3.6 8 2.8 6.6 3M11.6 4.6c-.2-1.4-.9-2.4-2-3"/><path d="M7.5 21c-.6-3 .8-4.7.4-7.2C7.3 12.4 6.8 11 6.8 9.7a5.2 5.2 0 0 1 10.3-1c1.5.9 3.3 1 4.9.6-.2 2.2-2.2 3.5-5 3.4-.9 1.8-.5 3.6.5 5.3.5.9.7 1.9.6 3"/><circle cx="12.9" cy="8.6" r=".7" fill="currentColor" stroke="none"/></svg>{{end}}
+{{define "mascot"}}{{if .Drawing}}<div class="mascot drawn" role="img" aria-label="{{.T "home.mascot"}}">{{.Drawing}}</div>{{else if .Mascot}}<div class="mascot" role="img" aria-label="{{.T "home.mascot"}}"></div>{{end}}{{end}}
+
+{{define "menu-items"}}<div class="menu-items">
+<a href="/u/{{.User.Name}}">{{.T "nav.profile"}}</a>
+<a href="/settings">{{.T "nav.settings"}}</a>
+<a href="/feed">{{.T "feed.title"}}</a>
+<a href="/rules">{{.T "nav.rules"}}</a>
+{{if .User.IsMod}}<hr>
+<a href="/mod/invites">{{.T "nav.invites"}}</a>
+<a href="/mod/users">{{.T "nav.users"}}</a>{{end}}
+{{if .User.IsAdmin}}<a href="/admin/boards">{{.T "nav.manage_boards"}}</a>
+<a href="/admin/reactions">{{.T "nav.reactions"}}</a>
+<a href="/admin/instance">{{.T "nav.instance"}}</a>{{end}}
+<hr>
+<form method="post" action="/logout">{{template "csrf" .}}<button class="plain">{{.T "nav.logout"}}</button></form>
+</div>{{end}}
 
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.CSRF}}">{{end}}
 
@@ -9,26 +24,57 @@
 
 {{define "time"}}<time datetime="{{iso .V}}">{{.P.Date .V}}</time>{{end}}
 
-{{/* .V is a postView */}}
-{{define "author"}}{{$p := .P}}{{with .V}}{{if .AnonNumber}}<span class="name anon">{{$p.Settings.AnonName}} {{.AnonNumber}}</span>{{if .RealName}} <a class="real" href="/u/{{.RealName}}" title="{{$p.T "post.real_name"}}">{{.RealName}}</a>{{end}}{{else if .Name}}<a class="name" href="/u/{{.Name}}">{{template "avatar" pair $p .AvatarKey}}{{.Name}}</a>{{if ne (printf "%s" .Role) "user"}} <span class="tag">{{$p.T (printf "role.%s" .Role)}}</span>{{end}}{{else}}<span class="name anon">{{$p.T "post.unknown_author"}}</span>{{end}}{{end}}{{end}}
+{{define "ago"}}<time class="ago" datetime="{{iso .V}}">{{.P.Ago .V}}</time>{{end}}
 
-{{define "post-body"}}{{$p := .P}}{{with .V}}<div class="post-main">
-{{with .File}}{{if .Missing}}<p class="missing">{{$p.T "post.missing_file"}}</p>{{else if .IsVideo}}<video class="video" src="/file/{{.Key}}" data-full="/file/{{.Key}}" poster="/file/{{.Key}}?thumb" width="{{.Width}}" height="{{.Height}}" controls playsinline preload="none" aria-label="{{$p.T "post.video"}} {{mmss .Duration}}"></video>{{else}}<a class="image" href="/file/{{.Key}}" target="_blank" rel="noopener"><img src="/file/{{.Key}}?thumb" data-full="/file/{{.Key}}" alt="{{$p.T "post.image"}} {{.Width}}×{{.Height}}" width="{{.Width}}" height="{{.Height}}" loading="lazy"></a>{{end}}{{end}}
-<div class="text">{{if .Deleted}}<p class="muted">{{$p.T "post.deleted"}}</p>{{else}}{{.HTML}}{{end}}</div>
-</div>{{end}}{{end}}
+{{define "clock"}}<time class="clock" datetime="{{iso .V}}">{{.P.Clock .V}}</time>{{end}}
+
+{{/* .V is a postView */}}
+{{define "author"}}{{$p := .P}}{{with .V}}{{if .AnonNumber}}<span class="name anon">{{$p.Settings.AnonName}} {{.AnonNumber}}</span>{{if .RealName}} <a class="real" href="/u/{{.RealName}}" title="{{$p.T "post.real_name"}}">{{.RealName}}</a>{{end}}{{else if .Name}}<a class="name" href="/u/{{.Name}}">{{.Name}}</a>{{if ne (printf "%s" .Role) "user"}} <span class="tag">{{$p.T (printf "role.%s" .Role)}}</span>{{end}}{{else}}<span class="name anon">{{$p.T "post.unknown_author"}}</span>{{end}}{{end}}{{end}}
+
+{{/* .V is a postView; no link, no avatar */}}
+{{define "plain-author"}}{{if .V.AnonNumber}}{{.P.Settings.AnonName}} {{.V.AnonNumber}}{{else if .V.Name}}{{.V.Name}}{{else}}{{.P.T "post.unknown_author"}}{{end}}{{end}}
+
+{{define "picture"}}{{$p := .P}}{{with .V}}{{if .Missing}}<p class="missing">{{$p.T "post.missing_file"}}</p>{{else if .IsVideo}}<video class="video" src="/file/{{.Key}}" data-full="/file/{{.Key}}" poster="/file/{{.Key}}?thumb" width="{{.Width}}" height="{{.Height}}" controls playsinline preload="none" aria-label="{{$p.T "post.video"}} {{mmss .Duration}}"></video>{{else}}<a class="image" href="/file/{{.Key}}" target="_blank" rel="noopener"><img src="/file/{{.Key}}?thumb" data-full="/file/{{.Key}}" alt="{{$p.T "post.image"}} {{.Width}}×{{.Height}}" width="{{.Width}}" height="{{.Height}}" loading="lazy"></a>{{end}}{{end}}{{end}}
+
+{{define "post-text"}}<div class="text">{{if .V.Deleted}}<p class="muted">{{.P.T "post.deleted"}}</p>{{else}}{{.V.HTML}}{{end}}</div>
+{{template "reactions" .}}{{end}}
+
+{{define "post-body"}}<div class="post-main">
+{{template "picture" pair .P .V.File}}
+<div class="post-col">{{template "post-text" .}}</div>
+</div>{{end}}
+
+{{define "post-number"}}{{if .V.CanReply}}<a class="num" href="#reply" data-quote="{{.V.ID}}" title="{{.P.T "post.quote"}}">{{.V.ID}}</a>{{else}}<a class="num" href="/t/{{.V.ThreadID}}#p{{.V.ID}}">{{.V.ID}}</a>{{end}}{{end}}
+
+{{/* the author, badges, quotes from elsewhere, deleting and the time */}}
+{{define "post-line"}}{{$p := .P}}{{with .V}}{{if not .Deleted}}{{template "author" pair $p .}}{{end}}
+{{if .Mine}}<span class="tag">{{$p.T "post.mine"}}</span>{{end}}
+{{range .Backlinks}}<a class="quote back" data-post="{{.}}" href="#p{{.}}">&gt;&gt;{{.}}</a>{{end}}
+{{if .CanDelete}}{{if not (and .IsOP $p.User.IsMod (not .Mine))}}<form method="post" action="/p/{{.ID}}/delete" data-confirm="{{$p.T "post.delete_confirm"}}">{{template "csrf" $p}}<button class="plain delete">{{$p.T "action.delete"}}</button></form>{{end}}{{end}}
+<a class="when" href="/t/{{.ThreadID}}#p{{.ID}}">{{template "clock" pair $p .CreatedAt}}</a>{{end}}{{end}}
 
 {{define "post"}}{{$p := .P}}{{with .V}}<article class="post{{if .IsOP}} op{{end}}" id="p{{.ID}}">
 <div class="post-head">
-{{if not .Deleted}}{{template "author" pair $p .}}{{end}}
-{{if .IsOP}}<span class="tag">OP</span>{{end}}{{if .Mine}}<span class="tag">{{$p.T "post.mine"}}</span>{{end}}
-<a class="muted" href="/t/{{.ThreadID}}#p{{.ID}}">{{template "time" pair $p .CreatedAt}}</a>
-{{if .CanReply}}<a class="num" href="#reply" data-quote="{{.ID}}" title="{{$p.T "post.quote"}}">№{{.ID}}</a>{{else}}<a class="num" href="/t/{{.ThreadID}}#p{{.ID}}">№{{.ID}}</a>{{end}}
-{{range .Backlinks}}<a class="quote back" data-post="{{.}}" href="#p{{.}}">&gt;&gt;{{.}}</a>{{end}}
-{{if .CanDelete}}{{if not (and .IsOP $p.User.IsMod (not .Mine))}}<form method="post" action="/p/{{.ID}}/delete" data-confirm="{{$p.T "post.delete_confirm"}}">{{template "csrf" $p}}<button class="plain muted">{{$p.T "action.delete"}}</button></form>{{end}}{{end}}
+{{template "post-number" pair $p .}}
+{{template "post-line" pair $p .}}
 </div>
 {{template "post-body" pair $p .}}
-{{template "reactions" pair $p .}}
 </article>{{end}}{{end}}
+
+{{/* the first post on the page of its thread; .V is a threadView */}}
+{{define "op"}}{{$p := .P}}{{$t := .V}}{{with .V.OP}}<article class="first{{if not $t.Subject}} untitled{{end}}" id="p{{.ID}}">
+{{if $t.HasPicture}}{{if .File.IsVideo}}{{template "picture" pair $p .File}}{{else}}{{with .File}}<a class="image" href="/file/{{.Key}}" target="_blank" rel="noopener"><img src="/file/{{.Key}}" data-full="/file/{{.Key}}" alt="{{$p.T "post.image"}} {{.Width}}×{{.Height}}" width="{{.Width}}" height="{{.Height}}"></a>{{end}}{{end}}{{else}}{{template "picture" pair $p .File}}{{end}}
+<div class="first-text">
+<p class="muted"><a class="slug" href="/b/{{$t.Board}}/catalog" title="{{$p.T "nav.back" $t.BoardName}}">/{{$t.Board}}/</a> {{template "post-number" pair $p .}}{{with .File}}{{if not .Missing}} {{.Width}}×{{.Height}} {{kb .Size}}{{end}}{{end}}</p>
+<h1{{if not $t.Subject}} class="sr"{{end}}>{{if $t.Subject}}{{$t.Subject}}{{else}}{{$p.T "thread.untitled" $t.ID}}{{end}}</h1>
+<div class="post-head">{{template "post-line" pair $p .}}</div>
+{{template "post-text" pair $p .}}
+</div>
+</article>{{end}}{{end}}
+
+{{/* .V is a threadView */}}
+{{define "gallery"}}{{$p := .P}}{{with .V.Gallery}}<header><h2>{{$p.T "thread.gallery"}}</h2><span>{{len .}}</span></header>
+<div class="gallery">{{range .}}<a href="#p{{.ID}}"{{template "video-length" .File}} aria-label="&gt;&gt;{{.ID}}"><img src="/file/{{.File.Key}}?thumb" alt="" loading="lazy"></a>{{end}}</div>{{end}}{{end}}
 
 {{/* .V is a store.Reaction */}}
 {{define "emote"}}<img class="emote" src="/file/{{.V.Key}}" alt=":{{.V.Name}}:">{{end}}
@@ -42,32 +88,40 @@
 {{define "post-form"}}{{$p := .P}}{{with .V}}<form class="compose" id="reply" method="post" action="{{.Action}}" enctype="multipart/form-data">
 {{template "csrf" $p}}
 {{template "error" $p}}
-{{if .Thread}}<input name="subject" maxlength="100" value="{{.Subject}}" placeholder="{{$p.T "form.subject"}}" aria-label="{{$p.T "form.subject"}}" autocomplete="off">{{end}}
-<textarea name="body" rows="5" maxlength="10000" placeholder="{{if .Thread}}{{$p.T "form.body_thread"}}{{else}}{{$p.T "form.body_reply"}}{{end}}" aria-label="{{$p.T "form.body"}}">{{.Body}}</textarea>
+{{if .Thread}}<label class="pick-board">{{$p.T "form.board"}} <select name="board">{{range $p.Boards}}<option value="{{.Slug}}"{{if eq .Slug $p.Board}} selected{{end}}>/{{.Slug}}/ {{.Name}}</option>{{end}}</select></label>
+<input name="subject" maxlength="100" value="{{.Subject}}" placeholder="{{$p.T "form.subject"}}" aria-label="{{$p.T "form.subject"}}" autocomplete="off">{{end}}
+<button class="plain reply-to" type="button" hidden data-label="{{$p.T "form.reply_to" "%s"}}"></button>
+<textarea name="body" rows="{{if .Thread}}6{{else}}1{{end}}" maxlength="10000" placeholder="{{if .Thread}}{{$p.T "form.body_thread"}}{{else}}{{$p.T "form.body_reply"}}{{end}}" aria-label="{{$p.T "form.body"}}">{{.Body}}</textarea>
 <div class="compose-row">
-<label class="file"><input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" data-max="{{$p.Settings.VideoBytes}}" data-too-big="{{$p.T "error.video_bytes" $p.VideoMB}}"><span data-empty="{{$p.T "form.image"}}">{{$p.T "form.image"}}</span></label>
-<input type="file" name="poster" hidden tabindex="-1">
-<fieldset class="segmented"><legend class="sr">{{$p.T "form.post_as"}}</legend>
+<fieldset class="segmented"><legend class="sr">{{$p.T "form.post_as"}}</legend><span class="muted" aria-hidden="true">{{$p.T "form.writing_as"}}</span>
 <label><input type="radio" name="as" value="name"{{if not .Anon}} checked{{end}}><span>{{$p.User.Name}}</span></label>
 <label><input type="radio" name="as" value="anon"{{if .Anon}} checked{{end}}><span>{{$p.T "form.anon"}}</span></label>
 </fieldset>
+<label class="file"><input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" data-max="{{$p.Settings.VideoBytes}}" data-too-big="{{$p.T "error.video_bytes" $p.VideoMB}}"><span data-empty="{{$p.T "form.image"}}">{{$p.T "form.image"}}</span></label>
+<input type="file" name="poster" hidden tabindex="-1">
 <button class="primary">{{if .Thread}}{{$p.T "form.create_thread"}}{{else}}{{$p.T "form.send_reply"}}{{end}}</button>
 </div>
 </form>{{end}}{{end}}
 
-{{define "board-head"}}<div class="page-head">
-<h1><a href="/b/{{.Data.Board.Slug}}"><span class="mono">/{{.Data.Board.Slug}}/</span> {{.Data.Board.Name}}</a></h1>
-{{with .Data.Board.Description}}<p class="muted">{{.}}</p>{{end}}
+{{define "board-head"}}<div class="board-head" data-back="/">
+<h1><a href="/b/{{.Data.Board.Slug}}/catalog">/{{.Data.Board.Slug}}/ {{.Data.Board.Name}}</a></h1>
 <nav class="tabs">
-<a href="/b/{{.Data.Board.Slug}}"{{if eq .Data.Tab "threads"}} aria-current="page"{{end}}>{{.T "board.threads"}}</a>
 <a href="/b/{{.Data.Board.Slug}}/catalog"{{if eq .Data.Tab "catalog"}} aria-current="page"{{end}}>{{.T "board.catalog"}}</a>
+<a href="/b/{{.Data.Board.Slug}}"{{if eq .Data.Tab "threads"}} aria-current="page"{{end}}>{{.T "board.threads"}}</a>
 <a href="/b/{{.Data.Board.Slug}}/archive"{{if eq .Data.Tab "archive"}} aria-current="page"{{end}}>{{.T "board.archive"}}</a>
 </nav>
+<a class="button primary" href="/new?board={{.Data.Board.Slug}}">{{.T "board.new_thread"}}</a>
+{{with .Data.Board.Description}}<p class="muted">{{.}}</p>{{end}}
 </div>{{end}}
 
+{{/* .V is a threadView: its subject or the start of its text */}}
+{{define "title"}}{{if .V.Subject}}{{.V.Subject}}{{else if .V.OP.Deleted}}{{.P.T "post.deleted"}}{{else if .V.OP.Excerpt}}{{.V.OP.Excerpt}}{{else}}{{.P.T "thread.untitled" .V.ID}}{{end}}{{end}}
+
+{{define "row-note"}}{{if .V.Subject}}{{if .V.OP.Deleted}}{{.P.T "post.deleted"}}{{else}}{{.V.OP.Excerpt}}{{end}}{{else if .V.Posts}}{{unquoted (index .V.Posts 0).Excerpt}}{{end}}{{if .V.Locked}} {{template "thread-flags" .}}{{end}}{{end}}
+
 {{define "pager"}}{{if or .Data.Prev .Data.Next}}<nav class="pager">
-{{if .Data.Prev}}<a href="?page={{.Data.Prev}}" rel="prev">← {{.T "pager.newer"}}</a>{{end}}
-{{if .Data.Next}}<a href="?page={{.Data.Next}}" rel="next">{{.T "pager.older"}} →</a>{{end}}
+{{if .Data.Prev}}<a href="?page={{.Data.Prev}}" rel="prev">{{.T "pager.newer"}}</a>{{end}}
+{{if .Data.Next}}<a href="?page={{.Data.Next}}" rel="next">{{.T "pager.older"}}</a>{{end}}
 </nav>{{end}}{{end}}
 
 {{define "thread-flags"}}{{if .V.Archived}}<span class="tag">{{.P.T "thread.archived"}}</span>{{else if .V.Locked}}<span class="tag">{{.P.T "thread.locked"}}</span>{{end}}{{end}}
@@ -75,11 +129,25 @@
 {{define "thread-counts"}}{{.P.N "count.replies" .V.Replies}}{{if .V.Images}} · {{.P.N "count.images" .V.Images}}{{end}}{{end}}
 
 {{/* .V is a threadView; these two are also sent to open pages */}}
-{{define "thread-status"}}{{template "thread-flags" .}} <span class="muted">{{template "thread-counts" .}}</span>{{end}}
+{{define "thread-status"}}<span>{{.P.N "count.replies" .V.Replies}}</span> {{template "thread-flags" .}}{{end}}
 
 {{define "thread-closed"}}{{if .V.Archived}}<p class="closed">{{.P.T "thread.archived_note"}}</p>{{else if .V.Locked}}<p class="closed">{{.P.T "thread.locked_note"}}</p>{{end}}{{end}}
 
-{{define "thumb"}}{{with .V.OP.File}}{{if not .Missing}}<img src="/file/{{.Key}}?thumb" alt="" loading="lazy">{{end}}{{end}}{{end}}
+{{define "video-length"}}{{with .}}{{if and .IsVideo (not .Missing)}} data-video="{{mmss .Duration}}"{{end}}{{end}}{{end}}
+
+{{define "thumb"}}<span class="thumb"{{template "video-length" .V.OP.File}}>{{with .V.OP.File}}{{if not .Missing}}<img src="/file/{{.Key}}?thumb" alt="" loading="lazy">{{end}}{{end}}</span>{{end}}
+
+{{/* .V is a searchData; the palette and the search page */}}
+{{define "results"}}{{$p := .P}}{{with .V}}
+{{if .Nothing}}<p class="muted nothing">{{$p.T "palette.nothing"}}</p>{{end}}
+{{if .Threads}}<div class="group"><h2>{{if .Query}}{{$p.T "palette.threads"}}{{else}}{{$p.T "palette.recent"}}{{end}}</h2>{{range .Threads}}{{template "hit" .}}{{end}}</div>{{end}}
+{{if .Posts}}<div class="group"><h2>{{$p.T "palette.posts"}}</h2>{{range .Posts}}{{template "hit" .}}{{end}}</div>{{end}}
+{{if .Boards}}<div class="group"><h2>{{$p.T "palette.boards"}}</h2>{{range .Boards}}<a class="found" href="/b/{{.Slug}}/catalog"><span class="sign">/</span><b>/{{.Slug}}/ {{.Name}}</b><span class="note">{{.Description}}</span></a>{{end}}</div>{{end}}
+<div class="group commands"><h2>{{$p.T "palette.commands"}}</h2>{{$next := .Next}}{{range .Commands}}{{if .Anon}}<form method="post" action="/settings/identity">{{template "csrf" $p}}<input type="hidden" name="next" value="{{$next}}"><button class="found" name="as" value="{{.Anon}}" data-done="{{$p.T "palette.done" (or (and (eq .Anon "anon") ($p.T "form.anon")) $p.User.Name)}}">{{template "command" .}}</button></form>{{else}}<a class="found" href="{{.Href}}">{{template "command" .}}</a>{{end}}{{end}}</div>{{end}}{{end}}
+
+{{define "hit"}}<a class="found" href="{{.Href}}"><span class="thumb"{{template "video-length" .File}}>{{with .File}}{{if not .Missing}}<img src="/file/{{.Key}}?thumb" alt="">{{end}}{{end}}</span><b>{{.Title}}</b><span class="note">/{{.Board}}/, {{.Note}}</span><kbd>[Enter]</kbd></a>{{end}}
+
+{{define "command"}}<span class="sign" aria-hidden="true"><span class="by-key">{{or .Key "/"}}</span><span class="by-touch">/</span></span><b>{{.Label}}</b><span class="note">{{.Note}}</span>{{with .Key}}<kbd>[{{.}}]</kbd>{{end}}{{end}}
 
 {{define "theme-options"}}{{/* .V is the chosen value */}}
 <option value="system"{{if eq .V "system"}} selected{{end}}>{{.P.T "theme.system"}}</option>
@@ -108,15 +176,15 @@
 {{/* .V is a list of feedPost. No id attributes: the feed goes round, so a post
 can be on the page twice. */}}
 {{define "feed-posts"}}{{$p := .P}}{{range .V}}{{$f := .}}{{with .Post}}<article class="feed-post{{if not .File}} plain{{end}}" data-post="{{.ID}}">
-<div class="feed-head"><a class="mono" href="/b/{{$f.Board}}">/{{$f.Board}}/</a> <a class="feed-title" href="/t/{{.ThreadID}}#p{{.ID}}">{{if $f.Subject}}{{$f.Subject}}{{else}}{{$p.T "thread.untitled" .ThreadID}}{{end}}</a></div>
+{{with .File}}<div class="feed-media">{{if .Missing}}<p class="missing">{{$p.T "post.missing_file"}}</p>{{else if .IsVideo}}<video src="/file/{{.Key}}" poster="/file/{{.Key}}?thumb" width="{{.Width}}" height="{{.Height}}" muted loop playsinline controls preload="none" aria-label="{{$p.T "post.video"}} {{mmss .Duration}}"></video>{{else}}<img src="/file/{{.Key}}" alt="{{$p.T "post.image"}} {{.Width}}×{{.Height}}" width="{{.Width}}" height="{{.Height}}" loading="lazy">{{end}}</div>{{end}}
 <div class="feed-body">
-{{with .File}}{{if .Missing}}<p class="missing">{{$p.T "post.missing_file"}}</p>{{else if .IsVideo}}<div class="feed-media"><video src="/file/{{.Key}}" poster="/file/{{.Key}}?thumb" width="{{.Width}}" height="{{.Height}}" muted loop playsinline controls preload="none" aria-label="{{$p.T "post.video"}} {{mmss .Duration}}"></video></div>{{else}}<div class="feed-media"><img src="/file/{{.Key}}" alt="{{$p.T "post.image"}} {{.Width}}×{{.Height}}" width="{{.Width}}" height="{{.Height}}" loading="lazy"></div>{{end}}{{end}}
+<div class="feed-head"><a class="slug" href="/b/{{$f.Board}}/catalog">/{{$f.Board}}/</a><a class="num" href="/t/{{.ThreadID}}#p{{.ID}}">{{.ID}}</a>{{template "author" pair $p .}}{{if .Mine}}<span class="tag">{{$p.T "post.mine"}}</span>{{end}}<span class="when">{{template "clock" pair $p .CreatedAt}}</span></div>
+{{with $f.Subject}}<h2 class="feed-title"><a href="/t/{{$f.Post.ThreadID}}#p{{$f.Post.ID}}">{{.}}</a></h2>{{end}}
 {{if .HTML}}<div class="feed-text">{{.HTML}}</div>{{end}}
 </div>
 <div class="feed-foot">
-<div class="post-head">{{template "author" pair $p .}}{{if .Mine}}<span class="tag">{{$p.T "post.mine"}}</span>{{end}} <span class="muted">{{template "time" pair $p .CreatedAt}}</span></div>
 {{template "reactions" pair $p .}}
-<div class="feed-actions">{{if not $f.Closed}}<a class="feed-reply" href="/p/{{.ID}}/reply">{{$p.T "feed.reply"}}</a>{{end}}<a href="/t/{{.ThreadID}}#p{{.ID}}">{{$p.T "feed.thread"}}</a>{{if .File}}{{if .File.IsVideo}}<button class="plain feed-sound" type="button" hidden data-unmute="{{$p.T "feed.sound_on"}}" data-mute="{{$p.T "feed.sound_off"}}">{{$p.T "feed.sound_on"}}</button>{{end}}{{end}}</div>
+<div class="feed-actions">{{if .File}}{{if .File.IsVideo}}<button class="plain feed-sound" type="button" hidden data-unmute="{{$p.T "feed.sound_on"}}" data-mute="{{$p.T "feed.sound_off"}}">{{$p.T "feed.sound_on"}}</button>{{end}}{{end}}{{if not $f.Closed}}<a class="feed-reply" href="/p/{{.ID}}/reply">{{$p.T "feed.reply"}}</a>{{end}}<a class="feed-count" href="/t/{{.ThreadID}}#p{{.ID}}" title="{{$p.T "feed.thread"}}">{{$p.N "count.replies" $f.Replies}}</a></div>
 </div>
 </article>
 {{end}}{{end}}{{end}}

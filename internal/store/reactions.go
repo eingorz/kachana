@@ -3,10 +3,14 @@ package store
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"embed"
+	"errors"
+	"fmt"
 	"image/png"
 	"io/fs"
+	"os"
 	"path"
 	"strings"
 
@@ -19,6 +23,19 @@ import (
 //go:generate sh -c "cd reactions && for f in *.svg; do rsvg-convert -w 128 -h 128 -o ${f%.svg}.png $f; done"
 //go:embed reactions/*.png
 var defaultReactions embed.FS
+
+// oldReactions are the SHA-256 sums of the images an instance used to start
+// with, by the name of the reaction. They looked like ordinary emoji.
+var oldReactions = map[string]string{
+	"kachna": "fe3a41ea377965b4d51f202b938b88d2f08f33d7ed3644cf446671d18a324f24",
+	"smich":  "3dc37b0aedae31d17a2ba59402b771ad0a09ccd7c2ae50808227975895f04559",
+	"smutek": "6ca663c2b10fced5569dce1a9159d9d2c5d4b4258e67107e8f08a025c23dce97",
+	"sok":    "725bd3b5fdcc68248033ca4782f3507abf6dffc10a7f6ba450ff6cabc70d6c26",
+	"srdce":  "f21bee84ddf36319d9f4a3f32965fbdab3b62429fe50db90dd1c0de13a1ceec0",
+	"jo":     "e13d01088ae28aef06c2f48b5b2e0a155eace2f8fc47d9cdaccdc10ba3a769be",
+	"ne":     "9f5fde035c626ee9599ada63987b34233c7720b659690a4faaf9e625c5c17545",
+	"rizek":  "3f54be662d8469a8b77b83f04b89ca0e73920b56e8b2f83d5d13b7c580341b7a",
+}
 
 type Reaction struct {
 	ID       int64
@@ -35,46 +52,117 @@ type ReactionCount struct {
 	Mine  bool
 }
 
-// seedReactions adds the default set, once in the life of an instance.
-func (s *Store) seedReactions(ctx context.Context) (err error) {
-	var written []string
-	defer func() {
-		if err != nil {
-			s.removeFiles(written...)
+// defaultReaction loads the image called name, or returns nil.
+func defaultReaction(name string) (*media.Image, error) {
+	names, err := fs.Glob(defaultReactions, "reactions/*-"+name+".png")
+	if err != nil || len(names) == 0 {
+		return nil, err
+	}
+	b, err := defaultReactions.ReadFile(names[0])
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	f := media.File{Data: b, Mime: "image/png", Width: cfg.Width, Height: cfg.Height}
+	return &media.Image{Full: f, Thumb: f}, nil
+}
+
+// once runs fn in the transaction the first time it is called with this mark in
+// the life of an instance.
+func once(ctx context.Context, tx *sql.Tx, mark string, fn func() error) error {
+	res, err := tx.ExecContext(ctx, "INSERT INTO settings (key, value) VALUES (?, '1') ON CONFLICT DO NOTHING", mark)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return err
+	}
+	return fn()
+}
+
+// seedReactions gives a new instance the default set and an older one the new
+// images of it, each once.
+func (s *Store) seedReactions(ctx context.Context) error {
+	var written, replaced []string
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		write := func(name string) (string, *media.Image, error) {
+			im, err := defaultReaction(name)
+			if err != nil || im == nil {
+				return "", nil, err
+			}
+			key, err := s.writeFile(upload{image: im})
+			if err == nil {
+				written = append(written, key)
+			}
+			return key, im, err
 		}
-	}()
-	return s.tx(ctx, func(tx *sql.Tx) error {
-		if res, err := tx.ExecContext(ctx, "INSERT INTO settings (key, value) VALUES ('reactions_seeded', '1') ON CONFLICT DO NOTHING"); err != nil {
-			return err
-		} else if n, err := res.RowsAffected(); err != nil || n == 0 {
-			return err
-		}
-		names, err := fs.Glob(defaultReactions, "reactions/*.png")
-		if err != nil {
-			return err
-		}
-		for i, n := range names {
-			b, err := defaultReactions.ReadFile(n)
+		if err := once(ctx, tx, "reactions_seeded", func() error {
+			names, err := fs.Glob(defaultReactions, "reactions/*.png")
 			if err != nil {
 				return err
 			}
-			cfg, err := png.DecodeConfig(bytes.NewReader(b))
-			if err != nil {
-				return err
+			for i, n := range names {
+				_, name, _ := strings.Cut(strings.TrimSuffix(path.Base(n), ".png"), "-")
+				key, im, err := write(name)
+				if err != nil {
+					return err
+				}
+				if err := insertReaction(ctx, tx, name, i, key, im); err != nil {
+					return err
+				}
 			}
-			f := media.File{Data: b, Mime: "image/png", Width: cfg.Width, Height: cfg.Height}
-			key, err := s.writeFile(upload{image: &media.Image{Full: f, Thumb: f}})
-			if err != nil {
-				return err
-			}
-			written = append(written, key)
-			_, name, _ := strings.Cut(strings.TrimSuffix(path.Base(n), ".png"), "-")
-			if err := insertReaction(ctx, tx, name, i, key, &media.Image{Full: f, Thumb: f}); err != nil {
-				return err
-			}
+			return nil
+		}); err != nil {
+			return err
 		}
-		return nil
+		return once(ctx, tx, "reactions_redrawn", func() error {
+			for name, sum := range oldReactions {
+				var id, file int64
+				var key string
+				err := tx.QueryRowContext(ctx, "SELECT r.id, f.id, f.key FROM reactions r JOIN files f ON f.id = r.file_id WHERE r.name = ?", name).Scan(&id, &file, &key)
+				if errors.Is(err, sql.ErrNoRows) {
+					continue // renamed by the admin
+				}
+				if err != nil {
+					return err
+				}
+				// Only an image nobody has touched. One that cannot be read is
+				// left alone too, it is no reason not to start.
+				if b, err := os.ReadFile(s.path(key, false)); err != nil || fmt.Sprintf("%x", sha256.Sum256(b)) != sum {
+					continue
+				}
+				fresh, im, err := write(name)
+				if err != nil {
+					return err
+				}
+				if im == nil {
+					continue
+				}
+				next, err := insertFile(ctx, tx, fresh, upload{image: im})
+				if err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx, "UPDATE reactions SET file_id = ? WHERE id = ?", next, id); err != nil {
+					return err
+				}
+				keys, err := deleteFileRows(ctx, tx, "id = ?", file)
+				if err != nil {
+					return err
+				}
+				replaced = append(replaced, keys...)
+			}
+			return nil
+		})
 	})
+	if err != nil {
+		s.removeFiles(written...)
+		return err
+	}
+	s.removeFiles(replaced...)
+	return nil
 }
 
 func insertReaction(ctx context.Context, tx *sql.Tx, name string, position int, key string, im *media.Image) error {

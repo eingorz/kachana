@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	// The newest third of the posts counts as new, at most this many.
+	// The newest third of what the feed shows counts as new, at most this many.
 	maxNew = 300
 	// MaxMark is the most posts one MarkSeen call takes.
 	MaxMark = 100
@@ -16,6 +16,12 @@ const (
 // SQL reads posts from the Kachana database with schema.sql applied.
 type SQL struct{ DB *sql.DB }
 
+// shown decides what belongs to the feed: for now only the posts that open a
+// thread, archived ones too. Without the second line replies come back; the
+// rest of the package can handle them. Mirror a change in memory.shown.
+const shown = `(p.deleted = 0
+	AND p.id = p.thread_id)`
+
 const (
 	key      = `(p.id * 2654435761 % 4294967296)`
 	seenCond = `EXISTS (SELECT 1 FROM seen s WHERE s.user_id = ?1 AND s.post_id = p.id AND s.id <= ?2)`
@@ -23,30 +29,31 @@ const (
 	openQuery = `SELECT
 		(SELECT coalesce(max(id), 0) FROM posts),
 		(SELECT coalesce(max(id), 0) FROM seen),
-		(SELECT count(*) FROM posts WHERE deleted = 0)`
+		(SELECT count(*) FROM posts p WHERE ` + shown + `)`
 
-	floorQuery = `SELECT id FROM posts WHERE id <= ? AND deleted = 0 ORDER BY id DESC LIMIT 1 OFFSET ?`
+	floorQuery = `SELECT p.id FROM posts p WHERE p.id <= ? AND ` + shown + ` ORDER BY p.id DESC LIMIT 1 OFFSET ?`
 
 	newQuery = `SELECT p.id, p.thread_id FROM posts p
-		WHERE p.id > ?3 AND p.id <= ?4 AND p.id < ?5 AND p.deleted = 0 AND NOT ` + seenCond + `
+		WHERE p.id > ?3 AND p.id <= ?4 AND p.id < ?5 AND ` + shown + ` AND NOT ` + seenCond + `
 		ORDER BY p.id DESC LIMIT ?6`
 
-	// + keeps SQLite on the primary key: the range above the floor is short.
+	// + keeps SQLite on the primary key. Above the floor are the replies in at
+	// most maxNew threads and the latest ones elsewhere.
 	activeQuery = `SELECT p.id, p.thread_id, a.last
 		FROM (SELECT thread_id, max(id) AS last FROM posts
 			WHERE id > ?3 AND id <= ?4 GROUP BY +thread_id) a
 		CROSS JOIN posts p ON p.id = a.thread_id
-		WHERE p.id <= ?3 AND a.last < ?5 AND p.deleted = 0 AND NOT ` + seenCond + `
+		WHERE p.id <= ?3 AND a.last < ?5 AND ` + shown + ` AND NOT ` + seenCond + `
 		ORDER BY a.last DESC LIMIT ?6`
 
 	olderQuery = `SELECT p.id, p.thread_id FROM posts p
-		WHERE ` + key + ` >= ?5 AND ` + key + ` < ?6 AND p.deleted = 0 AND p.id <= ?3 AND NOT ` + seenCond + `
+		WHERE ` + key + ` >= ?5 AND ` + key + ` < ?6 AND ` + shown + ` AND p.id <= ?3 AND NOT ` + seenCond + `
 			AND NOT (p.id = p.thread_id AND EXISTS (SELECT 1 FROM posts a
 				WHERE a.thread_id = p.id AND a.id > ?3 AND a.id <= ?4))
 		ORDER BY ` + key + ` LIMIT ?7`
 
 	seenQuery = `SELECT p.id, p.thread_id FROM posts p
-		WHERE ` + key + ` >= ?4 AND ` + key + ` < ?5 AND p.deleted = 0 AND p.id <= ?3 AND ` + seenCond + `
+		WHERE ` + key + ` >= ?4 AND ` + key + ` < ?5 AND ` + shown + ` AND p.id <= ?3 AND ` + seenCond + `
 		ORDER BY ` + key + ` LIMIT ?6`
 )
 

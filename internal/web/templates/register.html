@@ -1,4 +1,4 @@
-{{define "content"}}<div class="narrow">
+{{define "content"}}<div class="narrow">{{template "mascot" .}}
 <h1>{{.T "register.title"}}</h1>
 <p class="muted">{{.T "register.intro" .Settings.Name}}</p>
 {{template "error" .}}

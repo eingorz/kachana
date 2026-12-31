@@ -3,6 +3,7 @@ package feed
 import (
 	"cmp"
 	"context"
+	"encoding/base64"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -40,9 +41,12 @@ func (m *memory) mark(items ...Item) {
 	}
 }
 
+// shown is what the constant of that name in sql.go says.
+func (p post) shown() bool { return !p.deleted && p.Post == p.Thread }
+
 func (m *memory) visible() (n int) {
 	for _, p := range m.posts {
-		if !p.deleted {
+		if p.shown() {
 			n++
 		}
 	}
@@ -55,7 +59,7 @@ func (m *memory) Open(_ context.Context, user int64) (View, error) {
 	v := View{User: user, Newest: int64(len(m.posts)), Seen: m.marks}
 	skip := min(maxNew, (m.visible()+2)/3)
 	for _, p := range slices.Backward(m.posts) {
-		if p.deleted {
+		if !p.shown() {
 			continue
 		}
 		if skip == 0 {
@@ -79,7 +83,7 @@ func (m *memory) last(v View) map[int64]int64 {
 func (m *memory) list(v View, seen bool, limit int, rank func(Item) (int64, bool)) (out []Item) {
 	var found []ranked
 	for _, p := range m.posts[:v.Newest] {
-		if k, ok := rank(p.Item); ok && !p.deleted && (p.seen > 0 && p.seen <= v.Seen) == seen {
+		if k, ok := rank(p.Item); ok && p.shown() && (p.seen > 0 && p.seen <= v.Seen) == seen {
 			found = append(found, ranked{p.Item, k})
 		}
 	}
@@ -120,7 +124,8 @@ func (m *memory) Seen(_ context.Context, v View, from, to int64, limit int) ([]I
 	}), nil
 }
 
-// random makes n posts in threads of uneven size, some seen, some deleted.
+// random makes n posts, about a sixth of them opening a thread. Threads are of
+// uneven size, some posts are seen and some deleted.
 func random(r *rand.Rand, n int, seen, deleted float64) *memory {
 	m := &memory{}
 	for range n {
@@ -147,6 +152,11 @@ func get(t testing.TB, src Source, cursor string, seed uint64, limit int) Page {
 	}
 	if p.Next == "" || len(p.Items) > limit {
 		t.Fatalf("bad page %+v", p)
+	}
+	for _, it := range p.Items {
+		if it.Post != it.Thread {
+			t.Fatalf("reply %d from thread %d in the feed", it.Post, it.Thread)
+		}
 	}
 	return p
 }
@@ -202,7 +212,7 @@ func TestOnePostForever(t *testing.T) {
 func TestPasses(t *testing.T) {
 	t.Parallel()
 	r := rand.New(rand.NewPCG(2, 2))
-	for _, n := range []int{2, 3, 7, 40, 700} {
+	for _, n := range []int{2, 8, 20, 60, 250, 1500} {
 		for _, seen := range []float64{0, 0.5, 1} {
 			for range 5 {
 				m := random(r, n, seen, 0.1)
@@ -239,7 +249,7 @@ func TestChangesWhileScrolling(t *testing.T) {
 	t.Parallel()
 	r := rand.New(rand.NewPCG(3, 3))
 	for range 60 {
-		m := random(r, 2+r.IntN(400), r.Float64(), 0.05)
+		m := random(r, 2+r.IntN(1200), r.Float64(), 0.05)
 		at := len(m.posts)
 		start := slices.Clone(m.posts)
 		shown := map[int64]bool{}
@@ -265,12 +275,12 @@ func TestChangesWhileScrolling(t *testing.T) {
 			}
 		}
 		for _, p := range start {
-			if !p.deleted && !m.posts[p.Post-1].deleted && !shown[p.Post] {
+			if p.shown() && !m.posts[p.Post-1].deleted && !shown[p.Post] {
 				t.Fatalf("post %d of %d skipped", p.Post, at)
 			}
 		}
 		for _, p := range m.posts[at:] {
-			if !p.deleted && !slices.Contains(scroll(t, m, 7, 50, m.visible()), p.Item) {
+			if p.shown() && !slices.Contains(scroll(t, m, 7, 50, m.visible()), p.Item) {
 				t.Fatalf("new post %d never shown", p.Post)
 			}
 		}
@@ -279,7 +289,7 @@ func TestChangesWhileScrolling(t *testing.T) {
 
 func TestPageSizeDoesNotMatter(t *testing.T) {
 	t.Parallel()
-	m := random(rand.New(rand.NewPCG(4, 4)), 500, 0.3, 0.1)
+	m := random(rand.New(rand.NewPCG(4, 4)), 2000, 0.3, 0.1)
 	want := scroll(t, m, 9, 1, 1500)
 	for _, limit := range []int{3, 10, 50} {
 		if !slices.Equal(want, scroll(t, m, 9, limit, 1500)) {
@@ -291,7 +301,7 @@ func TestPageSizeDoesNotMatter(t *testing.T) {
 	}
 }
 
-// 300 new posts in one thread must not take over the feed.
+// Hundreds of new posts in one thread must not take over the feed.
 func TestFlood(t *testing.T) {
 	t.Parallel()
 	m := &memory{}
@@ -301,12 +311,23 @@ func TestFlood(t *testing.T) {
 	for range 280 {
 		m.add(1)
 	}
-	got := scroll(t, m, 5, 10, 300)
+	got := scroll(t, m, 5, 10, 900) // three passes
 	for i, it := range got {
 		for _, before := range got[max(0, i-Gap):i] {
 			if before.Thread == it.Thread {
 				t.Fatalf("thread %d repeats before slot %d", it.Thread, i)
 			}
+		}
+	}
+	for pass := range 3 {
+		n := 0
+		for _, it := range got[300*pass : 300*(pass+1)] {
+			if it.Thread == 1 {
+				n++
+			}
+		}
+		if n != 1 {
+			t.Errorf("pass %d shows the flooded thread %d times", pass, n)
 		}
 	}
 	// With two threads the best possible is taking turns.
@@ -343,8 +364,22 @@ func TestMix(t *testing.T) {
 	}
 }
 
+// Whoever still holds a cursor from the feed with replies gets a new feed.
+func TestOldCursor(t *testing.T) {
+	t.Parallel()
+	m := random(rand.New(rand.NewPCG(7, 7)), 100, 0.4, 0.1)
+	b, err := base64.RawURLEncoding.DecodeString(get(t, m, "", 7, 9).Next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b[0] = 1
+	if _, err := Get(ctx, m, 1, base64.RawURLEncoding.EncodeToString(b), 7, 9); err != ErrCursor {
+		t.Errorf("%v", err)
+	}
+}
+
 func FuzzCursor(f *testing.F) {
-	m := random(rand.New(rand.NewPCG(8, 8)), 60, 0.4, 0.1)
+	m := random(rand.New(rand.NewPCG(8, 8)), 300, 0.4, 0.1)
 	cursor := ""
 	for range 12 {
 		p := get(f, m, cursor, 8, 9)

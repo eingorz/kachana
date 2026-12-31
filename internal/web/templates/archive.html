@@ -1,9 +1,9 @@
 {{define "content"}}{{$p := .}}{{template "board-head" .}}
-<p class="muted">{{.T "archive.intro"}}</p>
+<p class="muted intro">{{.T "archive.intro"}}</p>
 {{if not .Data.Threads}}<p class="empty">{{.T "archive.empty"}}</p>{{end}}
-<ul class="rows">{{range .Data.Threads}}<li><a href="/t/{{.ID}}">
-<span class="row-thumb">{{template "thumb" pair $p .}}</span>
-<span class="row-text"><span class="row-title">{{if .Subject}}<b>{{.Subject}}</b>{{end}} {{.OP.Excerpt}}</span>
-<span class="muted">№{{.ID}} · {{template "thread-counts" pair $p .}} · {{template "time" pair $p .BumpedAt}}</span></span>
-</a></li>{{end}}</ul>
+<ol class="thread-rows" id="items">{{range .Data.Threads}}<li class="item" data-board="{{.Board}}"><a href="/t/{{.ID}}">
+{{template "thumb" pair $p .}}
+<span class="row-text"><b>{{template "title" pair $p .}}</b><span>{{template "row-note" pair $p .}}</span></span>
+{{ticks .Replies}}<span class="n" title="{{template "thread-counts" pair $p .}}">{{.Replies}}</span>{{template "ago" pair $p .BumpedAt}}
+</a></li>{{end}}</ol>
 {{template "pager" .}}{{end}}

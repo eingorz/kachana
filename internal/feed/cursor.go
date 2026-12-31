@@ -9,9 +9,10 @@ import (
 // ErrCursor means the cursor is damaged or from another version.
 var ErrCursor = errors.New("feed: bad cursor")
 
-const cursorVersion = 1
+// Version 1 is from when the feed had replies too.
+const cursorVersion = 2
 
-// encode packs the state into URL-safe text, usually 50 to 300 characters. The
+// encode packs the state into URL-safe text, usually 50 to 350 characters. The
 // cursor is not secret and grants nothing: it holds post numbers only, and
 // the user always comes from the session.
 func (st *state) encode() string {

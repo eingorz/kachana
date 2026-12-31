@@ -1,0 +1,5 @@
+{{define "content"}}{{$d := .Data}}<div class="narrow wide">
+<h1>{{.T "board.new_thread"}}</h1>
+{{if not .Boards}}<p class="empty">{{.T "home.no_boards"}}{{if .User.IsAdmin}} <a href="/admin/boards">{{.T "home.create_board"}}</a>{{end}}</p>{{else}}
+{{template "post-form" pair . $d.Form}}{{end}}
+</div>{{end}}

@@ -95,7 +95,7 @@ func load(t testing.TB, q SQL, m *memory) {
 
 func TestSQLMatchesReference(t *testing.T) {
 	t.Parallel()
-	for _, n := range []int{0, 1, 2, 50, 600} {
+	for _, n := range []int{0, 1, 2, 50, 600, 2500} {
 		t.Run(strconv.Itoa(n), func(t *testing.T) {
 			t.Parallel()
 			m := random(rand.New(rand.NewPCG(10, uint64(n))), n, 0.4, 0.1)
@@ -121,6 +121,11 @@ func TestSQLMatchesReference(t *testing.T) {
 				}
 				must(t, q.DB, "INSERT INTO posts (thread_id, body, created_at) VALUES (1, 'x', 0)")
 				m.add(1)
+				if i%3 == 0 { // also a thread that joins in the next pass
+					id := m.add(0)
+					must(t, q.DB, "INSERT INTO threads (id, board_id, created_at, bumped_at) VALUES (?, 1, 0, 0)", id)
+					must(t, q.DB, "INSERT INTO posts (id, thread_id, body, created_at) VALUES (?, ?, 'x', 0)", id, id)
+				}
 			}
 		})
 	}
@@ -128,7 +133,8 @@ func TestSQLMatchesReference(t *testing.T) {
 
 func TestMarkSeenIsPerUser(t *testing.T) {
 	t.Parallel()
-	m := random(rand.New(rand.NewPCG(12, 12)), 30, 0, 0)
+	m := random(rand.New(rand.NewPCG(12, 12)), 120, 0, 0)
+	n := m.visible()
 	q := openDB(t)
 	load(t, q, m)
 	first := get(t, q, "", 1, 1).Items[0]
@@ -138,8 +144,8 @@ func TestMarkSeenIsPerUser(t *testing.T) {
 		}
 	}
 	for user, last := range map[int64]bool{1: true, 2: false} {
-		p, err := Get(ctx, q, user, "", 1, 30)
-		if err != nil || (p.Items[29] == first) != last {
+		p, err := Get(ctx, q, user, "", 1, n)
+		if err != nil || (p.Items[n-1] == first) != last {
 			t.Errorf("user %d: %v %v", user, err, p.Items)
 		}
 	}

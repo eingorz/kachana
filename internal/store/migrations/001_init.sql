@@ -7,8 +7,8 @@ CREATE TABLE settings (
 INSERT INTO settings (key, value) VALUES
     ('name', 'Kachana'),
     ('anon_name', 'Anonymní kachna'),
-    ('accent', '#0e9f6e'),
-    ('theme', 'system'),
+    ('accent', '#e5b800'),
+    ('theme', 'dark'),
     ('lang', 'cs'),
     ('rules', '');
 

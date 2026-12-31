@@ -1,4 +1,4 @@
-{{define "content"}}<div class="narrow">
+{{define "content"}}<div class="narrow">{{template "mascot" .}}
 <h1>{{.T "login.title"}}</h1>
 {{template "error" .}}
 <form method="post" action="/login" class="stack">

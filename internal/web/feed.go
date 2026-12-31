@@ -20,7 +20,7 @@ const (
 
 	feedPage = 8
 	// Cursors are padded, so their length says little about what is inside.
-	cursorBlock = 256
+	cursorBlock = 512
 )
 
 // sealer encrypts feed cursors for one user. A cursor holds a counter shared by
@@ -67,6 +67,7 @@ type feedPost struct {
 	Post                      postView
 	Board, BoardName, Subject string
 	Closed                    bool
+	Replies                   int // in the thread
 }
 
 type feedData struct {
@@ -105,7 +106,7 @@ func (q *request) readFeed() (feedData, error) {
 			return d, err
 		}
 		for i, f := range posts {
-			d.Posts = append(d.Posts, feedPost{views[i], f.BoardSlug, f.BoardName, f.Subject, f.Closed})
+			d.Posts = append(d.Posts, feedPost{views[i], f.BoardSlug, f.BoardName, f.Subject, f.Closed, f.Replies})
 		}
 		if len(d.Posts) > 0 || len(p.Items) == 0 {
 			break
