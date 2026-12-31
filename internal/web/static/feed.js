@@ -102,6 +102,9 @@
     if (!current || document.hidden) return;
     const post = current;
     look = setTimeout(() => {
+      // The observer can be late on a slow device, so look where the post is.
+      const off = Math.abs(post.getBoundingClientRect().top - feed.getBoundingClientRect().top);
+      if (off > feed.clientHeight * 0.4) return;
       queue.add(post.dataset.post);
       report();
     }, LOOK_MS);
@@ -126,7 +129,7 @@
 
   function label(post) {
     const b = post.querySelector(".feed-sound");
-    b.textContent = videoOf(post).muted ? b.dataset.on : b.dataset.off;
+    b.textContent = videoOf(post).muted ? b.dataset.unmute : b.dataset.mute;
   }
 
   // Phones allow only a few loaded videos at a time.
@@ -176,12 +179,22 @@
 
   // Moving by one post
 
+  let goal = null; // where a smooth move is heading
   function move(by) {
     const list = [...all()];
-    const at = list.indexOf(current || last);
-    const to = list[Math.max(0, Math.min(list.length - 1, at + by))];
-    if (to) to.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    if (goal && goal !== current) {
+      // Not there yet: finish at once, so that quick presses add up and a slow
+      // device never starts the same move again and again.
+      goal.scrollIntoView({ behavior: "instant", block: "start" });
+    } else {
+      goal = current || last;
+    }
+    const to = list[Math.max(0, Math.min(list.length - 1, list.indexOf(goal) + by))];
+    if (!to || to === goal) return;
+    goal = to;
+    to.scrollIntoView({ behavior: calm ? "instant" : "smooth", block: "start" });
   }
+  feed.addEventListener("touchstart", () => { goal = null; }, { passive: true });
 
   // A long text scrolls inside its post first.
   function inner(target, by) {

@@ -116,7 +116,7 @@ can be on the page twice. */}}
 <div class="feed-foot">
 <div class="post-head">{{template "author" pair $p .}}{{if .Mine}}<span class="tag">{{$p.T "post.mine"}}</span>{{end}} <span class="muted">{{template "time" pair $p .CreatedAt}}</span></div>
 {{template "reactions" pair $p .}}
-<div class="feed-actions">{{if not $f.Closed}}<a class="feed-reply" href="/p/{{.ID}}/reply">{{$p.T "feed.reply"}}</a>{{end}}<a href="/t/{{.ThreadID}}#p{{.ID}}">{{$p.T "feed.thread"}}</a>{{if .File}}{{if .File.IsVideo}}<button class="plain feed-sound" type="button" hidden data-on="{{$p.T "feed.sound_on"}}" data-off="{{$p.T "feed.sound_off"}}">{{$p.T "feed.sound_on"}}</button>{{end}}{{end}}</div>
+<div class="feed-actions">{{if not $f.Closed}}<a class="feed-reply" href="/p/{{.ID}}/reply">{{$p.T "feed.reply"}}</a>{{end}}<a href="/t/{{.ThreadID}}#p{{.ID}}">{{$p.T "feed.thread"}}</a>{{if .File}}{{if .File.IsVideo}}<button class="plain feed-sound" type="button" hidden data-unmute="{{$p.T "feed.sound_on"}}" data-mute="{{$p.T "feed.sound_off"}}">{{$p.T "feed.sound_on"}}</button>{{end}}{{end}}</div>
 </div>
 </article>
 {{end}}{{end}}{{end}}

@@ -149,6 +149,7 @@ func TestFeedReplyAndVideo(t *testing.T) {
 	id := admin.thread("b", "subject", "Klip", "@image", videoSample(t, "vp9_opus.webm"))
 	page := admin.get("/feed").body
 	contains(t, page, "<video", " muted ", `preload="none"`, "Klip", `href="/p/`+id+`/reply"`, `action="/p/`+id+`/react"`)
+	contains(t, page, ">Zapnout zvuk<", `data-unmute="Zapnout zvuk"`)
 	if strings.Contains(page, "autoplay") {
 		t.Error("only the script may start the current video")
 	}
