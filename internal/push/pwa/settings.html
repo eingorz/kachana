@@ -1,0 +1,25 @@
+{{$l := .Lang}}<section class="push" id="push">
+<h2>{{t $l "head"}}</h2>
+<noscript><p>{{t $l "noscript"}}</p></noscript>
+<div role="status">
+<p data-push="on" hidden>{{t $l "state.on"}}</p>
+<p data-push="off" hidden>{{t $l "state.off"}}</p>
+<p data-push="denied" hidden>{{t $l "state.denied"}}</p>
+<p data-push="nopush" hidden>{{t $l "state.nopush"}}</p>
+<p data-push="iosversion" hidden>{{t $l "state.iosversion"}}</p>
+<div data-push="ioshome" hidden><p>{{t $l "state.ioshome"}}</p>
+<ol><li>{{t $l "ios.1"}}</li><li>{{t $l "ios.2"}}</li><li>{{t $l "ios.3"}}</li></ol></div>
+<p data-push-note="sent" hidden>{{t $l "state.sent"}}</p>
+<p data-push-note="error" class="error" hidden>{{t $l "state.error"}}</p>
+</div>
+<p><button type="button" class="primary" data-push="off" data-push-do="enable" hidden>{{t $l "enable"}}</button>
+<button type="button" data-push="on" data-push-do="test" hidden>{{t $l "test"}}</button>
+<button type="button" data-push="on" data-push-do="disable" hidden>{{t $l "disable"}}</button></p>
+<form method="post" action="/push/prefs" class="fields"><input type="hidden" name="csrf" value="{{.Page.CSRF}}">
+<fieldset><legend>{{t $l "pref.head"}}</legend>
+<label class="check"><input type="checkbox" name="reply" value="1"{{if .Prefs.Replies}} checked{{end}}>{{t $l "pref.reply"}}</label>
+<label class="check"><input type="checkbox" name="mention" value="1"{{if .Prefs.Mentions}} checked{{end}}>{{t $l "pref.mention"}}</label>
+<label class="check"><input type="checkbox" name="thread" value="1"{{if .Prefs.Threads}} checked{{end}}>{{t $l "pref.thread"}}</label>
+</fieldset>
+<button>{{t $l "save"}}</button></form>
+</section>
