@@ -56,7 +56,7 @@ func New(st *store.Store, cfg *config.Config, lg *log.Logger) (*Server, error) {
 	}
 	// Browsers share cookies between ports of one host, so the port is part
 	// of the name and two local instances do not log each other out.
-	s.cookie = "kachana_" + strconv.Itoa(cfg.Port)
+	s.cookie = "kachana_" + cfg.PublicURL.Port()
 	if cfg.Secure() {
 		s.cookie = "__Host-kachana"
 	}

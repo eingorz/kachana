@@ -1,0 +1,23 @@
+# Local testing only: sample data on http://localhost:8420
+name: kachana-test
+services:
+  kachana:
+    build: .
+    image: kachana-test
+    container_name: kachana-test
+    command: demo
+    environment:
+      KACHANA_URL: http://localhost:8420
+      LANG: cs_CZ
+    ports:
+      - "127.0.0.1:8420:8080"
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  data:
+    name: kachana-test-data

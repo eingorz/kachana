@@ -98,7 +98,18 @@ mobil / prohlížeč (PWA)
 - Instalační příkaz stáhne binárku, ověří checksum, založí systémového uživatele a systemd službu a zeptá se na doménu.
 - Průvodce v prohlížeči je chráněný jednorázovým kódem z terminálu: název, logo, barva, admin, boardy, volitelně import.
 - `update` nejdřív udělá zálohu a při neúspěšném startu se vrátí k předchozí verzi.
-- Alternativy: Docker image a režim za vlastní reverse proxy.
+- Adresa, port, datová složka a veřejná URL jdou nastavit přepínačem, proměnnou prostředí i souborem v datové složce
+  (v tomhle pořadí přednosti). Výchozí je naslouchání jen na localhostu.
+- Instalace se zeptá na port a nabídne výchozí. Port jde změnit i později příkazem. Režimy:
+  - **Vlastní HTTPS** na portech 80 a 443, certifikát si Kachana vyřídí sama.
+  - **Vlastní port za reverse proxy**, HTTPS řeší proxy.
+  - **Jen lokální síť** přes HTTP.
+- U vlastního portu instalace upozorní, že automatický certifikát potřebuje zvenku dostupný port 80 nebo 443
+  a že bez HTTPS nefunguje PWA s notifikacemi.
+- Instalace funguje i uvnitř už existujícího kontejneru, bez systemd a bez dalšího Dockeru. Když systemd chybí,
+  nainstaluje binárku a data a vypíše příkaz, kterým se Kachana spustí na popředí.
+- Appka se na SIGTERM korektně ukončí a loguje na stdout.
+- Docker image je volitelná možnost, ne hlavní cesta.
 
 ## Import z BORDu
 
