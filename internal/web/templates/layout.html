@@ -33,10 +33,10 @@
 {{if .User}}
 <footer class="keys">
 {{if eq .Name "thread"}}<span class="when-writing"><span><kbd>[Tab]</kbd> {{.T "keys.identity"}}</span><span><kbd>[Ctrl V]</kbd> {{.T "keys.paste"}}</span><span><kbd>[Ctrl Enter]</kbd> {{.T "keys.send"}}</span><span><kbd>[Esc]</kbd> {{.T "keys.back"}}</span></span>{{end}}
-<span class="when-reading">{{if .Tab | eq "boards"}}<span><kbd>[↑ ↓]</kbd> {{.T "keys.move"}}</span>{{if ne .Name "thread"}}<button type="button" class="plain" data-key="Enter"><kbd>[Enter]</kbd> {{.T "keys.open"}}</button>{{end}}<button type="button" class="plain" data-key="r"><kbd>[R]</kbd> {{.T "keys.reply"}}</button>{{end}}<a href="/new{{with .Board}}?board={{.}}{{end}}"><kbd>[N]</kbd> {{.T "keys.new"}}</a><a href="/feed"><kbd>[G]</kbd> {{.T "keys.feed"}}</a><button type="button" class="plain" data-open="help"><kbd>[?]</kbd> {{.T "keys.help"}}</button></span>
+<span class="when-reading">{{if or (eq .Tab "boards") (eq .Name "feed")}}<span><kbd>[↑ ↓]</kbd> {{.T "keys.move"}}</span>{{if ne .Name "thread"}}<button type="button" class="plain" data-key="Enter"><kbd>[Enter]</kbd> {{.T "keys.open"}}</button>{{end}}<button type="button" class="plain" data-key="r"><kbd>[R]</kbd> {{.T "keys.reply"}}</button>{{end}}<a href="/new{{with .Board}}?board={{.}}{{end}}"><kbd>[N]</kbd> {{.T "keys.new"}}</a><a href="/feed"{{if eq .Name "feed"}} hidden{{end}}><kbd>[G]</kbd> {{.T "keys.feed"}}</a><button type="button" class="plain" data-open="help"><kbd>[?]</kbd> {{.T "keys.help"}}</button></span>
 </footer>
 <nav class="tabbar" aria-label="{{.T "nav.more"}}">{{$tab := .Tab}}
-<a href="/feed"{{if eq $tab "feed"}} aria-current="page"{{end}}>feed</a>
+<a href="/feed"{{if eq $tab "feed"}} aria-current="page"{{end}}>{{.T "feed.title"}}</a>
 <a href="/"{{if eq $tab "boards"}} aria-current="page"{{end}}>{{.T "nav.boards"}}</a>
 <a href="/search" data-open="palette"{{if eq $tab "search"}} aria-current="page"{{end}}>{{.T "nav.search"}}</a>
 <a href="/new{{with .Board}}?board={{.}}{{end}}"{{if eq $tab "new"}} aria-current="page"{{end}}>{{.T "nav.new"}}</a>

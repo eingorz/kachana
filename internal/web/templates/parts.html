@@ -3,7 +3,7 @@
 {{define "menu-items"}}<div class="menu-items">
 <a href="/u/{{.User.Name}}">{{.T "nav.profile"}}</a>
 <a href="/settings">{{.T "nav.settings"}}</a>
-<a href="/feed">Feed</a>
+<a href="/feed">{{.T "feed.title"}}</a>
 <a href="/rules">{{.T "nav.rules"}}</a>
 {{if .User.IsMod}}<hr>
 <a href="/mod/invites">{{.T "nav.invites"}}</a>
@@ -74,7 +74,7 @@
 
 {{/* .V is a threadView */}}
 {{define "gallery"}}{{$p := .P}}{{with .V.Gallery}}<header><h2>{{$p.T "thread.gallery"}}</h2><span>{{len .}}</span></header>
-<div class="gallery">{{range .}}<a href="#p{{.ID}}" aria-label="&gt;&gt;{{.ID}}"><img src="/file/{{.File.Key}}?thumb" alt="" loading="lazy"></a>{{end}}</div>{{end}}{{end}}
+<div class="gallery">{{range .}}<a href="#p{{.ID}}"{{template "video-length" .File}} aria-label="&gt;&gt;{{.ID}}"><img src="/file/{{.File.Key}}?thumb" alt="" loading="lazy"></a>{{end}}</div>{{end}}{{end}}
 
 {{/* .V is a store.Reaction */}}
 {{define "emote"}}<img class="emote" src="/file/{{.V.Key}}" alt=":{{.V.Name}}:">{{end}}
@@ -133,7 +133,9 @@
 
 {{define "thread-closed"}}{{if .V.Archived}}<p class="closed">{{.P.T "thread.archived_note"}}</p>{{else if .V.Locked}}<p class="closed">{{.P.T "thread.locked_note"}}</p>{{end}}{{end}}
 
-{{define "thumb"}}<span class="thumb">{{with .V.OP.File}}{{if not .Missing}}<img src="/file/{{.Key}}?thumb" alt="" loading="lazy">{{end}}{{end}}</span>{{end}}
+{{define "video-length"}}{{with .}}{{if and .IsVideo (not .Missing)}} data-video="{{mmss .Duration}}"{{end}}{{end}}{{end}}
+
+{{define "thumb"}}<span class="thumb"{{template "video-length" .V.OP.File}}>{{with .V.OP.File}}{{if not .Missing}}<img src="/file/{{.Key}}?thumb" alt="" loading="lazy">{{end}}{{end}}</span>{{end}}
 
 {{/* .V is a searchData; the palette and the search page */}}
 {{define "results"}}{{$p := .P}}{{with .V}}
@@ -143,7 +145,7 @@
 {{if .Boards}}<div class="group"><h2>{{$p.T "palette.boards"}}</h2>{{range .Boards}}<a class="found" href="/b/{{.Slug}}/catalog"><span class="sign">/</span><b>/{{.Slug}}/ {{.Name}}</b><span class="note">{{.Description}}</span></a>{{end}}</div>{{end}}
 <div class="group commands"><h2>{{$p.T "palette.commands"}}</h2>{{$next := .Next}}{{range .Commands}}{{if .Anon}}<form method="post" action="/settings/identity">{{template "csrf" $p}}<input type="hidden" name="next" value="{{$next}}"><button class="found" name="as" value="{{.Anon}}" data-done="{{$p.T "palette.done" (or (and (eq .Anon "anon") ($p.T "form.anon")) $p.User.Name)}}">{{template "command" .}}</button></form>{{else}}<a class="found" href="{{.Href}}">{{template "command" .}}</a>{{end}}{{end}}</div>{{end}}{{end}}
 
-{{define "hit"}}<a class="found" href="{{.Href}}"><span class="thumb">{{with .File}}{{if not .Missing}}<img src="/file/{{.Key}}?thumb" alt="">{{end}}{{end}}</span><b>{{.Title}}</b><span class="note">/{{.Board}}/, {{.Note}}</span><kbd>[Enter]</kbd></a>{{end}}
+{{define "hit"}}<a class="found" href="{{.Href}}"><span class="thumb"{{template "video-length" .File}}>{{with .File}}{{if not .Missing}}<img src="/file/{{.Key}}?thumb" alt="">{{end}}{{end}}</span><b>{{.Title}}</b><span class="note">/{{.Board}}/, {{.Note}}</span><kbd>[Enter]</kbd></a>{{end}}
 
 {{define "command"}}<span class="sign" aria-hidden="true"><span class="by-key">{{or .Key "/"}}</span><span class="by-touch">/</span></span><b>{{.Label}}</b><span class="note">{{.Note}}</span>{{with .Key}}<kbd>[{{.}}]</kbd>{{end}}{{end}}
 
@@ -170,3 +172,19 @@
 <select name="days" aria-label="{{$p.T "users.ban_length"}}"><option value="1">{{$p.T "users.ban_day"}}</option><option value="7">{{$p.T "users.ban_week"}}</option><option value="30">{{$p.T "users.ban_month"}}</option><option value="0">{{$p.T "users.ban_forever"}}</option></select>
 <input name="reason" maxlength="200" placeholder="{{$p.T "users.ban_reason"}}" aria-label="{{$p.T "users.ban_reason"}}" autocomplete="off">
 <button class="small danger">{{$p.T "action.ban"}}</button></form></details>{{end}}{{end}}{{end}}
+
+{{/* .V is a list of feedPost. No id attributes: the feed goes round, so a post
+can be on the page twice. */}}
+{{define "feed-posts"}}{{$p := .P}}{{range .V}}{{$f := .}}{{with .Post}}<article class="feed-post{{if not .File}} plain{{end}}" data-post="{{.ID}}">
+{{with .File}}<div class="feed-media">{{if .Missing}}<p class="missing">{{$p.T "post.missing_file"}}</p>{{else if .IsVideo}}<video src="/file/{{.Key}}" poster="/file/{{.Key}}?thumb" width="{{.Width}}" height="{{.Height}}" muted loop playsinline controls preload="none" aria-label="{{$p.T "post.video"}} {{mmss .Duration}}"></video>{{else}}<img src="/file/{{.Key}}" alt="{{$p.T "post.image"}} {{.Width}}×{{.Height}}" width="{{.Width}}" height="{{.Height}}" loading="lazy">{{end}}</div>{{end}}
+<div class="feed-body">
+<div class="feed-head"><a class="slug" href="/b/{{$f.Board}}/catalog">/{{$f.Board}}/</a><a class="num" href="/t/{{.ThreadID}}#p{{.ID}}">{{.ID}}</a>{{template "author" pair $p .}}{{if .Mine}}<span class="tag">{{$p.T "post.mine"}}</span>{{end}}<span class="when">{{template "clock" pair $p .CreatedAt}}</span></div>
+{{with $f.Subject}}<h2 class="feed-title"><a href="/t/{{$f.Post.ThreadID}}#p{{$f.Post.ID}}">{{.}}</a></h2>{{end}}
+{{if .HTML}}<div class="feed-text">{{.HTML}}</div>{{end}}
+</div>
+<div class="feed-foot">
+{{template "reactions" pair $p .}}
+<div class="feed-actions">{{if .File}}{{if .File.IsVideo}}<button class="plain feed-sound" type="button" hidden data-unmute="{{$p.T "feed.sound_on"}}" data-mute="{{$p.T "feed.sound_off"}}">{{$p.T "feed.sound_on"}}</button>{{end}}{{end}}{{if not $f.Closed}}<a class="feed-reply" href="/p/{{.ID}}/reply">{{$p.T "feed.reply"}}</a>{{end}}<a class="feed-count" href="/t/{{.ThreadID}}#p{{.ID}}" title="{{$p.T "feed.thread"}}">{{$p.N "count.replies" $f.Replies}}</a></div>
+</div>
+</article>
+{{end}}{{end}}{{end}}

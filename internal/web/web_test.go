@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -456,17 +457,28 @@ func TestAnonymousAuthorIsHidden(t *testing.T) {
 	}
 	// Everything random or time-dependent is masked before comparing.
 	mask := func(s string) string {
+		if strings.HasPrefix(s, "{") { // /feed/more: nothing but the HTML and the cursor
+			var m map[string]string
+			if err := json.Unmarshal([]byte(s), &m); err != nil || len(m) != 2 || m["next"] == "" {
+				t.Fatalf("%v in %s", err, s)
+			}
+			s = m["html"]
+		}
 		for _, re := range []string{`/file/[\w-]{32}`, `value="[\w-]{32}"`, `<time.*?</time>`, `/invite/[\w-]+`,
-			`data-csrf="[\w-]{32}"`, `data-key="[\w-]{87}"`} {
+			`data-csrf="[\w-]{32}"`, `data-next="[\w-]+"`, `cursor=[\w-]+`, `data-key="[\w-]{87}"`} {
 			s = regexp.MustCompile(re).ReplaceAllString(s, "*")
 		}
 		return s
 	}
 	wa, wb := build("alice"), build("bob")
+	for _, w := range []world{wa, wb} {
+		w.app.seed = func() uint64 { return 7 }
+	}
 
 	paths := []string{"/", "/b/b", "/b/b/catalog", "/b/b/archive", "/u/alice", "/u/bob", "/u/divak", "/rules",
 		"/t/" + wa.first, "/t/" + wa.second, "/p/" + wa.first + "/preview", "/p/" + wa.reply + "/preview", "/p/" + wa.reply,
-		"/p/" + wa.reply + "/react", "/p/" + wa.first + "/react", "/new?board=b", "/search", "/search?q=anonymni", "/search?q=alice", "/search?q=bob"}
+		"/p/" + wa.reply + "/react", "/p/" + wa.first + "/react", "/new?board=b", "/search", "/search?q=anonymni", "/search?q=alice", "/search?q=bob",
+		"/feed", "/feed/more", "/p/" + wa.reply + "/reply"}
 	modPaths := append([]string{"/mod/users", "/mod/invites"}, paths...)
 	for _, role := range []struct {
 		name  string

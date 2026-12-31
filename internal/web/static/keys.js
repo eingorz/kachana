@@ -102,7 +102,21 @@
 
   const go = (href) => { location.href = href; };
 
+  // The post on the screen of the feed.
+  const inFeed = () => {
+    const feed = document.getElementById("feed");
+    if (!feed) return null;
+    const middle = feed.getBoundingClientRect().top + feed.clientHeight / 2;
+    return [...feed.querySelectorAll(".feed-post")].find((p) => p.getBoundingClientRect().bottom > middle);
+  };
+
   function reply() {
+    const seen = inFeed();
+    if (seen) {
+      const link = seen.querySelector(".feed-reply");
+      if (link) link.click();
+      return;
+    }
     if (threadPosts) {
       const post = selected() || document.querySelector("#op > article");
       if (post) replyTo(post.id.slice(1));
@@ -159,7 +173,7 @@
     if (e.repeat) return;
     if (e.key === "Enter") {
       // A focused link or button does its own thing.
-      if (e.target === document.body && list !== threadPosts && open()) e.preventDefault();
+      if ((e.target === document.body || e.target.id === "feed") && list !== threadPosts && open()) e.preventDefault();
       return;
     }
     const act = { r: reply, n: newThread, g: () => go("/feed"), a: switchIdentity, "?": () => showDialog(help) }[e.key.toLowerCase()];
@@ -175,7 +189,8 @@
   document.addEventListener("keydown", (e) => { escaped = e.key === "Escape" && !!document.querySelector(".pop"); }, true);
 
   function open() {
-    const link = selected() && selected().querySelector("a");
+    const seen = inFeed();
+    const link = seen ? seen.querySelector(".num") : selected() && selected().querySelector("a");
     if (link) link.click();
     return !!link;
   }

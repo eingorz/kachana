@@ -1,11 +1,12 @@
 # Local testing only, see README.
 FROM golang:1.27-alpine AS build
+ARG VERSION=dev
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd cmd
 COPY internal internal
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/kachana ./cmd/kachana && mkdir -m 700 /out/data
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$VERSION" -o /out/kachana ./cmd/kachana && mkdir -m 700 /out/data
 
 FROM scratch
 COPY --from=build /out/kachana /kachana

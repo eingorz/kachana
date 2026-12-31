@@ -1,4 +1,4 @@
--- Proposed migration for the feed. seen.id only grows, which lets a feed ask
+-- Applied by internal/store/migrations/007_feed.sql. seen.id only grows, which lets a feed ask
 -- what was seen when it was opened without comparing clocks.
 CREATE TABLE seen (
     id      INTEGER PRIMARY KEY AUTOINCREMENT,

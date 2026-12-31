@@ -62,7 +62,8 @@ async function openPreview(link) {
   if (wanted !== link) return;
   const post = fragment(html);
   post.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
-  post.querySelectorAll("form").forEach((e) => e.remove());
+  // Not remove(): a form with a button of that name hides the method.
+  post.querySelectorAll("form").forEach((e) => e.replaceWith());
   local(post);
   showPop(link, post);
 }
@@ -319,6 +320,18 @@ document.addEventListener("paste", (e) => {
 const posts = document.querySelector("#posts[data-live]");
 let source = null, retry = 0;
 
+// keepPicture replaces everything in the old post except the picture. Moving a
+// video would start it over, so what is around it changes level by level.
+function keepPicture(old, a, post, b) {
+  while (a !== old) {
+    const [box, fresh] = [a.parentNode, b.parentNode];
+    [...box.childNodes].forEach((e) => { if (e !== a) box.removeChild(e); });
+    while (fresh.firstChild !== b) box.insertBefore(fresh.firstChild, a);
+    while (b.nextSibling) box.append(b.nextSibling);
+    [a, b] = [box, fresh];
+  }
+}
+
 function applyLive(u) {
   const at = new Map([...document.querySelectorAll("#op > article, #posts > article")].map((e) => [e.id, e]));
   const sent = new Map(u.posts.map((p) => [`p${p.id}`, p.html]));
@@ -339,11 +352,16 @@ function applyLive(u) {
     const [a, b] = [old, post].map((e) => e.querySelector(".image, .video"));
     const file = (e) => (e.dataset.full || e.querySelector("img").dataset.full);
     if (a && b && file(a) === file(b)) {
-      b.parentElement.classList.toggle("open", a.parentElement.classList.contains("open"));
-      b.replaceWith(a);
+      keepPicture(old, a, post, b);
+      continue;
     }
     if (old.classList.contains("sel")) post.classList.add("sel");
+    const focused = old === document.activeElement;
     old.replaceWith(post);
+    if (focused) {
+      post.tabIndex = -1;
+      post.focus({ preventScroll: true });
+    }
   }
   at.forEach((e) => e.remove());
   document.getElementById("thread-status").innerHTML = u.status;

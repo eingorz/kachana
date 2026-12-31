@@ -24,6 +24,9 @@ const (
 	DefaultAddr = "127.0.0.1"
 	DefaultPort = 8080
 	DefaultData = "kachana-data"
+	// With TLS the server does HTTPS on its own, on TLSPort and HTTPPort.
+	TLSPort  = 443
+	HTTPPort = 80
 )
 
 type Config struct {
@@ -33,6 +36,10 @@ type Config struct {
 	PublicURL      *url.URL
 	URLIsDefault   bool
 	TrustedProxies []netip.Prefix
+	// TLS means that the server gets its own certificate for the host of
+	// PublicURL, from ACMEURL or, when that is empty, from Let's Encrypt.
+	TLS     bool
+	ACMEURL string
 	// File is the config file path, whether or not it exists.
 	File string
 }
@@ -56,6 +63,9 @@ const (
 	ReasonUnknown = "cli.reason.unknown_key"
 	ReasonSyntax  = "cli.reason.syntax"
 	ReasonData    = "cli.reason.data"
+	ReasonTLS     = "cli.reason.tls"
+	ReasonTLSURL  = "cli.reason.tls_url"
+	ReasonACME    = "cli.reason.acme"
 )
 
 // Keys are the options; texts for the help are in internal/i18n (cli.opt.*).
@@ -65,6 +75,8 @@ var Keys = []struct{ Name, Env string }{
 	{"data", "KACHANA_DATA"},
 	{"url", "KACHANA_URL"},
 	{"trusted-proxy", "KACHANA_TRUSTED_PROXY"},
+	{"tls", "KACHANA_TLS"},
+	{"acme-url", "KACHANA_ACME_URL"},
 }
 
 type value struct{ val, source string }
@@ -137,6 +149,21 @@ func (c *Config) apply(vals map[string]value) error {
 		}
 		c.Addr = host
 	}
+	if v, ok := vals["tls"]; ok {
+		if v.val != "auto" && v.val != "off" {
+			return &Error{"tls", v.val, v.source, ReasonTLS}
+		}
+		if c.TLS = v.val == "auto"; c.TLS {
+			c.Port = TLSPort
+		}
+	}
+	if v, ok := vals["acme-url"]; ok {
+		u, err := url.Parse(v.val)
+		if err != nil || u.Scheme != "https" || u.Hostname() == "" {
+			return &Error{"acme-url", v.val, v.source, ReasonACME}
+		}
+		c.ACMEURL = v.val
+	}
 	if v, ok := vals["port"]; ok {
 		n, err := strconv.Atoi(v.val)
 		if err != nil || n < 1 || n > 65535 {
@@ -158,6 +185,16 @@ func (c *Config) apply(vals map[string]value) error {
 			host = "localhost"
 		}
 		c.PublicURL = &url.URL{Scheme: "http", Host: net.JoinHostPort(host, strconv.Itoa(c.Port))}
+	}
+	if c.TLS {
+		// A certificate is only for a public name, and it is the only name the
+		// server ever asks for.
+		host := c.PublicURL.Hostname()
+		_, err := netip.ParseAddr(host)
+		if c.URLIsDefault || c.PublicURL.Scheme != "https" || err == nil || !strings.Contains(host, ".") {
+			v := vals["tls"]
+			return &Error{"tls", v.val, v.source, ReasonTLSURL}
+		}
 	}
 	if v, ok := vals["trusted-proxy"]; ok {
 		for _, s := range strings.Split(v.val, ",") {
@@ -231,6 +268,14 @@ func readFile(path string) (map[string]value, error) {
 
 // Listen returns the host:port to bind.
 func (c *Config) Listen() string { return net.JoinHostPort(c.Addr, strconv.Itoa(c.Port)) }
+
+// HealthPort is where /healthz answers over plain HTTP.
+func (c *Config) HealthPort() int {
+	if c.TLS {
+		return HTTPPort
+	}
+	return c.Port
+}
 
 // Secure reports whether cookies must only travel over HTTPS.
 func (c *Config) Secure() bool { return c.PublicURL.Scheme == "https" }

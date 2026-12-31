@@ -69,3 +69,25 @@ func TestBadValues(t *testing.T) {
 		}
 	}
 }
+
+func TestTLS(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	c, err := load(t, nil, "--data", dir, "--tls", "auto", "--url", "https://ducks.example.com")
+	if err != nil || !c.TLS || c.Port != 443 || c.HealthPort() != 80 {
+		t.Fatalf("%+v %v", c, err)
+	}
+	if c, err = load(t, nil, "--data", dir, "--tls", "off"); err != nil || c.TLS || c.Port != 8080 || c.HealthPort() != 8080 {
+		t.Fatalf("%+v %v", c, err)
+	}
+	for _, args := range [][]string{
+		{"--tls", "yes"}, {"--tls", "auto"}, {"--tls", "auto", "--url", "http://ducks.example.com"},
+		{"--tls", "auto", "--url", "https://192.0.2.1"}, {"--tls", "auto", "--url", "https://localhost"},
+		{"--acme-url", "http://ca.example.com"},
+	} {
+		var bad *Error
+		if _, err := load(t, nil, append([]string{"--data", dir}, args...)...); !errors.As(err, &bad) {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+}

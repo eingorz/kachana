@@ -13,6 +13,7 @@ import (
 	"html/template"
 	"io/fs"
 	"log"
+	"math/rand/v2"
 	"net/http"
 	"net/netip"
 	"os"
@@ -54,6 +55,8 @@ type Server struct {
 	cookie    string
 	push      *push.Service
 	live      *hub
+	cursors   sealer        // of the feed
+	seed      func() uint64 // for the random order of a new feed
 }
 
 // New prepares the server; Close ends its background work.
@@ -67,6 +70,8 @@ func newServer(st *store.Store, cfg *config.Config, lg *log.Logger, pushClient *
 		store: st, cfg: cfg, log: lg,
 		setupCode: auth.Token(),
 		live:      newHub(),
+		cursors:   newSealer(),
+		seed:      rand.Uint64,
 		logins:    auth.NewLimiter(15*time.Minute, st.Now),
 		posting:   auth.NewLimiter(time.Minute, st.Now),
 		reacting:  auth.NewLimiter(time.Minute, st.Now),
@@ -246,6 +251,10 @@ func (s *Server) Handler() http.Handler {
 	on("GET /t/{id}", member, s.thread)
 	on("POST /t/{id}", member, s.reply)
 	on("GET /t/{id}/live", member, s.liveThread)
+	on("GET /feed", member, s.feed)
+	on("GET /feed/more", member, s.moreFeed)
+	on("POST "+feedSeenPath, member, s.feedSeen)
+	on("GET /p/{id}/reply", member, s.replyPage)
 	on("GET /p/{id}", member, s.gotoPost)
 	on("GET /p/{id}/preview", member, s.previewPost)
 	on("GET /p/{id}/react", member, s.reactPage)
@@ -351,8 +360,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, l level, h func(*
 		s.fail(q, err)
 	}
 	// Any action may change what others see, or end a login. Waking a stream
-	// for nothing costs two small queries.
-	if r.Method == http.MethodPost {
+	// for nothing costs two small queries. Only scrolling does not count.
+	if r.Method == http.MethodPost && r.URL.Path != feedSeenPath {
 		s.live.wake()
 	}
 }

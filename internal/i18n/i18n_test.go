@@ -41,6 +41,9 @@ func TestUsedKeysExist(t *testing.T) {
 	n := 0
 	for _, root := range []string{"../../internal", "../../cmd"} {
 		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if d != nil && d.IsDir() && d.Name() == "ops" {
+				return filepath.SkipDir // has its own texts and the same test for them
+			}
 			if err != nil || d.IsDir() || strings.HasSuffix(p, "_test.go") || !(strings.HasSuffix(p, ".go") || strings.HasSuffix(p, ".html")) {
 				return err
 			}
