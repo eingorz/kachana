@@ -105,8 +105,8 @@ func (in Instance) touchIcon() string {
 }
 
 const (
-	lightBG = "#ffffff"
-	darkBG  = "#0a0a0a"
+	lightBG = "#fafaf6"
+	darkBG  = "#000000"
 )
 
 func background(theme string) string {

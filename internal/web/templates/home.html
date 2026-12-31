@@ -1,16 +1,26 @@
-{{define "content"}}{{$p := .}}
-<div class="hero">{{if .Mascot}}<div class="mascot" role="img" aria-label="{{.T "home.mascot"}}"></div>{{end}}<h1>{{.Settings.Name}}</h1></div>
-{{if not .Data.Categories}}<p class="empty">{{.T "home.no_boards"}}{{if .User.IsAdmin}} <a href="/admin/boards">{{.T "home.create_board"}}</a>{{end}}</p>{{else}}
-<div class="home">
-<div class="boards">
-{{range .Data.Categories}}<section><h2>{{.Name}}</h2>
-<ul>{{range .Boards}}<li><a href="/b/{{.Slug}}"><span class="mono">/{{.Slug}}/</span><span>{{.Name}}</span><span class="muted">{{.Threads}}</span></a></li>{{end}}</ul></section>{{end}}
-</div>
-<section class="active"><h2>{{.T "home.active"}}</h2>
-{{if not .Data.Active}}<p class="empty">{{.T "home.no_threads"}}</p>{{end}}
-<ul class="rows">{{range .Data.Active}}<li><a href="/t/{{.ID}}">
-<span class="row-thumb">{{template "thumb" pair $p .}}</span>
-<span class="row-text"><span class="row-title"><span class="mono">/{{.Board}}/</span> {{if .Subject}}<b>{{.Subject}}</b>{{end}} {{.OP.Excerpt}}</span>
-<span class="muted">{{template "thread-counts" pair $p .}} · {{template "time" pair $p .BumpedAt}}</span></span>
-</a></li>{{end}}</ul></section>
-</div>{{end}}{{end}}
+{{define "content"}}{{$p := .}}{{$d := .Data}}
+<div class="hero">{{template "mascot" .}}<h1>{{wordmark .Settings.Name}}<span class="sr">{{.Settings.Name}}</span></h1></div>
+<div class="cols" id="items" data-select="hover">
+<section class="col-boards"><header><h2>{{.T "nav.boards"}}</h2><span class="on-phone">{{.T "home.activity"}}</span></header>
+{{if not $d.Categories}}<p class="empty">{{.T "home.no_boards"}}{{if .User.IsAdmin}} <a href="/admin/boards">{{.T "home.create_board"}}</a>{{end}}</p>{{end}}
+{{$many := gt (len $d.Categories) 1}}{{range $d.Categories}}{{if $many}}<h3>{{.Name}}</h3>{{end}}
+<ul>{{range .Boards}}<li><a class="board-row" href="/b/{{.Slug}}/catalog" data-slug="{{.Slug}}"><span class="slug">/{{.Slug}}/</span><span>{{.Name}}</span>{{ticks (index $d.Activity .ID)}}</a></li>{{end}}</ul>{{end}}
+</section>
+<section class="col-threads"><header><h2>{{.T "home.active"}}</h2><span>{{.T "home.replies"}}</span></header>
+{{if not $d.Active}}<p class="empty">{{.T "home.no_threads"}}</p>{{end}}
+<ol class="thread-rows">{{range $d.Active}}<li class="item" data-board="{{.Board}}" data-preview="preview{{.ID}}"><a href="/t/{{.ID}}">
+{{template "thumb" pair $p .}}
+<span class="row-text"><b>{{template "title" pair $p .}}</b><span><span class="slug on-phone">/{{.Board}}/ </span>{{template "row-note" pair $p .}}</span></span>
+{{ticks .Replies}}<span class="n" title="{{template "thread-counts" pair $p .}}">{{.Replies}}</span>{{template "ago" pair $p .BumpedAt}}
+</a></li>{{end}}</ol>
+</section>
+<section class="col-preview" aria-label="{{.T "home.preview"}}"><header><h2>{{.T "home.preview"}}</h2></header>
+{{range $i, $t := $d.Active}}<div class="preview" id="preview{{.ID}}"{{if $i}} hidden{{end}}>
+{{with .OP.File}}{{if not .Missing}}<a href="/t/{{$t.ID}}" tabindex="-1" aria-hidden="true"><img src="/file/{{.Key}}?thumb" alt="" loading="lazy"></a>{{end}}{{end}}
+<p class="muted"><span class="slug">/{{.Board}}/</span> {{.ID}}</p>
+<h3>{{template "title" pair $p .}}</h3>
+{{if .Subject}}<p>{{.OP.Excerpt}}</p>{{end}}
+{{range .Posts}}<p class="said"><b>{{template "plain-author" pair $p .}}</b> {{if .Excerpt}}{{.Excerpt}}{{else}}{{$p.T "post.image"}}{{end}}</p>{{end}}
+</div>{{end}}
+</section>
+</div>{{end}}

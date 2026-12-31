@@ -1,7 +1,7 @@
 {{define "content"}}{{$p := .}}{{template "board-head" .}}
 {{if not .Data.Threads}}<p class="empty">{{.T "board.empty"}}</p>{{end}}
-<ul class="catalog">{{range .Data.Threads}}<li><a href="/t/{{.ID}}">
-{{if .OP.File}}<span class="cat-thumb">{{template "thumb" pair $p .}}</span>{{end}}
-<span class="muted">{{template "thread-counts" pair $p .}} {{template "thread-flags" pair $p .}}</span>
-<span class="cat-text">{{if .Subject}}<b>{{.Subject}}</b> {{end}}{{if .OP.Deleted}}{{$p.T "post.deleted"}}{{else}}{{.OP.Excerpt}}{{end}}</span>
+<ul class="catalog" id="items">{{range .Data.Threads}}<li class="item{{if not .HasPicture}} no-picture{{end}}" data-board="{{.Board}}"><a href="/t/{{.ID}}">
+{{if .HasPicture}}{{template "thumb" pair $p .}}{{else}}<span class="thumb words">{{if .OP.Deleted}}{{$p.T "post.deleted"}}{{else if .OP.Excerpt}}{{.OP.Excerpt}}{{else}}{{template "title" pair $p .}}{{end}}</span>{{end}}
+<span class="card-text"><span class="counts"><span title="{{template "thread-counts" pair $p .}}">{{.Replies}}/{{.Images}}</span>{{template "thread-flags" pair $p .}}{{template "ago" pair $p .BumpedAt}}</span>
+{{if .Subject}}<b>{{.Subject}}</b> {{end}}{{if .HasPicture}}{{if .OP.Deleted}}{{$p.T "post.deleted"}}{{else}}{{.OP.Excerpt}}{{end}}{{end}}</span>
 </a></li>{{end}}</ul>{{end}}

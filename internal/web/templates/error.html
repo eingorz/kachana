@@ -1,1 +1,1 @@
-{{define "content"}}<div class="narrow"><h1>{{.T "error.title"}}</h1><p>{{.Data}}</p><p><a href="/">{{.T "error.home"}}</a></p></div>{{end}}
+{{define "content"}}<div class="narrow">{{template "mascot" .}}<h1>{{.T "error.title"}}</h1><p>{{.Data}}</p><p><a href="/">{{.T "error.home"}}</a></p></div>{{end}}

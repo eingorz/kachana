@@ -96,8 +96,29 @@ func readable(c, bg rgb) rgb {
 	return parseHex(c.hex())
 }
 
+// lit sets the lightness and keeps the hue, with as much colour as fits.
+func lit(c rgb, l float64) rgb {
+	_, a, b := c.oklab()
+	for chroma := 1.0; chroma > 0; chroma -= 0.02 {
+		if c = fromOklab(l, a*chroma, b*chroma); c.inGamut() {
+			return c
+		}
+	}
+	return fromOklab(l, 0, 0)
+}
+
+// Backgrounds of the two themes, the same as in app.css.
+const (
+	lightBG = "#fafaf6"
+	darkBG  = "#000000"
+)
+
 func accentVars(accent, bg string) string {
-	c := readable(parseHex(accent), parseHex(bg))
+	c := parseHex(accent)
+	if bg == darkBG {
+		c = lit(c, 0.82) // every accent shines the same on black
+	}
+	c = readable(c, parseHex(bg))
 	on := "#000000"
 	if white := parseHex("#ffffff"); contrast(c, white) > contrast(c, rgb{}) {
 		on = "#ffffff"
@@ -112,7 +133,7 @@ func (s *Server) accentCSS(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	light, dark := accentVars(c, "#ffffff"), accentVars(c, "#0a0a0a")
+	light, dark := accentVars(c, lightBG), accentVars(c, darkBG)
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=86400")
 	fmt.Fprintf(w, ":root{%s}\n:root[data-theme=dark]{%s}\n@media (prefers-color-scheme:dark){:root[data-theme=system]{%s}}\n", light, dark, dark)

@@ -65,6 +65,19 @@ type threadView struct {
 
 func (t threadView) Closed() bool { return t.Locked || t.Archived }
 
+func (t threadView) HasPicture() bool { return t.OP.File != nil && !t.OP.File.Missing }
+
+// Gallery lists the replies with a picture or a video.
+func (t threadView) Gallery() []postView {
+	var out []postView
+	for _, p := range t.Posts {
+		if p.File != nil && !p.File.Missing {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // known is what the texts of some posts refer to.
 type known struct {
 	here    int64             // the thread the page shows, 0 = posts of several
@@ -235,7 +248,17 @@ func (s *Server) home(q *request) error {
 	if err != nil {
 		return err
 	}
-	views, err := q.viewThreads(active)
+	views := make([]threadView, len(active))
+	for i, t := range active {
+		last, err := s.store.LastReplies(q.Context(), t.ID, 2)
+		if err != nil {
+			return err
+		}
+		if views[i], err = q.viewThread(t, last, 0); err != nil {
+			return err
+		}
+	}
+	activity, err := s.store.BoardActivity(q.Context(), s.store.Now().AddDate(0, 0, -7))
 	if err != nil {
 		return err
 	}
@@ -248,7 +271,8 @@ func (s *Server) home(q *request) error {
 	return q.render(http.StatusOK, "home", "", struct {
 		Categories []store.Category
 		Active     []threadView
-	}{shown, views})
+		Activity   map[int64]int // posts in the last week by board
+	}{shown, views, activity})
 }
 
 func (s *Server) rules(q *request) error {
@@ -260,10 +284,11 @@ type boardData struct {
 	Board   store.Board
 	Tab     string
 	Threads []threadView
-	Form    postForm
 	Prev    int
 	Next    int
 }
+
+func (d boardData) boardSlug() string { return d.Board.Slug }
 
 func pageNumber(q *request) int {
 	n, err := strconv.Atoi(q.URL.Query().Get("page"))
@@ -280,21 +305,17 @@ func (s *Server) board(q *request) error {
 	if err != nil {
 		return err
 	}
-	return q.showBoard(http.StatusOK, b, q.form("/b/"+b.Slug, true), nil)
-}
-
-func (q *request) showBoard(status int, b store.Board, f postForm, formErr error) error {
 	n := pageNumber(q)
-	ts, err := q.s.store.LiveThreads(q.Context(), b.ID, threadsPerPage+1, (n-1)*threadsPerPage)
+	ts, err := s.store.LiveThreads(q.Context(), b.ID, threadsPerPage+1, (n-1)*threadsPerPage)
 	if err != nil {
 		return err
 	}
-	d := boardData{Board: b, Tab: "threads", Form: f, Prev: n - 1}
+	d := boardData{Board: b, Tab: "threads", Prev: n - 1}
 	if len(ts) > threadsPerPage {
 		ts, d.Next = ts[:threadsPerPage], n+1
 	}
 	for _, t := range ts {
-		replies, err := q.s.store.LastReplies(q.Context(), t.ID, repliesOnBoard)
+		replies, err := s.store.LastReplies(q.Context(), t.ID, repliesOnBoard)
 		if err != nil {
 			return err
 		}
@@ -304,17 +325,34 @@ func (q *request) showBoard(status int, b store.Board, f postForm, formErr error
 		}
 		d.Threads = append(d.Threads, v)
 	}
-	return q.renderErr(status, "board", boardTitle(b), d, formErr)
+	return q.render(http.StatusOK, "board", boardTitle(b), d)
 }
 
+type newThreadData struct {
+	Board string // the chosen one
+	Form  postForm
+}
+
+func (d newThreadData) boardSlug() string { return d.Board }
+
+func (s *Server) newThreadPage(q *request) error {
+	return q.render(http.StatusOK, "new", q.T("board.new_thread"), newThreadData{q.URL.Query().Get("board"), q.form("/new", true)})
+}
+
+// newThread takes the board from the address or, on the page of its own, from
+// the form.
 func (s *Server) newThread(q *request) error {
-	b, err := s.store.Board(q.Context(), q.PathValue("board"))
+	slug := q.PathValue("board")
+	if slug == "" {
+		slug = q.PostFormValue("board")
+	}
+	b, err := s.store.Board(q.Context(), slug)
 	if err != nil {
 		return err
 	}
-	f, np, err := q.readPost(q.form("/b/"+b.Slug, true))
+	f, np, err := q.readPost(q.form("/new", true))
 	if err != nil {
-		return q.showBoard(http.StatusUnprocessableEntity, b, f, err)
+		return q.renderErr(http.StatusUnprocessableEntity, "new", q.T("board.new_thread"), newThreadData{b.Slug, f}, err)
 	}
 	id, err := s.store.CreateThread(q.Context(), b.ID, f.Subject, np)
 	if err != nil {
@@ -407,13 +445,17 @@ func (q *request) showThread(status int, id int64, f postForm, formErr error) er
 		title = markup.Excerpt(t.OP.Body, 50)
 	}
 	if title == "" {
-		title = "№ " + strconv.FormatInt(id, 10)
+		title = q.T("thread.untitled", id)
 	}
-	return q.renderErr(status, "thread", "/"+t.BoardSlug+"/ – "+title, struct {
-		Thread threadView
-		Form   postForm
-	}{v, f}, formErr)
+	return q.renderErr(status, "thread", "/"+t.BoardSlug+"/ – "+title, threadData{v, f}, formErr)
 }
+
+type threadData struct {
+	Thread threadView
+	Form   postForm
+}
+
+func (d threadData) boardSlug() string { return d.Thread.Board }
 
 func (s *Server) reply(q *request) error {
 	id, err := q.id("id")

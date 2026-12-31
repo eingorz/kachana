@@ -43,11 +43,13 @@ type Server struct {
 	parts     *template.Template // parts.html alone
 	version   string             // hash of the static files, for cache busting
 	mascot    string             // path of the single mascot file, "" when there is none
+	drawing   template.HTML      // the mascot itself, when it colours its own parts
 	setupCode string
 	ready     atomic.Bool // an admin exists
 	logins    *auth.Limiter
 	posting   *auth.Limiter
 	reacting  *auth.Limiter
+	searching *auth.Limiter
 	cookie    string
 	push      *push.Service
 	live      *hub
@@ -67,6 +69,7 @@ func newServer(st *store.Store, cfg *config.Config, lg *log.Logger, pushClient *
 		logins:    auth.NewLimiter(15*time.Minute, st.Now),
 		posting:   auth.NewLimiter(time.Minute, st.Now),
 		reacting:  auth.NewLimiter(time.Minute, st.Now),
+		searching: auth.NewLimiter(time.Minute, st.Now),
 	}
 	// Browsers share cookies between ports of one host, so the port is part
 	// of the name and two local instances do not log each other out.
@@ -90,6 +93,11 @@ func newServer(st *store.Store, cfg *config.Config, lg *log.Logger, pushClient *
 		}
 		b, err := assets.ReadFile(p)
 		h.Write(b)
+		// An SVG that uses currentColor is put into the page, so it can also use
+		// the accent (class="accent"). Any other file is painted as an outline.
+		if s.mascot == "/"+p && path.Ext(p) == ".svg" && bytes.Contains(b, []byte("currentColor")) {
+			s.drawing = template.HTML(b)
+		}
 		return err
 	})
 	if err != nil {
@@ -227,6 +235,9 @@ func (s *Server) Handler() http.Handler {
 	on("/", member, func(*request) error { return errNotFound })
 	on("GET /{$}", member, s.home)
 	on("GET /rules", member, s.rules)
+	on("GET /search", member, s.search)
+	on("GET /new", member, s.newThreadPage)
+	on("POST /new", member, s.newThread)
 	on("GET /b/{board}", member, s.board)
 	on("POST /b/{board}", member, s.newThread)
 	on("GET /b/{board}/catalog", member, s.catalog)
@@ -244,6 +255,7 @@ func (s *Server) Handler() http.Handler {
 	on("GET /settings", member, s.settingsPage)
 	on("POST /settings", member, s.saveSettings)
 	on("POST /settings/password", member, s.changePassword)
+	on("POST /settings/identity", member, s.identity)
 
 	on("POST /push/subscribe", member, s.pushSubscribe)
 	on("POST /push/unsubscribe", member, func(q *request) error { s.push.HandleUnsubscribe(q.w, q.Request); return nil })
@@ -429,16 +441,19 @@ func (s *Server) fail(q *request, err error) {
 // page is the root value of every template.
 type page struct {
 	*request
+	Name       string // of the template
 	Title      string
 	Data       any
 	Error      string
 	Notice     string
 	Version    string
 	Mascot     string
+	Drawing    template.HTML
 	Accent     string // without #
 	Theme      string
 	ProjectURL string
 	Boards     []store.Board // links in the header
+	Board      string        // where the viewer is, or ""
 	Head       template.HTML // manifest and push
 }
 
@@ -449,6 +464,39 @@ func (p page) CSRF() string               { return p.csrf }
 func (p page) Settings() store.Settings   { return p.settings }
 func (p page) VideoMB() int64             { return p.settings.VideoBytes() >> 20 }
 func (p page) Path() string               { return p.URL.Path }
+
+// Tab is the part of the site the bar on a phone marks as current.
+func (p page) Tab() string {
+	switch {
+	case p.Path() == "/feed" || p.Path() == "/search":
+		return p.Path()[1:]
+	case p.Name == "new":
+		return "new"
+	case oneOf(p.Name, "home", "board", "catalog", "archive", "thread"):
+		return "boards"
+	}
+	return "me"
+}
+
+// Ago is a short age for lists.
+func (p page) Ago(t time.Time) string {
+	d := p.s.store.Now().Sub(t)
+	switch {
+	case d < time.Hour:
+		return strconv.Itoa(max(1, int(d/time.Minute))) + "m"
+	case d < 24*time.Hour:
+		return strconv.Itoa(int(d/time.Hour)) + "h"
+	}
+	return strconv.Itoa(int(d/(24*time.Hour))) + "d"
+}
+
+// Clock is the time of day, with the date unless it is today.
+func (p page) Clock(t time.Time) string {
+	if now := p.s.store.Now(); t.YearDay() == now.YearDay() && t.Year() == now.Year() {
+		return t.Format("15:04")
+	}
+	return p.Date(t)
+}
 
 func (p page) Date(t time.Time) string {
 	if p.lang == "cs" {
@@ -476,7 +524,7 @@ func (q *request) render(status int, name, title string, data any) error {
 
 // page fills in what every template can use.
 func (q *request) page(title string, data any) page {
-	p := page{request: q, Title: title, Data: data, Version: q.s.version, Mascot: q.s.mascot, ProjectURL: ProjectURL,
+	p := page{request: q, Title: title, Data: data, Version: q.s.version, Mascot: q.s.mascot, Drawing: q.s.drawing, ProjectURL: ProjectURL,
 		Accent: q.settings.Accent, Theme: q.settings.Theme}
 	if q.user != nil {
 		if q.user.Accent != "" {
@@ -493,6 +541,10 @@ func (q *request) page(title string, data any) page {
 // renderErr shows a page together with the form error that led back to it.
 func (q *request) renderErr(status int, name, title string, data any, formErr error) error {
 	p := q.page(title, data)
+	p.Name = name
+	if d, ok := data.(interface{ boardSlug() string }); ok {
+		p.Board = d.boardSlug()
+	}
 	if q.user != nil {
 		cats, err := q.s.store.Categories(q.Context())
 		if err != nil {
@@ -550,8 +602,10 @@ func (s *Server) parseTemplates() error {
 	funcs := template.FuncMap{
 		"pair": func(p page, v any) pair { return pair{p, v} },
 		"presets": func() []string {
-			return []string{"#0e9f6e", "#0070f3", "#5e6ad2", "#c026d3", "#e5484d", "#f76b15", "#d9a400"}
+			return []string{"#e5b800", "#9ece6a", "#ff5c57", "#7aa2f7", "#c026d3", "#f76b15", "#c9c9c4"}
 		},
+		"wordmark": wordmark,
+		"ticks":    ticks,
 		"mmss": func(d time.Duration) string {
 			s := int(max(d, time.Second).Round(time.Second) / time.Second)
 			return fmt.Sprintf("%d:%02d", s/60, s%60)
