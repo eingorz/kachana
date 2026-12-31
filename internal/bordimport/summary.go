@@ -32,6 +32,7 @@ type Summary struct {
 	OddNames                                         []int64 // user IDs in BORD
 	ChangedSlugs, MergedBoards                       []string
 	NoUploads                                        bool
+	NoEndMark                                        bool     // cannot tell whether the dump is complete
 	Missing, Refused                                 []string // file names
 	Filled                                           int
 }
@@ -40,7 +41,7 @@ type Summary struct {
 func (s *Summary) Blocked() bool { return len(s.NameCollisions)+len(s.PostCollisions) > 0 }
 
 func newSummary(d *Data, opt Options) *Summary {
-	s := &Summary{DryRun: opt.DryRun, NoUploads: opt.Uploads == "",
+	s := &Summary{DryRun: opt.DryRun, NoUploads: opt.Uploads == "", NoEndMark: d.noEnd,
 		Orphans: d.orphans, Nested: d.nested, UnknownAuthor: d.unknown, OddRoles: d.oddRoles}
 	s.Posts.Total = len(d.orphans)
 	for _, u := range d.Users {
@@ -119,6 +120,9 @@ func (s *Summary) Text(lang string) string {
 		fmt.Fprintf(&b, "%d / %d / %d\n", r.c.Total, r.c.New, r.c.Here)
 	}
 	b.WriteString("\n")
+	if s.NoEndMark {
+		line("s.noend")
+	}
 	line("s.people", s.Admins, s.Banned, s.Anonymous)
 	line("s.quotes", s.Quotes, s.DeadQuotes)
 	counted("s.collisions", list(s.NameCollisions, lang), len(s.NameCollisions))

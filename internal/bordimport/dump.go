@@ -33,8 +33,10 @@ type dump struct {
 	lx      *lexer
 	db      string
 	columns map[string][]string // from CREATE TABLE
-	seenIn  map[string]string   // table -> database
+	seen    map[string]bool     // tables
+	home    *string             // the one database they are in
 	open    bool                // START TRANSACTION without COMMIT
+	noEnd   bool                // nothing in the dump marks its end
 	next    int64               // AUTO_INCREMENT of posts
 	emit    func(row) error
 }
@@ -42,7 +44,7 @@ type dump struct {
 // readDump walks the statements of a dump. Only CREATE TABLE and INSERT of the
 // BORD tables mean anything; the rest is skipped and nothing is executed.
 func readDump(r io.Reader, emit func(row) error) (*dump, error) {
-	d := &dump{lx: newLexer(r), columns: map[string][]string{}, seenIn: map[string]string{}, emit: emit}
+	d := &dump{lx: newLexer(r), columns: map[string][]string{}, seen: map[string]bool{}, emit: emit, noEnd: true}
 	head, _ := d.lx.r.Peek(3)
 	switch h := string(head); {
 	case h == "\xef\xbb\xbf":
@@ -72,10 +74,11 @@ func readDump(r io.Reader, emit func(row) error) (*dump, error) {
 		return nil, d.lx.fail("truncated")
 	}
 	for _, t := range []string{"boardcategories", "boards", "users", "posts"} {
-		if _, ok := d.seenIn[t]; !ok {
+		if !d.seen[t] {
 			return nil, newError("no_table", t)
 		}
 	}
+	d.noEnd = d.noEnd && !d.lx.sawEnd
 	return d, nil
 }
 
@@ -93,7 +96,7 @@ func (d *dump) statement(t token) error {
 	case "ALTER":
 		return d.alter()
 	case "USE":
-		t, err := d.lx.next()
+		t, err := d.ident()
 		if err != nil {
 			return err
 		}
@@ -102,7 +105,7 @@ func (d *dump) statement(t token) error {
 	case "START":
 		d.open = true
 	case "COMMIT", "ROLLBACK":
-		d.open = false
+		d.open, d.noEnd = false, false
 	case "DELIMITER":
 		s, err := d.lx.restOfLine()
 		if err != nil {
@@ -185,10 +188,12 @@ func (d *dump) table(t token) (string, token, error) {
 	if err != nil || wanted[name] == nil {
 		return "", t, err
 	}
-	if was, ok := d.seenIn[name]; ok && was != db {
+	if d.home == nil {
+		d.home = &db
+	} else if *d.home != db {
 		return "", t, d.lx.fail("two_dbs", name)
 	}
-	d.seenIn[name] = db
+	d.seen[name] = true
 	return name, t, nil
 }
 

@@ -25,7 +25,18 @@ func (e *Error) Unwrap() error { return e.err }
 
 // Text returns the message in Czech ("cs") or English.
 func (e *Error) Text(lang string) string {
-	s := tr(lang, "e."+e.key, e.args...)
+	args := make([]any, len(e.args))
+	for i, a := range e.args {
+		switch a := a.(type) {
+		case []string:
+			args[i] = list(a, lang)
+		case []int64:
+			args[i] = numbers(a, lang)
+		default:
+			args[i] = a
+		}
+	}
+	s := tr(lang, "e."+e.key, args...)
 	if e.err != nil {
 		s += ": " + Message(e.err, lang)
 	}
@@ -71,7 +82,7 @@ var texts = map[string][2]string{
 	"e.escapes":      {"Řádek %d: režim NO_BACKSLASH_ESCAPES import neumí. Vyexportuj dump bez něj.", "Line %d: the NO_BACKSLASH_ESCAPES mode is not supported. Export the dump without it."},
 	"e.huge":         {"Řádek %d: jedna hodnota má přes 16 MB, dump je nejspíš poškozený.", "Line %d: a single value exceeds 16 MB, the dump is probably damaged."},
 	"e.unsupported":  {"Řádek %d: tenhle tvar příkazu %s import neumí. Vyexportuj strukturu i data jako INSERT.", "Line %d: this form of %s is not supported. Export structure and data as INSERT."},
-	"e.two_dbs":      {"Řádek %d: tabulka %s je v dumpu ve více databázích. Vyexportuj jen databázi BORDu.", "Line %d: table %s appears in more than one database. Export only the BORD database."},
+	"e.two_dbs":      {"Řádek %d: tabulka %s je v jiné databázi než ty předchozí, dump má víc databází. Vyexportuj jen databázi BORDu.", "Line %d: table %s is in another database than the previous ones, there is more than one database. Export only the BORD database."},
 	"e.no_table":     {"V dumpu chybí tabulka %s. Je to dump BORDu a je celý?", "Table %s is missing from the dump. Is it a complete BORD dump?"},
 	"e.no_structure": {"Řádek %d: u tabulky %s chybí názvy sloupců. Vyexportuj dump i se strukturou.", "Line %d: column names of table %s are unknown. Export the dump with its structure."},
 	"e.no_column":    {"Řádek %d: tabulce %s chybí sloupec %s.", "Line %d: table %s has no column %s."},
@@ -101,6 +112,7 @@ var texts = map[string][2]string{
 	"s.threads":    {"Thready", "Threads"},
 	"s.posts":      {"Posty včetně threadů", "Posts including threads"},
 	"s.files":      {"Přílohy a profilovky", "Attachments and avatars"},
+	"s.noend":      {"Dump nemá koncovou značku, takže nejde ověřit, že je celý. Zkontroluj počty.", "The dump has no end mark, so it may be incomplete. Check the counts."},
 	"s.people":     {"Admini: %d, zabanovaní: %d, anonymní posty: %d", "Admins: %d, banned: %d, anonymous posts: %d"},
 	"s.quotes":     {"Odkazy >>číslo: %d, z toho mrtvé: %d", ">>number quotes: %d, dead: %d"},
 	"s.orphans":    {"Osiřelé posty (chybí thread nebo board), nepřenesou se: %s", "Orphaned posts (thread or board is gone), left out: %s"},

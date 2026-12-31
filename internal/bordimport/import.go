@@ -92,7 +92,8 @@ type Options struct {
 	Lang     string         // "cs" or "en", for the category of stray boards
 	DryRun   bool
 
-	// Decisions about colliding names, by the name in BORD. Rename gives the
+	// Decisions about colliding names, by the name in BORD or by "#" and the
+	// user number there. Rename gives the
 	// imported account a new name, Link signs the old posts to an account that
 	// already exists here. Nothing is ever linked just because names match.
 	Rename map[string]string
@@ -145,10 +146,10 @@ func Run(ctx context.Context, dump io.Reader, target Target, opt Options) (*Summ
 			return err
 		}
 		if len(p.sum.NameCollisions) > 0 {
-			return newError("name_conflict", list(p.sum.NameCollisions, "en"))
+			return newError("name_conflict", p.sum.NameCollisions)
 		}
 		if len(p.sum.PostCollisions) > 0 {
-			return newError("post_conflict", numbers(p.sum.PostCollisions, "en"))
+			return newError("post_conflict", p.sum.PostCollisions)
 		}
 		return p.write(ctx, tx)
 	})
@@ -274,7 +275,7 @@ func (p *plan) planBoards(ctx context.Context, r Reader, _ Options) error {
 func (p *plan) planUsers(ctx context.Context, r Reader, opt Options) error {
 	old := map[string]bool{}
 	for _, u := range p.data.Users {
-		old[u.oldName] = true
+		old[u.oldName], old[u.number()] = true, true
 	}
 	for _, m := range []map[string]string{opt.Rename, opt.Link} {
 		for name := range m {
@@ -297,8 +298,8 @@ func (p *plan) planUsers(ctx context.Context, r Reader, opt Options) error {
 			}
 			continue
 		}
-		account, link := opt.Link[u.oldName]
-		name, rename := opt.Rename[u.oldName]
+		account, link := u.choice(opt.Link)
+		name, rename := u.choice(opt.Rename)
 		if link {
 			if rename {
 				return newError("choice_twice", u.label())

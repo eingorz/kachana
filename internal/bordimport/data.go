@@ -83,6 +83,7 @@ type Data struct {
 
 	orphans, nested, unknown []int64
 	oddRoles                 []string
+	noEnd                    bool
 }
 
 type oldPost struct {
@@ -199,7 +200,7 @@ func Read(r io.Reader, opt Options) (*Data, error) {
 		data.Categories[i].Position = i
 	}
 	data.fixBoards(ids["boardcategories"], opt.Lang)
-	data.NextPost = d.next
+	data.NextPost, data.noEnd = d.next, d.noEnd
 	if err := data.addPosts(posts, ids, loc); err != nil {
 		return nil, err
 	}
@@ -237,9 +238,19 @@ func (d *Data) addUser(r row, id int64) error {
 // the name; reports then use the old number.
 func (u User) label() string {
 	if strings.Contains(u.oldName, "@") {
-		return "#" + strconv.FormatInt(u.OldID, 10)
+		return u.number()
 	}
 	return printable(u.oldName)
+}
+
+func (u User) number() string { return "#" + strconv.FormatInt(u.OldID, 10) }
+
+func (u User) choice(m map[string]string) (string, bool) {
+	if s, ok := m[u.oldName]; ok {
+		return s, true
+	}
+	s, ok := m[u.number()]
+	return s, ok
 }
 
 func (d *Data) fixBoards(categories map[int64]bool, lang string) {
