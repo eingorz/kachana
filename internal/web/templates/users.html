@@ -1,0 +1,11 @@
+{{define "content"}}{{$p := .}}<div class="narrow wide">
+<h1>{{.T "users.title"}}</h1>
+{{template "error" .}}
+{{if .Data.Link}}<div class="notice"><p>{{.T "users.password_link" .Data.LinkFor}}</p><div class="copy"><input readonly value="{{.Data.Link}}" aria-label="{{.T "users.new_password_link"}}"><button type="button" class="small" data-copy data-done="{{.T "action.copied"}}">{{.T "action.copy"}}</button></div></div>{{end}}
+<ul class="list users">{{range .Data.Users}}<li>
+<a class="name" href="/u/{{.Name}}">{{template "avatar" pair $p .AvatarKey}}{{.Name}}</a>
+{{if $p.User.IsAdmin}}<form class="inline" method="post" action="/admin/users/{{.ID}}/role">{{template "csrf" $p}}<select name="role" aria-label="{{$p.T "users.role"}}">
+<option value="user"{{if eq (printf "%s" .Role) "user"}} selected{{end}}>{{$p.T "role.user"}}</option><option value="mod"{{if eq (printf "%s" .Role) "mod"}} selected{{end}}>{{$p.T "role.mod"}}</option><option value="admin"{{if eq (printf "%s" .Role) "admin"}} selected{{end}}>{{$p.T "role.admin"}}</option></select><button class="small">{{$p.T "users.set_role"}}</button></form>
+<form method="post" action="/admin/users/{{.ID}}/password">{{template "csrf" $p}}<button class="small">{{$p.T "users.new_password_link"}}</button></form>{{else}}<span class="muted">{{$p.T (printf "role.%s" .Role)}}</span>{{end}}
+{{if .CanBan}}{{template "ban" pair $p .}}{{end}}
+</li>{{end}}</ul></div>{{end}}

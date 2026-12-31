@@ -1,0 +1,365 @@
+// Package media turns an untrusted upload into clean image files. The type is
+// decided by content, and pixels are always re-encoded, which drops EXIF, GPS
+// and anything else hidden in the original file.
+package media
+
+import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"image"
+	"image/color"
+	"image/gif"
+	"image/jpeg"
+	"image/png"
+	"net/http"
+
+	"golang.org/x/image/draw"
+	"golang.org/x/image/webp"
+)
+
+const (
+	MaxBytes  = 20 << 20
+	maxPixels = 50_000_000
+	maxSide   = 20_000
+	fullSide  = 2560
+	thumbSide = 480
+	// Animated GIFs keep every frame in memory while re-encoding.
+	maxGIFFrames = 1000
+	maxGIFPixels = 150_000_000
+	// Opaque PNGs above this size become JPEG.
+	maxPNGBytes = 2 << 20
+)
+
+var (
+	ErrType     = errors.New("unsupported image type")
+	ErrBytes    = errors.New("image file too large")
+	ErrPixels   = errors.New("image dimensions too large")
+	ErrBroken   = errors.New("image cannot be decoded")
+	ErrAnimated = errors.New("animated webp is not supported")
+)
+
+type File struct {
+	Data          []byte
+	Mime          string
+	Width, Height int
+}
+
+type Image struct{ Full, Thumb File }
+
+// Decoding can take hundreds of MB, so only two uploads are processed at once.
+var slots = make(chan struct{}, 2)
+
+// Process validates and re-encodes an upload.
+func Process(data []byte) (*Image, error) {
+	if len(data) > MaxBytes {
+		return nil, ErrBytes
+	}
+	slots <- struct{}{}
+	defer func() { <-slots }()
+
+	kind := http.DetectContentType(data)
+	var cfg image.Config
+	var err error
+	switch kind {
+	case "image/jpeg":
+		cfg, err = jpeg.DecodeConfig(bytes.NewReader(data))
+	case "image/png":
+		cfg, err = png.DecodeConfig(bytes.NewReader(data))
+	case "image/gif":
+		cfg, err = gif.DecodeConfig(bytes.NewReader(data))
+	case "image/webp":
+		if webpAnimated(data) {
+			return nil, ErrAnimated
+		}
+		cfg, err = webp.DecodeConfig(bytes.NewReader(data))
+	default:
+		return nil, ErrType
+	}
+	if err != nil || cfg.Width < 1 || cfg.Height < 1 {
+		return nil, ErrBroken
+	}
+	if cfg.Width > maxSide || cfg.Height > maxSide || cfg.Width*cfg.Height > maxPixels {
+		return nil, ErrPixels
+	}
+
+	var img image.Image
+	switch kind {
+	case "image/jpeg":
+		img, err = jpeg.Decode(bytes.NewReader(data))
+	case "image/png":
+		img, err = png.Decode(bytes.NewReader(data))
+	case "image/webp":
+		img, err = webp.Decode(bytes.NewReader(data))
+	case "image/gif":
+		frames, pixels, ok := gifSize(data)
+		if !ok {
+			return nil, ErrBroken
+		}
+		if frames > maxGIFFrames || pixels > maxGIFPixels {
+			return nil, ErrPixels
+		}
+		if frames > 1 {
+			return processAnimation(data)
+		}
+		img, err = gif.Decode(bytes.NewReader(data))
+	}
+	if err != nil {
+		return nil, ErrBroken
+	}
+
+	// Shrink first: rotating the smaller image is cheaper.
+	img = orient(fit(img, fullSide), orientation(kind, data))
+	full, err := encode(img, kind == "image/jpeg")
+	if err != nil {
+		return nil, err
+	}
+	thumb, err := encode(fit(img, thumbSide), true)
+	if err != nil {
+		return nil, err
+	}
+	return &Image{Full: full, Thumb: thumb}, nil
+}
+
+func processAnimation(data []byte) (*Image, error) {
+	g, err := gif.DecodeAll(bytes.NewReader(data))
+	if err != nil || len(g.Image) == 0 {
+		return nil, ErrBroken
+	}
+	var buf bytes.Buffer
+	if err := gif.EncodeAll(&buf, g); err != nil {
+		return nil, ErrBroken
+	}
+	w, h := g.Config.Width, g.Config.Height
+	canvas := image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(canvas, g.Image[0].Bounds(), g.Image[0], g.Image[0].Bounds().Min, draw.Over)
+	thumb, err := encode(fit(canvas, thumbSide), true)
+	if err != nil {
+		return nil, err
+	}
+	return &Image{Full: File{buf.Bytes(), "image/gif", w, h}, Thumb: thumb}, nil
+}
+
+// Square crops an image to a centred square, used for avatars.
+func Square(data []byte, side int) (*Image, error) {
+	im, err := Process(data)
+	if err != nil {
+		return nil, err
+	}
+	src, _, err := image.Decode(bytes.NewReader(im.Full.Data))
+	if err != nil {
+		return nil, ErrBroken
+	}
+	b := src.Bounds()
+	n := min(b.Dx(), b.Dy())
+	at := image.Pt(b.Min.X+(b.Dx()-n)/2, b.Min.Y+(b.Dy()-n)/2)
+	dst := image.NewRGBA(image.Rect(0, 0, side, side))
+	draw.CatmullRom.Scale(dst, dst.Bounds(), src, image.Rectangle{Min: at, Max: at.Add(image.Pt(n, n))}, draw.Src, nil)
+	f, err := encode(dst, true)
+	if err != nil {
+		return nil, err
+	}
+	return &Image{Full: f, Thumb: f}, nil
+}
+
+func fit(src image.Image, side int) image.Image {
+	b := src.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if w <= side && h <= side {
+		return src
+	}
+	if w >= h {
+		w, h = side, max(1, h*side/w)
+	} else {
+		w, h = max(1, w*side/h), side
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.CatmullRom.Scale(dst, dst.Bounds(), src, b, draw.Src, nil)
+	return dst
+}
+
+func opaque(img image.Image) bool {
+	o, ok := img.(interface{ Opaque() bool })
+	return ok && o.Opaque()
+}
+
+func encode(img image.Image, preferJPEG bool) (File, error) {
+	var buf bytes.Buffer
+	b := img.Bounds()
+	solid := opaque(img)
+	if !(preferJPEG && solid) {
+		if err := png.Encode(&buf, img); err != nil {
+			return File{}, err
+		}
+		if !solid || buf.Len() <= maxPNGBytes {
+			return File{buf.Bytes(), "image/png", b.Dx(), b.Dy()}, nil
+		}
+		buf.Reset()
+	}
+	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 86}); err != nil {
+		return File{}, err
+	}
+	return File{buf.Bytes(), "image/jpeg", b.Dx(), b.Dy()}, nil
+}
+
+// orient applies an EXIF orientation (1-8) to the pixels.
+func orient(src image.Image, o int) image.Image {
+	if o < 2 || o > 8 {
+		return src
+	}
+	b := src.Bounds()
+	w, h := b.Dx(), b.Dy()
+	in := image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(in, in.Bounds(), src, b.Min, draw.Src)
+	dw, dh := w, h
+	if o >= 5 {
+		dw, dh = h, w
+	}
+	out := image.NewRGBA(image.Rect(0, 0, dw, dh))
+	for y := range h {
+		for x := range w {
+			var dx, dy int
+			switch o {
+			case 2:
+				dx, dy = w-1-x, y
+			case 3:
+				dx, dy = w-1-x, h-1-y
+			case 4:
+				dx, dy = x, h-1-y
+			case 5:
+				dx, dy = y, x
+			case 6:
+				dx, dy = h-1-y, x
+			case 7:
+				dx, dy = h-1-y, w-1-x
+			case 8:
+				dx, dy = y, w-1-x
+			}
+			out.SetRGBA(dx, dy, color.RGBA(in.RGBAAt(x, y)))
+		}
+	}
+	return out
+}
+
+// orientation finds the EXIF orientation tag; 1 when there is none.
+func orientation(kind string, data []byte) int {
+	switch kind {
+	case "image/jpeg":
+		for p := 2; p+4 <= len(data) && data[p] == 0xFF; {
+			marker, n := data[p+1], int(binary.BigEndian.Uint16(data[p+2:]))
+			if marker == 0xDA || n < 2 || p+2+n > len(data) {
+				break
+			}
+			seg := data[p+4 : p+2+n]
+			if marker == 0xE1 && bytes.HasPrefix(seg, []byte("Exif\x00\x00")) {
+				return tiffOrientation(seg[6:])
+			}
+			p += 2 + n
+		}
+	case "image/png":
+		for p := 8; p+12 <= len(data); {
+			n := int(binary.BigEndian.Uint32(data[p:]))
+			if n < 0 || p+12+n > len(data) {
+				break
+			}
+			if string(data[p+4:p+8]) == "eXIf" {
+				return tiffOrientation(data[p+8 : p+8+n])
+			}
+			p += 12 + n
+		}
+	case "image/webp":
+		for p := 12; p+8 <= len(data); {
+			n := int(binary.LittleEndian.Uint32(data[p+4:]))
+			if n < 0 || p+8+n > len(data) {
+				break
+			}
+			if string(data[p:p+4]) == "EXIF" {
+				return tiffOrientation(bytes.TrimPrefix(data[p+8:p+8+n], []byte("Exif\x00\x00")))
+			}
+			p += 8 + n + n&1
+		}
+	}
+	return 1
+}
+
+func tiffOrientation(t []byte) int {
+	if len(t) < 8 {
+		return 1
+	}
+	var bo binary.ByteOrder = binary.BigEndian
+	if t[0] == 'I' {
+		bo = binary.LittleEndian
+	}
+	at := uint64(bo.Uint32(t[4:]))
+	if at+2 > uint64(len(t)) {
+		return 1
+	}
+	n := uint64(bo.Uint16(t[at:]))
+	for i := range n {
+		e := at + 2 + i*12
+		if e+12 > uint64(len(t)) {
+			break
+		}
+		if bo.Uint16(t[e:]) == 0x0112 {
+			if v := int(bo.Uint16(t[e+8:])); v >= 1 && v <= 8 {
+				return v
+			}
+			break
+		}
+	}
+	return 1
+}
+
+func webpAnimated(data []byte) bool {
+	return len(data) > 20 && string(data[12:16]) == "VP8X" && data[20]&0x02 != 0
+}
+
+// gifSize walks the block structure without decompressing anything, so an
+// animation that would explode in memory is refused before decoding.
+func gifSize(d []byte) (frames, pixels int, ok bool) {
+	if len(d) < 13 {
+		return 0, 0, false
+	}
+	canvas := int(binary.LittleEndian.Uint16(d[6:])) * int(binary.LittleEndian.Uint16(d[8:]))
+	p := 13
+	if d[10]&0x80 != 0 {
+		p += 3 << (d[10]&7 + 1)
+	}
+	skip := func() bool {
+		for p < len(d) {
+			n := int(d[p])
+			p += n + 1
+			if n == 0 {
+				return true
+			}
+		}
+		return false
+	}
+	for p < len(d) {
+		switch d[p] {
+		case 0x21:
+			p += 2
+			if !skip() {
+				return 0, 0, false
+			}
+		case 0x2C:
+			if p+10 > len(d) {
+				return 0, 0, false
+			}
+			frames++
+			pixels += int(binary.LittleEndian.Uint16(d[p+5:])) * int(binary.LittleEndian.Uint16(d[p+7:]))
+			flags := d[p+9]
+			p += 10
+			if flags&0x80 != 0 {
+				p += 3 << (flags&7 + 1)
+			}
+			p++ // LZW minimum code size
+			if !skip() {
+				return 0, 0, false
+			}
+		default: // 0x3B trailer, or junk that the decoder will judge
+			return frames, max(pixels, canvas), frames > 0
+		}
+	}
+	return frames, max(pixels, canvas), frames > 0
+}

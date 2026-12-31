@@ -1,0 +1,43 @@
+{{define "layout"}}<!doctype html>
+<html lang="{{.Lang}}" data-theme="{{.Theme}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{if .Title}}{{.Title}} · {{end}}{{.Settings.Name}}</title>
+<link rel="icon" href="/static/icon.svg?v={{.Version}}" type="image/svg+xml">
+<link rel="preload" href="/static/Geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/app.css?v={{.Version}}">
+<link rel="stylesheet" href="/accent/{{.Accent}}">
+{{if .Mascot}}<link rel="stylesheet" href="/mascot.css?v={{.Version}}">
+{{end}}<script src="/static/app.js?v={{.Version}}" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">{{template "logo"}}<span>{{.Settings.Name}}</span></a>
+  {{if .User}}
+  <nav class="quick" aria-label="{{.T "nav.boards"}}">{{range .Boards}}<a href="/b/{{.Slug}}" title="{{.Name}}">/{{.Slug}}/</a>{{end}}</nav>
+  <details class="menu">
+    <summary>{{template "avatar" pair . .User.AvatarKey}}<span>{{.User.Name}}</span></summary>
+    <div class="menu-items">
+      <a href="/u/{{.User.Name}}">{{.T "nav.profile"}}</a>
+      <a href="/settings">{{.T "nav.settings"}}</a>
+      <a href="/rules">{{.T "nav.rules"}}</a>
+      {{if .User.IsMod}}<hr>
+      <a href="/mod/invites">{{.T "nav.invites"}}</a>
+      <a href="/mod/users">{{.T "nav.users"}}</a>{{end}}
+      {{if .User.IsAdmin}}<a href="/admin/boards">{{.T "nav.manage_boards"}}</a>
+      <a href="/admin/instance">{{.T "nav.instance"}}</a>{{end}}
+      <hr>
+      <form method="post" action="/logout">{{template "csrf" .}}<button class="plain">{{.T "nav.logout"}}</button></form>
+    </div>
+  </details>
+  {{end}}
+</header>
+<main>
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{template "content" .}}
+</main>
+</body>
+</html>
+{{end}}

@@ -1,0 +1,11 @@
+{{define "content"}}<div class="narrow">
+<h1>{{.T "register.title"}}</h1>
+<p class="muted">{{.T "register.intro" .Settings.Name}}</p>
+{{template "error" .}}
+<form method="post" class="stack">
+<label>{{.T "field.name"}}<input name="name" value="{{.Data.Name}}" autocomplete="username" autocapitalize="none" minlength="2" maxlength="24" required autofocus></label>
+{{template "new-password" .}}
+<button class="primary">{{.T "register.submit"}}</button>
+</form>
+<p class="muted">{{.T "rules.anonymity"}}</p>
+</div>{{end}}

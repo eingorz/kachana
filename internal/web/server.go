@@ -1,0 +1,526 @@
+// Package web serves the HTML interface.
+package web
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"embed"
+	"encoding/hex"
+	"errors"
+	"html/template"
+	"io/fs"
+	"log"
+	"net/http"
+	"net/netip"
+	"path"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/eingorz/kachana/internal/auth"
+	"github.com/eingorz/kachana/internal/config"
+	"github.com/eingorz/kachana/internal/i18n"
+	"github.com/eingorz/kachana/internal/media"
+	"github.com/eingorz/kachana/internal/store"
+)
+
+//go:embed static templates
+var assets embed.FS
+
+// ProjectURL is where the small project link in the settings leads.
+const ProjectURL = "https://github.com/eingorz/kachana"
+
+type Server struct {
+	store     *store.Store
+	cfg       *config.Config
+	log       *log.Logger
+	pages     map[string]*template.Template
+	version   string // hash of the static files, for cache busting
+	mascot    string // path of the single mascot file, "" when there is none
+	setupCode string
+	ready     atomic.Bool // an admin exists
+	logins    *auth.Limiter
+	posting   *auth.Limiter
+	cookie    string
+}
+
+func New(st *store.Store, cfg *config.Config, lg *log.Logger) (*Server, error) {
+	s := &Server{
+		store: st, cfg: cfg, log: lg,
+		setupCode: auth.Token(),
+		logins:    auth.NewLimiter(15*time.Minute, st.Now),
+		posting:   auth.NewLimiter(time.Minute, st.Now),
+	}
+	// Browsers share cookies between ports of one host, so the port is part
+	// of the name and two local instances do not log each other out.
+	s.cookie = "kachana_" + strconv.Itoa(cfg.Port)
+	if cfg.Secure() {
+		s.cookie = "__Host-kachana"
+	}
+	has, err := st.HasUsers(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	s.ready.Store(has)
+
+	h := sha256.New()
+	err = fs.WalkDir(assets, "static", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		if strings.HasPrefix(path.Base(p), "mascot.") {
+			s.mascot = "/" + p
+		}
+		b, err := assets.ReadFile(p)
+		h.Write(b)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.version = hex.EncodeToString(h.Sum(nil))[:12]
+	return s, s.parseTemplates()
+}
+
+// SetupURL is the one-time link that creates the admin, or "" when done.
+func (s *Server) SetupURL() string {
+	if s.ready.Load() {
+		return ""
+	}
+	return s.cfg.Link("/setup?code=" + s.setupCode)
+}
+
+type level int
+
+const (
+	public level = iota // no login needed
+	member
+	mod
+	admin
+)
+
+// httpError is an error with a page of its own.
+type httpError struct {
+	status int
+	key    string
+}
+
+func (e httpError) Error() string { return e.key }
+
+var (
+	errNotFound  = httpError{http.StatusNotFound, "error.not_found"}
+	errForbidden = httpError{http.StatusForbidden, "error.forbidden"}
+	errCSRF      = httpError{http.StatusForbidden, "error.csrf"}
+	errBadInput  = httpError{http.StatusBadRequest, "error.bad_input"}
+	errTooLarge  = httpError{http.StatusRequestEntityTooLarge, "error.image_bytes"}
+)
+
+// formError is shown next to the form that caused it.
+type formError struct {
+	key  string
+	args []any
+}
+
+func (e formError) Error() string { return e.key }
+
+func invalid(key string, args ...any) error { return formError{key, args} }
+
+// request is what every handler works with.
+type request struct {
+	*http.Request
+	w        http.ResponseWriter
+	s        *Server
+	user     *store.User // nil when not logged in
+	csrf     string
+	settings store.Settings
+	lang     string
+}
+
+func (q *request) T(key string, args ...any) string { return i18n.T(q.lang, key, args...) }
+
+func (q *request) redirect(to string) error {
+	http.Redirect(q.w, q.Request, to, http.StatusSeeOther)
+	return nil
+}
+
+func (q *request) id(name string) (int64, error) {
+	n, err := strconv.ParseInt(q.PathValue(name), 10, 64)
+	if err != nil || n < 1 {
+		return 0, errNotFound
+	}
+	return n, nil
+}
+
+func (q *request) text(name string) string {
+	return strings.TrimSpace(strings.ReplaceAll(q.PostFormValue(name), "\r\n", "\n"))
+}
+
+// Handler builds the routes. Everything that is not marked public needs a
+// login, including addresses that do not exist.
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	on := func(pattern string, l level, h func(*request) error) {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) { s.serve(w, r, l, h) })
+	}
+
+	static := http.FileServerFS(assets)
+	mux.HandleFunc("GET /static/", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/") {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		if r.URL.Query().Get("v") == s.version {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		}
+		static.ServeHTTP(w, r)
+	})
+	mux.HandleFunc("GET /accent/{color}", s.accentCSS)
+	mux.HandleFunc("GET /mascot.css", s.mascotCSS)
+
+	on("GET /setup", public, s.setupPage)
+	on("POST /setup", public, s.setup)
+	on("GET /login", public, s.loginPage)
+	on("POST /login", public, s.login)
+	on("GET /invite/{token}", public, s.registerPage)
+	on("POST /invite/{token}", public, s.register)
+	on("GET /password/{token}", public, s.passwordLinkPage)
+	on("POST /password/{token}", public, s.passwordLink)
+	on("POST /logout", member, s.logout)
+
+	on("/", member, func(*request) error { return errNotFound })
+	on("GET /{$}", member, s.home)
+	on("GET /rules", member, s.rules)
+	on("GET /b/{board}", member, s.board)
+	on("POST /b/{board}", member, s.newThread)
+	on("GET /b/{board}/catalog", member, s.catalog)
+	on("GET /b/{board}/archive", member, s.archive)
+	on("GET /t/{id}", member, s.thread)
+	on("POST /t/{id}", member, s.reply)
+	on("GET /p/{id}", member, s.gotoPost)
+	on("GET /p/{id}/preview", member, s.previewPost)
+	on("POST /p/{id}/delete", member, s.deletePost)
+	on("GET /u/{name}", member, s.profile)
+	on("GET /file/{key}", member, s.file)
+	on("GET /settings", member, s.settingsPage)
+	on("POST /settings", member, s.saveSettings)
+	on("POST /settings/password", member, s.changePassword)
+
+	on("POST /t/{id}/lock", mod, s.lockThread)
+	on("POST /t/{id}/delete", mod, s.deleteThread)
+	on("GET /mod/invites", mod, s.invites)
+	on("POST /mod/invites", mod, s.newInvite)
+	on("POST /mod/invites/{id}/revoke", mod, s.revokeInvite)
+	on("GET /mod/users", mod, s.users)
+	on("POST /mod/users/{id}/ban", mod, s.ban)
+	on("POST /mod/users/{id}/unban", mod, s.unban)
+
+	on("POST /admin/users/{id}/role", admin, s.setRole)
+	on("POST /admin/users/{id}/password", admin, s.newPasswordLink)
+	on("GET /admin/boards", admin, s.boardsPage)
+	on("POST /admin/boards", admin, s.saveBoard)
+	on("POST /admin/boards/{id}/delete", admin, s.deleteBoard)
+	on("POST /admin/categories", admin, s.saveCategory)
+	on("POST /admin/categories/{id}/delete", admin, s.deleteCategory)
+	on("GET /admin/instance", admin, s.instancePage)
+	on("POST /admin/instance", admin, s.saveInstance)
+
+	cross := http.NewCrossOriginProtection()
+	if err := cross.AddTrustedOrigin(s.cfg.PublicURL.String()); err != nil {
+		s.log.Print(err)
+	}
+	guarded := cross.Handler(mux)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' blob:; style-src 'self'; script-src 'self'; "+
+			"font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "same-origin")
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		h.Set("Cross-Origin-Resource-Policy", "same-origin")
+		h.Set("X-Robots-Tag", "noindex, nofollow")
+		if s.cfg.Secure() {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
+		guarded.ServeHTTP(w, r)
+	})
+}
+
+const (
+	maxForm      = 1 << 20
+	maxMultipart = media.MaxBytes + maxForm
+)
+
+func (s *Server) serve(w http.ResponseWriter, r *http.Request, l level, h func(*request) error) {
+	q := &request{Request: r, w: w, s: s, lang: "cs"}
+	defer func() {
+		if v := recover(); v != nil {
+			if v == http.ErrAbortHandler {
+				panic(v)
+			}
+			s.fail(q, errors.New("panic"))
+			s.log.Printf("panic in %s: %v", r.Pattern, v)
+		}
+		if r.MultipartForm != nil {
+			r.MultipartForm.RemoveAll()
+		}
+	}()
+	w.Header().Set("Cache-Control", "no-store")
+	var err error
+	if q.settings, err = s.store.Settings(r.Context()); err != nil {
+		s.fail(q, err)
+		return
+	}
+	q.lang = q.settings.Lang
+	if c, err := r.Cookie(s.cookie); err == nil {
+		ses, err := s.store.Session(r.Context(), c.Value)
+		if err == nil {
+			q.user, q.csrf = ses.User, ses.CSRF
+			if q.user.Lang != "" {
+				q.lang = q.user.Lang
+			}
+		} else if !errors.Is(err, store.ErrNotFound) {
+			s.fail(q, err)
+			return
+		}
+	}
+	if q.user == nil {
+		if m := i18n.Match(r.Header.Get("Accept-Language")); m != "" {
+			q.lang = m
+		}
+		if !s.ready.Load() && r.URL.Path != "/setup" {
+			q.redirect("/setup")
+			return
+		}
+		if l > public {
+			if r.Method == http.MethodGet && r.URL.Path != "/" {
+				q.redirect("/login?next=" + template.URLQueryEscaper(r.URL.RequestURI()))
+			} else {
+				q.redirect("/login")
+			}
+			return
+		}
+	}
+	if l == mod && !q.user.IsMod() || l == admin && !q.user.IsAdmin() {
+		s.fail(q, errForbidden)
+		return
+	}
+	if r.Method == http.MethodPost {
+		if err := q.parseForm(); err != nil {
+			s.fail(q, err)
+			return
+		}
+	}
+	if err := h(q); err != nil {
+		s.fail(q, err)
+	}
+}
+
+// parseForm limits the body and checks the CSRF token of logged-in users.
+// Forms without a session rely on the cross-origin check around the router.
+func (q *request) parseForm() error {
+	limit := int64(maxForm)
+	multi := strings.HasPrefix(q.Header.Get("Content-Type"), "multipart/form-data")
+	if multi && q.user != nil {
+		limit = maxMultipart
+	}
+	q.Body = http.MaxBytesReader(q.w, q.Body, limit)
+	var err error
+	if multi {
+		err = q.ParseMultipartForm(4 << 20)
+	} else {
+		err = q.ParseForm()
+	}
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
+		return errTooLarge
+	}
+	if err != nil {
+		return errBadInput
+	}
+	if q.user != nil && subtle.ConstantTimeCompare([]byte(q.PostFormValue("csrf")), []byte(q.csrf)) != 1 {
+		return errCSRF
+	}
+	return nil
+}
+
+// fail renders the error page. Unexpected errors are logged, not shown.
+func (s *Server) fail(q *request, err error) {
+	var he httpError
+	if !errors.As(err, &he) {
+		var fe formError
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+			he = errNotFound
+		case errors.As(err, &fe):
+			he = httpError{http.StatusUnprocessableEntity, q.T(fe.key, fe.args...)}
+		case errors.Is(err, context.Canceled):
+			return
+		default:
+			s.log.Printf("%s %s: %v", q.Method, q.Pattern, err)
+			he = httpError{http.StatusInternalServerError, "error.internal"}
+		}
+	}
+	if err := q.render(he.status, "error", q.T("error.title"), q.T(he.key)); err != nil {
+		s.log.Print(err)
+		http.Error(q.w, http.StatusText(he.status), he.status)
+	}
+}
+
+// page is the root value of every template.
+type page struct {
+	*request
+	Title      string
+	Data       any
+	Error      string
+	Notice     string
+	Version    string
+	Mascot     string
+	Accent     string // without #
+	Theme      string
+	ProjectURL string
+	Boards     []store.Board // links in the header
+}
+
+func (p page) N(key string, n int) string { return i18n.N(p.lang, key, n) }
+func (p page) Lang() string               { return p.lang }
+func (p page) User() *store.User          { return p.user }
+func (p page) CSRF() string               { return p.csrf }
+func (p page) Settings() store.Settings   { return p.settings }
+func (p page) Path() string               { return p.URL.Path }
+
+func (p page) Date(t time.Time) string {
+	if p.lang == "cs" {
+		return t.Format("2. 1. 2006 15:04")
+	}
+	return t.Format("2 Jan 2006 15:04")
+}
+
+func (q *request) render(status int, name, title string, data any) error {
+	return q.renderErr(status, name, title, data, nil)
+}
+
+// renderErr shows a page together with the form error that led back to it.
+func (q *request) renderErr(status int, name, title string, data any, formErr error) error {
+	p := page{request: q, Title: title, Data: data, Version: q.s.version, Mascot: q.s.mascot, ProjectURL: ProjectURL,
+		Accent: q.settings.Accent, Theme: q.settings.Theme}
+	if q.user != nil && name != "preview" {
+		cats, err := q.s.store.Categories(q.Context())
+		if err != nil {
+			return err
+		}
+		for _, c := range cats {
+			p.Boards = append(p.Boards, c.Boards...)
+		}
+	}
+	if q.user != nil {
+		if q.user.Accent != "" {
+			p.Accent = q.user.Accent
+		}
+		if q.user.Theme != "" {
+			p.Theme = q.user.Theme
+		}
+	}
+	p.Accent = strings.TrimPrefix(p.Accent, "#")
+	if k := "flash." + q.URL.Query().Get("ok"); i18n.Has(k) {
+		p.Notice = q.T(k)
+	}
+	var fe formError
+	if errors.As(formErr, &fe) {
+		p.Error, p.Notice = q.T(fe.key, fe.args...), ""
+	} else if formErr != nil {
+		return formErr
+	}
+	entry := "layout"
+	if name == "preview" {
+		entry = "preview"
+	}
+	var buf bytes.Buffer
+	if err := q.s.pages[name].ExecuteTemplate(&buf, entry, p); err != nil {
+		return err
+	}
+	q.w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	q.w.WriteHeader(status)
+	_, _ = buf.WriteTo(q.w)
+	return nil
+}
+
+func (s *Server) parseTemplates() error {
+	type pair struct {
+		P page
+		V any
+	}
+	funcs := template.FuncMap{
+		"pair": func(p page, v any) pair { return pair{p, v} },
+		"presets": func() []string {
+			return []string{"#0e9f6e", "#0070f3", "#5e6ad2", "#c026d3", "#e5484d", "#f76b15", "#d9a400"}
+		},
+		"iso": func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
+		"kb": func(n int64) string {
+			if n < 1<<20 {
+				return strconv.FormatInt(max(1, n>>10), 10) + " kB"
+			}
+			return strconv.FormatFloat(float64(n)/(1<<20), 'f', 1, 64) + " MB"
+		},
+	}
+	base, err := template.New("").Funcs(funcs).ParseFS(assets, "templates/layout.html", "templates/parts.html")
+	if err != nil {
+		return err
+	}
+	names, err := fs.Glob(assets, "templates/*.html")
+	if err != nil {
+		return err
+	}
+	s.pages = map[string]*template.Template{}
+	for _, n := range names {
+		name := strings.TrimSuffix(path.Base(n), ".html")
+		if name == "layout" || name == "parts" {
+			continue
+		}
+		t := template.Must(base.Clone())
+		if _, err := t.ParseFS(assets, n); err != nil {
+			return err
+		}
+		s.pages[name] = t
+	}
+	return nil
+}
+
+// clientIP is used only to limit attempts. X-Forwarded-For counts only when
+// the connection comes from a proxy the operator named, and then the nearest
+// address that is not such a proxy wins.
+func (s *Server) clientIP(r *http.Request) string {
+	trusted := func(ip netip.Addr) bool {
+		for _, p := range s.cfg.TrustedProxies {
+			if p.Contains(ip) {
+				return true
+			}
+		}
+		return false
+	}
+	ap, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	ip := ap.Addr().Unmap()
+	if trusted(ip) {
+		hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+		for i := len(hops) - 1; i >= 0 && trusted(ip); i-- {
+			next, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
+			if err != nil {
+				break
+			}
+			ip = next.Unmap()
+		}
+	}
+	if ip.Is6() {
+		// One household usually controls a whole /64.
+		p, _ := ip.WithZone("").Prefix(64)
+		return p.String()
+	}
+	return ip.String()
+}

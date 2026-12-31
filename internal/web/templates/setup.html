@@ -1,0 +1,12 @@
+{{define "content"}}<div class="narrow">
+<h1>{{.T "setup.title"}}</h1>
+{{if .Data.Code}}
+<p class="muted">{{.T "setup.intro"}}</p>
+{{template "error" .}}
+<form method="post" action="/setup?code={{.Data.Code}}" class="stack">
+<label>{{.T "field.name"}}<input name="name" value="{{.Data.Name}}" autocomplete="username" autocapitalize="none" minlength="2" maxlength="24" required autofocus></label>
+{{template "new-password" .}}
+<button class="primary">{{.T "setup.submit"}}</button>
+</form>
+{{else}}<p>{{.T "setup.need_code"}}</p>{{end}}
+</div>{{end}}

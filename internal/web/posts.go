@@ -1,0 +1,506 @@
+package web
+
+import (
+	"errors"
+	"html/template"
+	"net/http"
+	"strconv"
+	"time"
+	"unicode/utf8"
+
+	"github.com/eingorz/kachana/internal/markup"
+	"github.com/eingorz/kachana/internal/media"
+	"github.com/eingorz/kachana/internal/store"
+)
+
+const (
+	maxBody        = 10000
+	maxSubject     = 100
+	threadsPerPage = 15
+	repliesOnBoard = 3
+	postsPerMinute = 15
+	archivePerPage = 50
+)
+
+// postView is all a template ever learns about a post. For an anonymous post
+// RealName is filled in only when an admin is looking, and nothing else in the
+// struct depends on who the author is.
+type postView struct {
+	ID         int64
+	ThreadID   int64
+	Name       string // empty for an anonymous or unknown author
+	AvatarKey  string
+	Role       store.Role
+	AnonNumber int
+	RealName   string
+	HTML       template.HTML
+	Excerpt    string
+	File       *store.File
+	CreatedAt  time.Time
+	Deleted    bool
+	IsOP       bool
+	Mine       bool
+	CanDelete  bool
+	CanReply   bool
+	Backlinks  []int64
+}
+
+type threadView struct {
+	ID        int64
+	Board     string
+	BoardName string
+	Subject   string
+	BumpedAt  time.Time
+	Locked    bool
+	Archived  bool
+	Replies   int
+	Images    int
+	Omitted   int
+	OP        postView
+	Posts     []postView
+}
+
+func (t threadView) Closed() bool { return t.Locked || t.Archived }
+
+func viewPost(viewer *store.User, p store.Post, threads map[int64]int64, here int64) postView {
+	v := postView{
+		ID: p.ID, ThreadID: p.ThreadID, AnonNumber: p.AnonNumber, File: p.File, CreatedAt: p.CreatedAt,
+		Deleted: p.Deleted, IsOP: p.ID == p.ThreadID, Excerpt: markup.Excerpt(p.Body, 160),
+	}
+	if p.AnonNumber == 0 {
+		v.Name, v.AvatarKey, v.Role = p.UserName, p.AvatarKey, p.Role
+	} else if viewer.IsAdmin() {
+		v.RealName = p.UserName
+	}
+	v.Mine = p.UserID != 0 && p.UserID == viewer.ID
+	v.CanDelete = !p.Deleted && (v.Mine || viewer.IsMod())
+	v.HTML = markup.Render(p.Body, func(id int64) markup.Quote {
+		t, ok := threads[id]
+		if !ok {
+			return markup.Quote{}
+		}
+		q := markup.Quote{Href: "#p" + strconv.FormatInt(id, 10)}
+		if t != here {
+			q.Href, q.Label = "/t/"+strconv.FormatInt(t, 10)+q.Href, "→"
+		} else if id == t {
+			q.Label = "(OP)"
+		}
+		return q
+	})
+	return v
+}
+
+// viewPosts converts posts for display. here is the thread the page shows, or
+// 0 when posts of several threads are mixed.
+func (q *request) viewPosts(here int64, posts ...store.Post) ([]postView, error) {
+	var refs []int64
+	for _, p := range posts {
+		refs = append(refs, markup.Refs(p.Body)...)
+	}
+	threads, err := q.s.store.ThreadsOf(q.Context(), refs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]postView, len(posts))
+	for i, p := range posts {
+		out[i] = viewPost(q.user, p, threads, here)
+	}
+	return out, nil
+}
+
+func (q *request) viewThread(t store.Thread, replies []store.Post, here int64) (threadView, error) {
+	posts, err := q.viewPosts(here, append([]store.Post{t.OP}, replies...)...)
+	if err != nil {
+		return threadView{}, err
+	}
+	return threadView{ID: t.ID, Board: t.BoardSlug, BoardName: t.BoardName, Subject: t.Subject, BumpedAt: t.BumpedAt,
+		Locked: t.Locked, Archived: t.Archived, Replies: t.Replies, Images: t.Images, Omitted: t.Replies - len(replies),
+		OP: posts[0], Posts: posts[1:]}, nil
+}
+
+func (q *request) viewThreads(ts []store.Thread) ([]threadView, error) {
+	out := make([]threadView, len(ts))
+	for i, t := range ts {
+		var err error
+		if out[i], err = q.viewThread(t, nil, 0); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// postForm keeps what was typed when the form comes back with an error.
+type postForm struct {
+	Action  string
+	Thread  bool // asks for a subject
+	Subject string
+	Body    string
+	Anon    bool
+}
+
+func (q *request) form(action string, thread bool) postForm {
+	return postForm{Action: action, Thread: thread, Anon: q.user.PostAnon}
+}
+
+// readPost validates the submitted form. The filled form is returned even
+// with an error.
+func (q *request) readPost(f postForm) (postForm, store.NewPost, error) {
+	f.Subject, f.Body = q.text("subject"), q.text("body")
+	switch q.PostFormValue("as") {
+	case "anon":
+		f.Anon = true
+	case "name":
+		f.Anon = false
+	}
+	np := store.NewPost{UserID: q.user.ID, Anon: f.Anon, Body: f.Body}
+	if !q.s.posting.Take(strconv.FormatInt(q.user.ID, 10), postsPerMinute) {
+		return f, np, invalid("error.post_limit")
+	}
+	if utf8.RuneCountInString(f.Body) > maxBody {
+		return f, np, invalid("error.too_long", maxBody)
+	}
+	if utf8.RuneCountInString(f.Subject) > maxSubject {
+		return f, np, invalid("error.too_long", maxSubject)
+	}
+	data, err := q.upload("image")
+	if err != nil {
+		return f, np, err
+	}
+	if data != nil {
+		if np.Image, err = media.Process(data); err != nil {
+			return f, np, imageError(err)
+		}
+	}
+	if f.Body == "" && np.Image == nil {
+		return f, np, invalid("error.empty_post")
+	}
+	return f, np, nil
+}
+
+// Pages
+
+func (s *Server) home(q *request) error {
+	cats, err := s.store.Categories(q.Context())
+	if err != nil {
+		return err
+	}
+	active, err := s.store.ActiveThreads(q.Context(), 12)
+	if err != nil {
+		return err
+	}
+	views, err := q.viewThreads(active)
+	if err != nil {
+		return err
+	}
+	shown := cats[:0]
+	for _, c := range cats {
+		if len(c.Boards) > 0 {
+			shown = append(shown, c)
+		}
+	}
+	return q.render(http.StatusOK, "home", "", struct {
+		Categories []store.Category
+		Active     []threadView
+	}{shown, views})
+}
+
+func (s *Server) rules(q *request) error {
+	return q.render(http.StatusOK, "rules", q.T("rules.title"),
+		markup.Render(q.settings.Rules, func(int64) markup.Quote { return markup.Quote{} }))
+}
+
+type boardData struct {
+	Board   store.Board
+	Tab     string
+	Threads []threadView
+	Form    postForm
+	Prev    int
+	Next    int
+}
+
+func pageNumber(q *request) int {
+	n, err := strconv.Atoi(q.URL.Query().Get("page"))
+	if err != nil || n < 1 || n > 1_000_000 {
+		return 1
+	}
+	return n
+}
+
+func boardTitle(b store.Board) string { return "/" + b.Slug + "/ – " + b.Name }
+
+func (s *Server) board(q *request) error {
+	b, err := s.store.Board(q.Context(), q.PathValue("board"))
+	if err != nil {
+		return err
+	}
+	return q.showBoard(http.StatusOK, b, q.form("/b/"+b.Slug, true), nil)
+}
+
+func (q *request) showBoard(status int, b store.Board, f postForm, formErr error) error {
+	n := pageNumber(q)
+	ts, err := q.s.store.LiveThreads(q.Context(), b.ID, threadsPerPage+1, (n-1)*threadsPerPage)
+	if err != nil {
+		return err
+	}
+	d := boardData{Board: b, Tab: "threads", Form: f, Prev: n - 1}
+	if len(ts) > threadsPerPage {
+		ts, d.Next = ts[:threadsPerPage], n+1
+	}
+	for _, t := range ts {
+		replies, err := q.s.store.LastReplies(q.Context(), t.ID, repliesOnBoard)
+		if err != nil {
+			return err
+		}
+		v, err := q.viewThread(t, replies, t.ID)
+		if err != nil {
+			return err
+		}
+		d.Threads = append(d.Threads, v)
+	}
+	return q.renderErr(status, "board", boardTitle(b), d, formErr)
+}
+
+func (s *Server) newThread(q *request) error {
+	b, err := s.store.Board(q.Context(), q.PathValue("board"))
+	if err != nil {
+		return err
+	}
+	f, np, err := q.readPost(q.form("/b/"+b.Slug, true))
+	if err != nil {
+		return q.showBoard(http.StatusUnprocessableEntity, b, f, err)
+	}
+	id, err := s.store.CreateThread(q.Context(), b.ID, f.Subject, np)
+	if err != nil {
+		return err
+	}
+	return q.redirect("/t/" + strconv.FormatInt(id, 10))
+}
+
+func (s *Server) catalog(q *request) error {
+	b, err := s.store.Board(q.Context(), q.PathValue("board"))
+	if err != nil {
+		return err
+	}
+	ts, err := s.store.LiveThreads(q.Context(), b.ID, -1, 0)
+	if err != nil {
+		return err
+	}
+	views, err := q.viewThreads(ts)
+	if err != nil {
+		return err
+	}
+	return q.render(http.StatusOK, "catalog", boardTitle(b), boardData{Board: b, Tab: "catalog", Threads: views})
+}
+
+func (s *Server) archive(q *request) error {
+	b, err := s.store.Board(q.Context(), q.PathValue("board"))
+	if err != nil {
+		return err
+	}
+	n := pageNumber(q)
+	ts, err := s.store.ArchivedThreads(q.Context(), b.ID, archivePerPage+1, (n-1)*archivePerPage)
+	if err != nil {
+		return err
+	}
+	d := boardData{Board: b, Tab: "archive", Prev: n - 1}
+	if len(ts) > archivePerPage {
+		ts, d.Next = ts[:archivePerPage], n+1
+	}
+	if d.Threads, err = q.viewThreads(ts); err != nil {
+		return err
+	}
+	return q.render(http.StatusOK, "archive", boardTitle(b), d)
+}
+
+func (s *Server) thread(q *request) error {
+	id, err := q.id("id")
+	if err != nil {
+		return err
+	}
+	return q.showThread(http.StatusOK, id, q.form("/t/"+strconv.FormatInt(id, 10), false), nil)
+}
+
+func (q *request) showThread(status int, id int64, f postForm, formErr error) error {
+	t, err := q.s.store.Thread(q.Context(), id)
+	if err != nil {
+		return err
+	}
+	replies, err := q.s.store.Replies(q.Context(), id)
+	if err != nil {
+		return err
+	}
+	v, err := q.viewThread(t, replies, id)
+	if err != nil {
+		return err
+	}
+	links, err := q.s.store.Backlinks(q.Context(), id)
+	if err != nil {
+		return err
+	}
+	v.OP.Backlinks, v.OP.CanReply = links[id], !v.Closed()
+	for i := range v.Posts {
+		v.Posts[i].Backlinks, v.Posts[i].CanReply = links[v.Posts[i].ID], !v.Closed()
+	}
+	title := v.Subject
+	if title == "" {
+		title = markup.Excerpt(t.OP.Body, 50)
+	}
+	if title == "" {
+		title = "№ " + strconv.FormatInt(id, 10)
+	}
+	return q.renderErr(status, "thread", "/"+t.BoardSlug+"/ – "+title, struct {
+		Thread threadView
+		Form   postForm
+	}{v, f}, formErr)
+}
+
+func (s *Server) reply(q *request) error {
+	id, err := q.id("id")
+	if err != nil {
+		return err
+	}
+	f, np, err := q.readPost(q.form("/t/"+strconv.FormatInt(id, 10), false))
+	if err == nil {
+		var post int64
+		if post, err = s.store.CreateReply(q.Context(), id, np); err == nil {
+			return q.redirect("/t/" + strconv.FormatInt(id, 10) + "#p" + strconv.FormatInt(post, 10))
+		}
+	}
+	if errors.Is(err, store.ErrClosed) {
+		return httpError{http.StatusForbidden, "error.closed"}
+	}
+	var fe formError
+	if errors.As(err, &fe) {
+		return q.showThread(http.StatusUnprocessableEntity, id, f, err)
+	}
+	return err
+}
+
+func (s *Server) gotoPost(q *request) error {
+	id, err := q.id("id")
+	if err != nil {
+		return err
+	}
+	p, err := s.store.Post(q.Context(), id)
+	if err != nil {
+		return err
+	}
+	return q.redirect("/t/" + strconv.FormatInt(p.ThreadID, 10) + "#p" + strconv.FormatInt(id, 10))
+}
+
+func (s *Server) previewPost(q *request) error {
+	id, err := q.id("id")
+	if err != nil {
+		return err
+	}
+	p, err := s.store.Post(q.Context(), id)
+	if err != nil {
+		return err
+	}
+	v, err := q.viewPosts(0, p)
+	if err != nil {
+		return err
+	}
+	return q.render(http.StatusOK, "preview", "", v[0])
+}
+
+// deletePost serves both authors and moderators. A moderator removes a whole
+// thread through deleteThread, not here.
+func (s *Server) deletePost(q *request) error {
+	id, err := q.id("id")
+	if err != nil {
+		return err
+	}
+	p, err := s.store.Post(q.Context(), id)
+	if err != nil {
+		return err
+	}
+	if p.UserID != q.user.ID && !q.user.IsMod() {
+		return errForbidden
+	}
+	t, err := s.store.Thread(q.Context(), p.ThreadID)
+	if err != nil {
+		return err
+	}
+	gone, err := s.store.DeletePost(q.Context(), id)
+	if err != nil {
+		return err
+	}
+	if gone {
+		return q.redirect("/b/" + t.BoardSlug + "?ok=deleted")
+	}
+	return q.redirect("/t/" + strconv.FormatInt(p.ThreadID, 10) + "?ok=deleted")
+}
+
+func (s *Server) lockThread(q *request) error {
+	id, err := q.id("id")
+	if err != nil {
+		return err
+	}
+	if err := s.store.SetLocked(q.Context(), id, q.PostFormValue("locked") == "1"); err != nil {
+		return err
+	}
+	return q.redirect("/t/" + strconv.FormatInt(id, 10))
+}
+
+func (s *Server) deleteThread(q *request) error {
+	id, err := q.id("id")
+	if err != nil {
+		return err
+	}
+	t, err := s.store.Thread(q.Context(), id)
+	if err != nil {
+		return err
+	}
+	if err := s.store.DeleteThread(q.Context(), id); err != nil {
+		return err
+	}
+	return q.redirect("/b/" + t.BoardSlug + "?ok=deleted")
+}
+
+func (s *Server) profile(q *request) error {
+	u, err := s.store.UserByName(q.Context(), q.PathValue("name"))
+	if err != nil {
+		return err
+	}
+	count, err := s.store.CountNamedPosts(q.Context(), u.ID)
+	if err != nil {
+		return err
+	}
+	posts, err := s.store.NamedPosts(q.Context(), u.ID, 20)
+	if err != nil {
+		return err
+	}
+	views, err := q.viewPosts(0, posts...)
+	if err != nil {
+		return err
+	}
+	return q.render(http.StatusOK, "profile", u.Name, struct {
+		U      userView
+		Bio    template.HTML
+		Joined time.Time
+		Count  int
+		Posts  []postView
+	}{q.viewUser(u), markup.Render(u.Bio, func(int64) markup.Quote { return markup.Quote{} }), u.CreatedAt, count, views})
+}
+
+func (s *Server) file(q *request) error {
+	key := q.PathValue("key")
+	if len(key) != 32 {
+		return errNotFound
+	}
+	thumb := q.URL.Query().Has("thumb")
+	f, mime, err := s.store.OpenFile(q.Context(), key, thumb)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	h := q.w.Header()
+	h.Set("Content-Type", mime)
+	// Revalidated every time, so a file is not shown after logging out.
+	h.Set("Cache-Control", "private, no-cache")
+	h.Set("ETag", `"`+key+map[bool]string{true: "-t"}[thumb]+`"`)
+	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	http.ServeContent(q.w, q.Request, "", time.Time{}, f)
+	return nil
+}

@@ -1,0 +1,10 @@
+{{define "content"}}{{$p := .}}{{with .Data.Thread}}
+<div class="page-head"><p class="crumb"><a href="/b/{{.Board}}"><span class="mono">/{{.Board}}/</span> {{.BoardName}}</a></p>
+<div class="thread-title"><h1>{{if .Subject}}{{.Subject}}{{else}}{{$p.T "thread.untitled" .ID}}{{end}}</h1>{{template "thread-flags" pair $p .}}<span class="muted">{{template "thread-counts" pair $p .}}</span>
+{{if $p.User.IsMod}}<span class="mod-actions">
+{{if not .Archived}}<form method="post" action="/t/{{.ID}}/lock">{{template "csrf" $p}}<input type="hidden" name="locked" value="{{if .Locked}}0{{else}}1{{end}}"><button class="small">{{if .Locked}}{{$p.T "action.unlock"}}{{else}}{{$p.T "action.lock"}}{{end}}</button></form>{{end}}
+<form method="post" action="/t/{{.ID}}/delete" data-confirm="{{$p.T "thread.delete_confirm"}}">{{template "csrf" $p}}<button class="small danger">{{$p.T "action.delete_thread"}}</button></form></span>{{end}}
+</div></div>
+<div class="posts">{{template "post" pair $p .OP}}{{range .Posts}}{{template "post" pair $p .}}{{end}}</div>
+{{if .Archived}}<p class="closed">{{$p.T "thread.archived_note"}}</p>{{else if .Locked}}<p class="closed">{{$p.T "thread.locked_note"}}</p>{{else}}{{template "post-form" pair $p $p.Data.Form}}{{end}}
+{{end}}{{end}}

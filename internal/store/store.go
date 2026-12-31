@@ -1,0 +1,211 @@
+// Package store is the only place that talks to the database and the uploads
+// directory.
+package store
+
+import (
+	"context"
+	"database/sql"
+	"embed"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+var (
+	ErrNotFound  = errors.New("not found")
+	ErrNameTaken = errors.New("name already taken")
+	ErrInvite    = errors.New("invite is not valid")
+	ErrClosed    = errors.New("thread does not accept replies")
+	ErrNotEmpty  = errors.New("not empty")
+	ErrLastAdmin = errors.New("last admin")
+	ErrSetupDone = errors.New("setup already done")
+	ErrTooNew    = errors.New("database was created by a newer version")
+)
+
+type Store struct {
+	db      *sql.DB
+	uploads string
+	Now     func() time.Time
+}
+
+// Open creates the data directory when needed and applies migrations.
+func Open(dir string) (*Store, error) {
+	uploads := filepath.Join(dir, "uploads")
+	if err := os.MkdirAll(uploads, 0o700); err != nil {
+		return nil, err
+	}
+	q := url.Values{
+		"_pragma": {"busy_timeout(10000)", "journal_mode(WAL)", "synchronous(NORMAL)", "foreign_keys(ON)"},
+		"_txlock": {"immediate"},
+	}
+	path := filepath.Join(dir, "kachana.db")
+	// Created up front so that the file never exists with wider permissions.
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	f.Close()
+	db, err := sql.Open("sqlite", (&url.URL{Scheme: "file", Path: path, RawQuery: q.Encode()}).String())
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(8)
+	s := &Store{db: db, uploads: uploads, Now: time.Now}
+	if err := s.migrate(); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return s, nil
+}
+
+func (s *Store) Close() error { return s.db.Close() }
+
+func (s *Store) now() int64 { return s.Now().Unix() }
+
+func (s *Store) migrate() error {
+	names, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		return err
+	}
+	return s.tx(context.Background(), func(tx *sql.Tx) error {
+		var have int
+		if err := tx.QueryRow("PRAGMA user_version").Scan(&have); err != nil {
+			return err
+		}
+		if have > len(names) {
+			return ErrTooNew
+		}
+		for i := have; i < len(names); i++ {
+			b, err := migrations.ReadFile(names[i])
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Exec(string(b)); err != nil {
+				return fmt.Errorf("%s: %w", names[i], err)
+			}
+			if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", i+1)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *Store) tx(ctx context.Context, fn func(*sql.Tx) error) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func notFound(err error) error {
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	return err
+}
+
+// must turns "no row changed" into ErrNotFound.
+func must(res sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(err, ErrNotFound)
+	}
+	return nil
+}
+
+func inList(ids []int64) (string, []any) {
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	return "(" + strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + ")", args
+}
+
+func nullTime(t time.Time) any {
+	if t.IsZero() {
+		return nil
+	}
+	return t.Unix()
+}
+
+func fromNull(n sql.NullInt64) time.Time {
+	if !n.Valid {
+		return time.Time{}
+	}
+	return time.Unix(n.Int64, 0)
+}
+
+// Settings are the instance-wide options an admin can change.
+type Settings struct {
+	Name, AnonName, Accent, Theme, Lang, Rules string
+}
+
+func (st *Settings) fields() map[string]*string {
+	return map[string]*string{
+		"name": &st.Name, "anon_name": &st.AnonName, "accent": &st.Accent,
+		"theme": &st.Theme, "lang": &st.Lang, "rules": &st.Rules,
+	}
+}
+
+func (s *Store) Settings(ctx context.Context) (Settings, error) {
+	var st Settings
+	f := st.fields()
+	rows, err := s.db.QueryContext(ctx, "SELECT key, value FROM settings")
+	if err != nil {
+		return st, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return st, err
+		}
+		if p := f[k]; p != nil {
+			*p = v
+		}
+	}
+	return st, rows.Err()
+}
+
+func saveSettings(ctx context.Context, tx *sql.Tx, st Settings) error {
+	for k, v := range st.fields() {
+		if _, err := tx.ExecContext(ctx, "UPDATE settings SET value = ? WHERE key = ?", *v, k); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) SaveSettings(ctx context.Context, st Settings) error {
+	return s.tx(ctx, func(tx *sql.Tx) error { return saveSettings(ctx, tx, st) })
+}
+
+// MarkDemo records that the instance holds sample data; IsDemo reads it back.
+func (s *Store) MarkDemo(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, "INSERT OR REPLACE INTO settings (key, value) VALUES ('demo', '1')")
+	return err
+}
+
+func (s *Store) IsDemo(ctx context.Context) (bool, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM settings WHERE key = 'demo'").Scan(&n)
+	return n > 0, err
+}

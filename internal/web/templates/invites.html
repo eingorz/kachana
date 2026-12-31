@@ -1,0 +1,14 @@
+{{define "content"}}{{$p := .}}<div class="narrow wide">
+<h1>{{.T "invites.title"}}</h1>
+{{template "error" .}}
+<form method="post" action="/mod/invites" class="inline">{{template "csrf" .}}
+<label>{{.T "invites.uses"}}<select name="uses"><option value="1">1</option><option value="5">5</option><option value="20">20</option><option value="0">{{.T "invites.unlimited"}}</option></select></label>
+<label>{{.T "invites.validity"}}<select name="days"><option value="1">{{.T "users.ban_day"}}</option><option value="7" selected>{{.T "users.ban_week"}}</option><option value="30">{{.T "users.ban_month"}}</option><option value="0">{{.T "invites.no_expiry"}}</option></select></label>
+<button class="primary">{{.T "invites.create"}}</button></form>
+{{if not .Data}}<p class="empty">{{.T "invites.empty"}}</p>{{end}}
+<ul class="list">{{range .Data}}<li>
+<div class="copy"><input readonly value="{{.Link}}" aria-label="{{$p.T "invites.link"}}"><button type="button" class="small" data-copy data-done="{{$p.T "action.copied"}}">{{$p.T "action.copy"}}</button></div>
+<div class="inline muted"><span>{{$p.T "invites.used"}} {{.Uses}} / {{if .MaxUses}}{{.MaxUses}}{{else}}∞{{end}}</span>
+<span>{{if .ExpiresAt.IsZero}}{{$p.T "invites.no_expiry"}}{{else}}{{$p.T "invites.until"}} {{template "time" pair $p .ExpiresAt}}{{end}}</span>{{with .CreatedBy}}<span>{{.}}</span>{{end}}
+<form method="post" action="/mod/invites/{{.ID}}/revoke">{{template "csrf" $p}}<button class="plain">{{$p.T "action.revoke"}}</button></form></div>
+</li>{{end}}</ul></div>{{end}}

@@ -1,0 +1,29 @@
+{{define "content"}}{{$u := .User}}<div class="narrow wide">
+<h1>{{.T "settings.title"}}</h1>
+{{template "error" .}}
+<form method="post" action="/settings" enctype="multipart/form-data" class="fields">{{template "csrf" .}}
+<h2>{{.T "settings.profile"}}</h2>
+<div class="field"><span>{{.T "settings.avatar"}}</span><div class="avatar-field">{{if $u.AvatarKey}}<img src="/file/{{$u.AvatarKey}}" alt="" width="48" height="48">{{end}}
+<label class="file"><input type="file" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif"><span data-empty="{{.T "settings.avatar_pick"}}">{{.T "settings.avatar_pick"}}</span></label>
+{{if $u.AvatarKey}}<label class="check"><input type="checkbox" name="avatar_remove" value="1">{{.T "settings.avatar_remove"}}</label>{{end}}</div></div>
+<label class="field"><span>{{.T "settings.bio"}}</span><textarea name="bio" rows="3" maxlength="500">{{$u.Bio}}</textarea></label>
+<h2>{{.T "settings.posting"}}</h2>
+<label class="field"><span>{{.T "settings.post_as"}}</span><select name="post_as"><option value="name">{{.T "settings.post_as_name"}}</option><option value="anon"{{if $u.PostAnon}} selected{{end}}>{{.T "settings.post_as_anon"}}</option></select></label>
+<h2>{{.T "settings.look"}}</h2>
+<div class="field"><span>{{.T "settings.accent"}}</span><div>
+{{template "accent-field" pair . (printf "#%s" .Accent)}}
+<label class="check"><input type="checkbox" name="accent_default" value="1"{{if not $u.Accent}} checked{{end}}>{{.T "settings.instance_default"}}</label></div></div>
+<label class="field"><span>{{.T "settings.theme"}}</span><select name="theme"><option value="">{{.T "settings.instance_default"}}</option>{{template "theme-options" pair . $u.Theme}}</select></label>
+<label class="field"><span>{{.T "settings.lang"}}</span><select name="lang"><option value="">{{.T "settings.instance_default"}}</option>{{template "lang-options" pair . $u.Lang}}</select></label>
+<div class="field"><span></span><button class="primary">{{.T "action.save"}}</button></div>
+</form>
+<form method="post" action="/settings/password" class="fields">{{template "csrf" .}}
+<h2>{{.T "settings.password"}}</h2>
+<input type="hidden" name="username" value="{{$u.Name}}" autocomplete="username">
+<label class="field"><span>{{.T "settings.password_current"}}</span><input type="password" name="current" autocomplete="current-password" required></label>
+<label class="field"><span>{{.T "settings.password_new"}}</span><input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="200" required></label>
+<label class="field"><span>{{.T "field.password_again"}}</span><input type="password" name="password2" autocomplete="new-password" minlength="8" maxlength="200" required></label>
+<div class="field"><span></span><button>{{.T "settings.password_submit"}}</button></div>
+</form>
+<p class="muted project"><a href="{{.ProjectURL}}" target="_blank" rel="noopener noreferrer">{{.T "settings.project"}}</a></p>
+</div>{{end}}

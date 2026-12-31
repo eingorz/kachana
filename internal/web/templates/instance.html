@@ -1,0 +1,12 @@
+{{define "content"}}<div class="narrow wide">
+<h1>{{.T "instance.title"}}</h1>
+{{template "error" .}}
+<form method="post" action="/admin/instance" class="fields">{{template "csrf" .}}
+<label class="field"><span>{{.T "instance.name"}}</span><input name="name" value="{{.Data.Name}}" maxlength="40" required></label>
+<label class="field"><span>{{.T "instance.anon_name"}}</span><input name="anon_name" value="{{.Data.AnonName}}" maxlength="40" required></label>
+<div class="field"><span>{{.T "instance.accent"}}</span>{{template "accent-field" pair . .Data.Accent}}</div>
+<label class="field"><span>{{.T "instance.theme"}}</span><select name="theme">{{template "theme-options" pair . .Data.Theme}}</select></label>
+<label class="field"><span>{{.T "instance.lang"}}</span><select name="lang">{{template "lang-options" pair . .Data.Lang}}</select></label>
+<label class="field"><span>{{.T "instance.rules"}}</span><textarea name="rules" rows="8" maxlength="10000">{{.Data.Rules}}</textarea></label>
+<div class="field"><span></span><button class="primary">{{.T "action.save"}}</button></div>
+</form></div>{{end}}

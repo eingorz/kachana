@@ -1,0 +1,91 @@
+{{define "logo"}}<svg class="logo" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="crest" d="M10.2 5.2C9.4 3.6 8 2.8 6.6 3M11.6 4.6c-.2-1.4-.9-2.4-2-3"/><path d="M7.5 21c-.6-3 .8-4.7.4-7.2C7.3 12.4 6.8 11 6.8 9.7a5.2 5.2 0 0 1 10.3-1c1.5.9 3.3 1 4.9.6-.2 2.2-2.2 3.5-5 3.4-.9 1.8-.5 3.6.5 5.3.5.9.7 1.9.6 3"/><circle cx="12.9" cy="8.6" r=".7" fill="currentColor" stroke="none"/></svg>{{end}}
+
+{{define "csrf"}}<input type="hidden" name="csrf" value="{{.CSRF}}">{{end}}
+
+{{define "error"}}{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}{{end}}
+
+{{/* .V is the avatar key */}}
+{{define "avatar"}}{{if .V}}<img class="avatar" src="/file/{{.V}}?thumb" alt="" width="20" height="20">{{else}}<span class="avatar none" aria-hidden="true"></span>{{end}}{{end}}
+
+{{define "time"}}<time datetime="{{iso .V}}">{{.P.Date .V}}</time>{{end}}
+
+{{/* .V is a postView */}}
+{{define "author"}}{{$p := .P}}{{with .V}}{{if .AnonNumber}}<span class="name anon">{{$p.Settings.AnonName}} {{.AnonNumber}}</span>{{if .RealName}} <a class="real" href="/u/{{.RealName}}" title="{{$p.T "post.real_name"}}">{{.RealName}}</a>{{end}}{{else if .Name}}<a class="name" href="/u/{{.Name}}">{{template "avatar" pair $p .AvatarKey}}{{.Name}}</a>{{if ne (printf "%s" .Role) "user"}} <span class="tag">{{$p.T (printf "role.%s" .Role)}}</span>{{end}}{{else}}<span class="name anon">{{$p.T "post.unknown_author"}}</span>{{end}}{{end}}{{end}}
+
+{{define "post-body"}}{{$p := .P}}{{with .V}}<div class="post-main">
+{{with .File}}{{if .Missing}}<p class="missing">{{$p.T "post.missing_file"}}</p>{{else}}<a class="image" href="/file/{{.Key}}" target="_blank" rel="noopener"><img src="/file/{{.Key}}?thumb" data-full="/file/{{.Key}}" alt="{{$p.T "post.image"}} {{.Width}}×{{.Height}}" width="{{.Width}}" height="{{.Height}}" loading="lazy"></a>{{end}}{{end}}
+<div class="text">{{if .Deleted}}<p class="muted">{{$p.T "post.deleted"}}</p>{{else}}{{.HTML}}{{end}}</div>
+</div>{{end}}{{end}}
+
+{{define "post"}}{{$p := .P}}{{with .V}}<article class="post{{if .IsOP}} op{{end}}" id="p{{.ID}}">
+<div class="post-head">
+{{if not .Deleted}}{{template "author" pair $p .}}{{end}}
+{{if .IsOP}}<span class="tag">OP</span>{{end}}{{if .Mine}}<span class="tag">{{$p.T "post.mine"}}</span>{{end}}
+<a class="muted" href="/t/{{.ThreadID}}#p{{.ID}}">{{template "time" pair $p .CreatedAt}}</a>
+{{if .CanReply}}<a class="num" href="#reply" data-quote="{{.ID}}" title="{{$p.T "post.quote"}}">№{{.ID}}</a>{{else}}<a class="num" href="/t/{{.ThreadID}}#p{{.ID}}">№{{.ID}}</a>{{end}}
+{{range .Backlinks}}<a class="quote back" data-post="{{.}}" href="#p{{.}}">&gt;&gt;{{.}}</a>{{end}}
+{{if .CanDelete}}{{if not (and .IsOP $p.User.IsMod (not .Mine))}}<form method="post" action="/p/{{.ID}}/delete" data-confirm="{{$p.T "post.delete_confirm"}}">{{template "csrf" $p}}<button class="plain muted">{{$p.T "action.delete"}}</button></form>{{end}}{{end}}
+</div>
+{{template "post-body" pair $p .}}
+</article>{{end}}{{end}}
+
+{{/* .V is a postForm */}}
+{{define "post-form"}}{{$p := .P}}{{with .V}}<form class="compose" id="reply" method="post" action="{{.Action}}" enctype="multipart/form-data">
+{{template "csrf" $p}}
+{{template "error" $p}}
+{{if .Thread}}<input name="subject" maxlength="100" value="{{.Subject}}" placeholder="{{$p.T "form.subject"}}" aria-label="{{$p.T "form.subject"}}" autocomplete="off">{{end}}
+<textarea name="body" rows="5" maxlength="10000" placeholder="{{if .Thread}}{{$p.T "form.body_thread"}}{{else}}{{$p.T "form.body_reply"}}{{end}}" aria-label="{{$p.T "form.body"}}">{{.Body}}</textarea>
+<div class="compose-row">
+<label class="file"><input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif"><span data-empty="{{$p.T "form.image"}}">{{$p.T "form.image"}}</span></label>
+<fieldset class="segmented"><legend class="sr">{{$p.T "form.post_as"}}</legend>
+<label><input type="radio" name="as" value="name"{{if not .Anon}} checked{{end}}><span>{{$p.User.Name}}</span></label>
+<label><input type="radio" name="as" value="anon"{{if .Anon}} checked{{end}}><span>{{$p.T "form.anon"}}</span></label>
+</fieldset>
+<button class="primary">{{if .Thread}}{{$p.T "form.create_thread"}}{{else}}{{$p.T "form.send_reply"}}{{end}}</button>
+</div>
+</form>{{end}}{{end}}
+
+{{define "board-head"}}<div class="page-head">
+<h1><a href="/b/{{.Data.Board.Slug}}"><span class="mono">/{{.Data.Board.Slug}}/</span> {{.Data.Board.Name}}</a></h1>
+{{with .Data.Board.Description}}<p class="muted">{{.}}</p>{{end}}
+<nav class="tabs">
+<a href="/b/{{.Data.Board.Slug}}"{{if eq .Data.Tab "threads"}} aria-current="page"{{end}}>{{.T "board.threads"}}</a>
+<a href="/b/{{.Data.Board.Slug}}/catalog"{{if eq .Data.Tab "catalog"}} aria-current="page"{{end}}>{{.T "board.catalog"}}</a>
+<a href="/b/{{.Data.Board.Slug}}/archive"{{if eq .Data.Tab "archive"}} aria-current="page"{{end}}>{{.T "board.archive"}}</a>
+</nav>
+</div>{{end}}
+
+{{define "pager"}}{{if or .Data.Prev .Data.Next}}<nav class="pager">
+{{if .Data.Prev}}<a href="?page={{.Data.Prev}}" rel="prev">← {{.T "pager.newer"}}</a>{{end}}
+{{if .Data.Next}}<a href="?page={{.Data.Next}}" rel="next">{{.T "pager.older"}} →</a>{{end}}
+</nav>{{end}}{{end}}
+
+{{define "thread-flags"}}{{if .V.Archived}}<span class="tag">{{.P.T "thread.archived"}}</span>{{else if .V.Locked}}<span class="tag">{{.P.T "thread.locked"}}</span>{{end}}{{end}}
+
+{{define "thread-counts"}}{{.P.N "count.replies" .V.Replies}}{{if .V.Images}} · {{.P.N "count.images" .V.Images}}{{end}}{{end}}
+
+{{define "thumb"}}{{with .V.OP.File}}{{if not .Missing}}<img src="/file/{{.Key}}?thumb" alt="" loading="lazy">{{end}}{{end}}{{end}}
+
+{{define "theme-options"}}{{/* .V is the chosen value */}}
+<option value="system"{{if eq .V "system"}} selected{{end}}>{{.P.T "theme.system"}}</option>
+<option value="light"{{if eq .V "light"}} selected{{end}}>{{.P.T "theme.light"}}</option>
+<option value="dark"{{if eq .V "dark"}} selected{{end}}>{{.P.T "theme.dark"}}</option>{{end}}
+
+{{define "lang-options"}}<option value="cs"{{if eq .V "cs"}} selected{{end}}>Čeština</option>
+<option value="en"{{if eq .V "en"}} selected{{end}}>English</option>{{end}}
+
+{{define "accent-field"}}{{/* .V is #rrggbb */}}<div class="accent-field">
+<input type="color" name="accent" value="{{.V}}" aria-label="{{.P.T "settings.accent"}}">
+{{range $c := presets}}<button type="button" class="swatch" data-color="{{$c}}" title="{{$c}}" aria-label="{{$c}}"></button>{{end}}
+</div>{{end}}
+
+{{define "new-password"}}<label>{{.T "field.password"}}<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="200" required></label>
+<label>{{.T "field.password_again"}}<input type="password" name="password2" autocomplete="new-password" minlength="8" maxlength="200" required></label>{{end}}
+
+{{define "ban"}}{{$p := .P}}{{with .V}}{{if .Banned}}<form class="inline" method="post" action="/mod/users/{{.ID}}/unban">{{template "csrf" $p}}
+<span class="muted">{{if .BannedUntil.IsZero}}{{$p.T "users.banned_forever"}}{{else}}{{$p.T "users.banned_until"}} {{template "time" pair $p .BannedUntil}}{{end}}{{with .BanReason}} · {{.}}{{end}}</span>
+<button class="small">{{$p.T "action.unban"}}</button></form>
+{{else}}<details class="ban"><summary>{{$p.T "action.ban"}}</summary><form class="inline" method="post" action="/mod/users/{{.ID}}/ban">{{template "csrf" $p}}
+<select name="days" aria-label="{{$p.T "users.ban_length"}}"><option value="1">{{$p.T "users.ban_day"}}</option><option value="7">{{$p.T "users.ban_week"}}</option><option value="30">{{$p.T "users.ban_month"}}</option><option value="0">{{$p.T "users.ban_forever"}}</option></select>
+<input name="reason" maxlength="200" placeholder="{{$p.T "users.ban_reason"}}" aria-label="{{$p.T "users.ban_reason"}}" autocomplete="off">
+<button class="small danger">{{$p.T "action.ban"}}</button></form></details>{{end}}{{end}}{{end}}

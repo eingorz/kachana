@@ -1,0 +1,5 @@
+/kachana
+/kachana-data/
+*.db
+*.db-wal
+*.db-shm

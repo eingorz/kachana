@@ -1,0 +1,11 @@
+{{define "content"}}<div class="narrow">
+<h1>{{.T "login.title"}}</h1>
+{{template "error" .}}
+<form method="post" action="/login" class="stack">
+<input type="hidden" name="next" value="{{.Data.Next}}">
+<label>{{.T "field.name"}}<input name="name" value="{{.Data.Name}}" autocomplete="username" autocapitalize="none" required autofocus></label>
+<label>{{.T "field.password"}}<input type="password" name="password" autocomplete="current-password" required></label>
+<button class="primary">{{.T "login.submit"}}</button>
+</form>
+<p class="muted">{{.T "login.help"}}</p>
+</div>{{end}}

@@ -1,0 +1,33 @@
+{{define "content"}}{{$p := .}}<div class="narrow wide">
+<h1>{{.T "boards.title"}}</h1>
+{{template "error" .}}
+{{range $cat := .Data}}<section class="manage">
+<div class="inline"><form class="inline grow" method="post" action="/admin/categories">{{template "csrf" $p}}<input type="hidden" name="id" value="{{.ID}}">
+<label>{{$p.T "boards.category"}}<input name="name" value="{{.Name}}" maxlength="40" required></label><label class="tiny">{{$p.T "boards.position"}}<input type="number" name="position" value="{{.Position}}" min="0" max="1000"></label><button class="small">{{$p.T "action.save"}}</button></form>
+{{if not .Boards}}<form method="post" action="/admin/categories/{{.ID}}/delete">{{template "csrf" $p}}<button class="small danger">{{$p.T "action.delete"}}</button></form>{{end}}</div>
+{{range .Boards}}{{$b := .}}<details><summary><span class="mono">/{{.Slug}}/</span> {{.Name}}</summary>
+<form method="post" action="/admin/boards" class="board-form">{{template "csrf" $p}}<input type="hidden" name="id" value="{{.ID}}">
+<label>{{$p.T "boards.slug"}}<input name="slug" value="{{.Slug}}" maxlength="12" required></label>
+<label>{{$p.T "boards.name"}}<input name="name" value="{{.Name}}" maxlength="60" required></label>
+<label class="full">{{$p.T "boards.description"}}<input name="description" value="{{.Description}}" maxlength="200"></label>
+<label>{{$p.T "boards.category"}}<select name="category">{{range $p.Data}}<option value="{{.ID}}"{{if eq .ID $b.CategoryID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<label>{{$p.T "boards.thread_limit"}}<input type="number" name="thread_limit" value="{{.ThreadLimit}}" min="1" max="10000" required></label>
+<label>{{$p.T "boards.position"}}<input type="number" name="position" value="{{.Position}}" min="0" max="1000"></label>
+<button>{{$p.T "action.save"}}</button></form>
+<form method="post" action="/admin/boards/{{.ID}}/delete" data-confirm="{{$p.T "boards.delete_confirm"}}">{{template "csrf" $p}}<button class="small danger">{{$p.T "boards.delete"}}</button></form>
+</details>{{end}}
+</section>{{end}}
+{{if .Data}}<h2>{{.T "boards.new_board"}}</h2>
+<form method="post" action="/admin/boards" class="board-form">{{template "csrf" .}}
+<label>{{.T "boards.slug"}}<input name="slug" maxlength="12" placeholder="b" required></label>
+<label>{{.T "boards.name"}}<input name="name" maxlength="60" required></label>
+<label class="full">{{.T "boards.description"}}<input name="description" maxlength="200"></label>
+<label>{{.T "boards.category"}}<select name="category">{{range .Data}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+<label>{{.T "boards.thread_limit"}}<input type="number" name="thread_limit" value="100" min="1" max="10000" required></label>
+<label>{{.T "boards.position"}}<input type="number" name="position" value="0" min="0" max="1000"></label>
+<button class="primary">{{.T "boards.create"}}</button></form>{{end}}
+<h2>{{.T "boards.new_category"}}</h2>
+{{if not .Data}}<p class="muted">{{.T "boards.need_category"}}</p>{{end}}
+<form method="post" action="/admin/categories" class="inline">{{template "csrf" .}}<input type="hidden" name="position" value="{{len .Data}}">
+<input name="name" maxlength="40" aria-label="{{.T "boards.category"}}" required><button{{if not .Data}} class="primary"{{end}}>{{.T "boards.create_category"}}</button></form>
+</div>{{end}}

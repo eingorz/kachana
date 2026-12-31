@@ -1,0 +1,10 @@
+{{define "content"}}{{$p := .}}{{template "board-head" .}}
+<details class="new-thread"{{if .Error}} open{{end}}><summary>{{.T "board.new_thread"}}</summary>{{template "post-form" pair . .Data.Form}}</details>
+{{if not .Data.Threads}}<p class="empty">{{.T "board.empty"}}</p>{{end}}
+{{range .Data.Threads}}<section class="thread">
+<div class="thread-title"><h2><a href="/t/{{.ID}}">{{if .Subject}}{{.Subject}}{{else}}{{$p.T "thread.untitled" .ID}}{{end}}</a></h2>{{template "thread-flags" pair $p .}}<a class="muted" href="/t/{{.ID}}">{{template "thread-counts" pair $p .}}</a></div>
+{{template "post" pair $p .OP}}
+{{if .Posts}}<div class="replies">{{if gt .Omitted 0}}<p class="muted omitted"><a href="/t/{{.ID}}">{{$p.N "board.omitted" .Omitted}}</a></p>{{end}}
+{{range .Posts}}{{template "post" pair $p .}}{{end}}</div>{{end}}
+</section>{{end}}
+{{template "pager" .}}{{end}}

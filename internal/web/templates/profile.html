@@ -1,0 +1,10 @@
+{{define "content"}}{{$p := .}}{{with .Data}}
+<div class="profile-head">{{if .U.AvatarKey}}<img src="/file/{{.U.AvatarKey}}" alt="" width="72" height="72">{{else}}<span class="avatar none big"></span>{{end}}
+<div><h1>{{.U.Name}} {{if ne (printf "%s" .U.Role) "user"}}<span class="tag">{{$p.T (printf "role.%s" .U.Role)}}</span>{{end}}{{if .U.Banned}}<span class="tag danger">{{$p.T "users.banned"}}</span>{{end}}</h1>
+<p class="muted">{{$p.T "profile.joined"}} {{template "time" pair $p .Joined}} · {{$p.N "count.named_posts" .Count}}</p></div></div>
+{{if .Bio}}<p class="text">{{.Bio}}</p>{{end}}
+{{if .U.CanBan}}{{template "ban" pair $p .U}}{{end}}
+<h2>{{$p.T "profile.posts"}}</h2>
+<p class="muted">{{$p.T "profile.anon_note"}}</p>
+<div class="posts">{{range .Posts}}{{template "post" pair $p .}}{{else}}<p class="empty">{{$p.T "profile.no_posts"}}</p>{{end}}</div>
+{{end}}{{end}}
