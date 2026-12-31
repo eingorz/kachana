@@ -13,22 +13,23 @@ const brandSide = 1600
 
 // picture decodes an upload for the look of the instance: PNG, WebP or JPEG,
 // checked and re-encoded like any other image, without transparent margins.
-func picture(data []byte) (*image.NRGBA, error) {
+// solid means it had no transparency at all.
+func picture(data []byte) (img *image.NRGBA, solid bool, err error) {
 	switch http.DetectContentType(data) {
 	case "image/png", "image/webp", "image/jpeg":
 	default:
-		return nil, ErrType
+		return nil, false, ErrType
 	}
 	im, err := Process(data)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	src, _, err := image.Decode(bytes.NewReader(im.Full.Data))
 	if err != nil {
-		return nil, ErrBroken
+		return nil, false, ErrBroken
 	}
 	b := src.Bounds()
-	img := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+	img = image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
 	draw.Draw(img, img.Bounds(), src, b.Min, draw.Src)
 	seen := image.Rectangle{}
 	for y := range b.Dy() {
@@ -40,19 +41,19 @@ func picture(data []byte) (*image.NRGBA, error) {
 		}
 	}
 	if seen.Empty() {
-		return nil, ErrEmpty
+		return nil, false, ErrEmpty
 	}
-	return img.SubImage(seen).(*image.NRGBA), nil
+	return img.SubImage(seen).(*image.NRGBA), img.Opaque(), nil
 }
 
 // Brand prepares a logo or a mascot. Of an outline only the transparency
 // matters, so an opaque image is refused.
 func Brand(data []byte, outline bool) (File, error) {
-	img, err := picture(data)
+	img, solid, err := picture(data)
 	if err != nil {
 		return File{}, err
 	}
-	if outline && img.Opaque() {
+	if outline && solid {
 		return File{}, ErrOpaque
 	}
 	return encode(fit(img, brandSide), !outline)
@@ -67,7 +68,7 @@ var (
 // transparent background gets a black or a light one, whichever it stands out
 // on, and also a badge for the status bar of Android. A picture fills the icon.
 func Icons(data []byte) (map[string]File, error) {
-	img, err := picture(data)
+	img, _, err := picture(data)
 	if err != nil {
 		return nil, err
 	}

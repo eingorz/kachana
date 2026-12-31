@@ -10,8 +10,8 @@
 {{/* the choice between the default, an upload and nothing; .V is a kind */}}
 {{define "brand-choice"}}{{$p := .P}}{{$use := .P.BrandUse .V}}<fieldset class="uses"><legend class="sr">{{$p.T "brand.use"}}</legend>
 <label class="check"><input type="radio" name="use" value="default"{{if eq $use "default"}} checked{{end}}>{{if eq .V "logo"}}{{$p.T "brand.default_logo"}}{{else if eq .V "mascot"}}{{$p.T "brand.default_mascot"}}{{else}}{{$p.T "brand.default_icon"}}{{end}}</label>
-{{if ne .V "icon"}}<label class="check"><input type="radio" name="use" value="outline"{{if eq $use "outline"}} checked{{end}}>{{$p.T "brand.outline"}}</label>{{end}}
-<label class="check"><input type="radio" name="use" value="colour"{{if eq $use "colour"}} checked{{end}}>{{if eq .V "icon"}}{{$p.T "brand.own"}}{{else}}{{$p.T "brand.colour"}}{{end}}</label>
+{{if ne .V "icon"}}<label class="check"><input type="radio" name="use" value="outline"{{if eq .V "mascot"}} data-own{{end}}{{if eq $use "outline"}} checked{{end}}>{{$p.T "brand.outline"}}</label>{{end}}
+<label class="check"><input type="radio" name="use" value="colour"{{if ne .V "mascot"}} data-own{{end}}{{if eq $use "colour"}} checked{{end}}>{{if eq .V "icon"}}{{$p.T "brand.own"}}{{else}}{{$p.T "brand.colour"}}{{end}}</label>
 {{if eq .V "mascot"}}<label class="check"><input type="radio" name="use" value="off"{{if eq $use "off"}} checked{{end}}>{{$p.T "brand.no_mascot"}}</label>{{end}}
 </fieldset>
 <label class="file"><input type="file" name="image" accept="image/png,image/webp,image/jpeg"><span data-empty="{{$p.T "brand.pick"}}">{{$p.T "brand.pick"}}</span></label>{{end}}

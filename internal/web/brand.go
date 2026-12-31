@@ -159,12 +159,11 @@ func (q *request) readLook(st *store.Settings) error {
 	if !hexColor.MatchString(st.Accent) || !oneOf(st.Theme, "system", "light", "dark") || !i18n.Valid(st.Lang) {
 		return errBadInput
 	}
-	var err error
-	if st.Name, err = q.line("name", 40); err != nil {
-		return err
-	}
-	if st.AnonName, err = q.line("anon_name", 40); err != nil {
-		return err
+	// Both are read first, so that a mistake in one does not lose the other.
+	var err, anonErr error
+	st.Name, err = q.line("name", 40)
+	if st.AnonName, anonErr = q.line("anon_name", 40); err != nil || anonErr != nil {
+		return cmp.Or(err, anonErr)
 	}
 	// Nobody may look like the anonymous author.
 	if _, err := q.s.store.UserByName(q.Context(), st.AnonName); err == nil {

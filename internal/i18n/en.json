@@ -350,7 +350,7 @@
   "setup.continue": "Continue",
   "setup.finish": "Finish and open the main page",
   "setup.import_command": "Import command",
-  "setup.import_note": "The import has to run before anyone writes the first post here. Boards from the dump are created automatically, so you can leave this step empty. On the server, in the directory with the dump, run:",
+  "setup.import_note": "The import has to run before anyone writes the first post here. Boards from the dump are created automatically, so you can untick all of these. On the server, in the directory with the dump, run:",
   "setup.import_title": "Moving from BORD?",
   "setup.import_try": "Add --dry-run to only see what would happen. The user the server runs as must be able to read the dump and the uploads directory.",
   "setup.intro": "This account will be the admin. Next come the name, the look, the boards and a link to invite the others.",

@@ -17,6 +17,7 @@ import (
 
 	"github.com/eingorz/kachana/internal/config"
 	"github.com/eingorz/kachana/internal/demo"
+	"github.com/eingorz/kachana/internal/media"
 	"github.com/eingorz/kachana/internal/ops"
 	"github.com/eingorz/kachana/internal/store"
 )
@@ -223,5 +224,72 @@ func TestPlainPortWithTLS(t *testing.T) {
 	}
 	if certs.HostPolicy(context.Background(), "ducks.test") != nil || certs.HostPolicy(context.Background(), "evil.test") == nil {
 		t.Error("certificates are not limited to the public URL")
+	}
+}
+
+func TestCSSCommandAndBrandInBackup(t *testing.T) {
+	t.Parallel()
+	ctx, dir := context.Background(), t.TempDir()
+	if code, out := command(t, noEnv, "css", "off", "--data", filepath.Join(dir, "none")); code == 0 || !strings.Contains(out, "no instance") {
+		t.Errorf("%d %s", code, out)
+	}
+	st, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close() // open like in a running server
+	if code, out := command(t, noEnv, "css", "--data", dir); code != 0 || !strings.Contains(out, "no custom CSS") {
+		t.Errorf("%d %s", code, out)
+	}
+	for kind, name := range map[string]string{store.BrandLogo: "logo", store.BrandMascot: "mascot", store.BrandIcon: "icon-192", store.BrandCSS: "css"} {
+		if err := st.SetBrand(ctx, kind, map[string]media.File{name: {Data: []byte("data " + name), Mime: "x/" + name}}, kind == store.BrandMascot); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		args []string
+		off  bool
+	}{{[]string{"css", "off", "--data", dir}, true}, {[]string{"css", "--data", dir}, true}, {[]string{"css", "--data", dir, "on"}, false}, {[]string{"css", "off", "--data=" + dir}, true}} {
+		code, out := command(t, noEnv, c.args...)
+		now, err := st.Settings(ctx)
+		if code != 0 || err != nil || now.CSSOff != c.off || strings.Contains(out, "is off") != c.off {
+			t.Errorf("%v: %d %s %v", c.args, code, out, err)
+		}
+	}
+	if code, _ := command(t, noEnv, "css", "pryč", "--data", dir); code == 0 {
+		t.Error("an unknown word was accepted")
+	}
+
+	archive, other := filepath.Join(t.TempDir(), "a.tar.gz"), t.TempDir()
+	if code, out := command(t, noEnv, "backup", "--data", dir, "--output", archive); code != 0 {
+		t.Fatal(out)
+	}
+	if code, out := command(t, noEnv, "restore", "--data", other, archive); code != 0 {
+		t.Fatal(out)
+	}
+	b, err := store.Open(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	was, _ := st.Settings(ctx)
+	if now, err := b.Settings(ctx); err != nil || now != was || !now.Brand.Mascot.Outline || !now.Brand.Icon.Set() {
+		t.Errorf("%+v\n%+v %v", was, now, err)
+	}
+	if data, mime, _, err := b.BrandFile(ctx, "logo"); err != nil || string(data) != "data logo" || mime != "x/logo" {
+		t.Errorf("%q %q %v", data, mime, err)
+	}
+}
+
+func TestHealthCommand(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(ops.HealthHandler(version, nil))
+	_, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
+	if code, out := command(t, noEnv, "health", "--data", t.TempDir(), "--port", port); code != 0 {
+		t.Errorf("%d %s", code, out)
+	}
+	srv.Close()
+	if code, _ := command(t, noEnv, "health", "--data", t.TempDir(), "--port", port); code == 0 {
+		t.Error("a stopped server is healthy")
 	}
 }

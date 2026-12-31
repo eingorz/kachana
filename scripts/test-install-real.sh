@@ -41,6 +41,7 @@ mkdir -p "$work/src/scripts" "$work/media"
 cp install.sh "$work/src/"
 cp -r scripts/installtest "$work/src/scripts/"
 cp internal/video/testdata/*.{mp4,webm} "$work/media/"
+cp internal/push/pwa/icons/icon-512.png "$work/media/icon.png"
 
 have() { docker image inspect "$1" >/dev/null 2>&1; }
 for i in nginx:1.27-alpine $pebble "${images[@]}"; do

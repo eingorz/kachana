@@ -2,18 +2,18 @@
 <h1>{{.T "setup.step_boards"}}</h1>
 <p class="muted">{{if .Data.Have}}{{.T "setup.boards_have"}}{{else}}{{.T "setup.boards_intro"}}{{end}}</p>
 {{template "error" .}}
-<form method="post" action="/setup/boards" class="fields">{{template "csrf" .}}
+<form method="post" action="/setup/boards" class="fields brand-form">{{template "csrf" .}}
 {{if .Data.Have}}{{range .Data.Have}}<p>{{.Name}}: {{range .Boards}}<span class="slug">/{{.Slug}}/</span> {{.Name}} {{end}}</p>{{end}}
 {{else}}<div class="board-rows">{{range .Data.Rows}}<div class="board-pick">
 <input type="checkbox" name="on{{.N}}" value="1" aria-label="{{$p.T "setup.board_on"}}"{{if .On}} checked{{end}}>
-<label><span class="on-phone">{{$p.T "boards.slug"}}</span><input name="slug{{.N}}" value="{{.Slug}}" maxlength="12" autocapitalize="none" autocomplete="off" aria-label="{{$p.T "boards.slug"}}"{{if not .Slug}} placeholder="{{$p.T "setup.slug_hint"}}"{{end}}></label>
-<label><span class="on-phone">{{$p.T "boards.name"}}</span><input name="name{{.N}}" value="{{.Name}}" maxlength="60" autocomplete="off" aria-label="{{$p.T "boards.name"}}"{{if not .Name}} placeholder="{{$p.T "boards.name"}}"{{end}}></label>
-<label><span class="on-phone">{{$p.T "boards.category"}}</span><input name="category{{.N}}" value="{{.Category}}" maxlength="40" autocomplete="off" aria-label="{{$p.T "boards.category"}}"{{if not .Category}} placeholder="{{$p.T "boards.category"}}"{{end}}></label>
+<input name="slug{{.N}}" value="{{.Slug}}" maxlength="12" autocapitalize="none" autocomplete="off" aria-label="{{$p.T "boards.slug"}}"{{if not .Slug}} placeholder="{{$p.T "setup.slug_hint"}}"{{end}}>
+<input name="name{{.N}}" value="{{.Name}}" maxlength="60" autocomplete="off" aria-label="{{$p.T "boards.name"}}"{{if not .Name}} placeholder="{{$p.T "boards.name"}}"{{end}}>
+<input name="category{{.N}}" value="{{.Category}}" maxlength="40" autocomplete="off" aria-label="{{$p.T "boards.category"}}"{{if not .Category}} placeholder="{{$p.T "boards.category"}}"{{end}}>
 </div>{{end}}</div>{{end}}
 <button class="primary">{{.T "setup.next"}}</button>
 </form>
-{{if .Data.Import}}<h2>{{.T "setup.import_title"}}</h2>
+{{if .Data.Import}}<h2 class="as-is">{{.T "setup.import_title"}}</h2>
 <p>{{.T "setup.import_note"}}</p>
-<div class="copy"><input readonly value="{{.Data.Import}}" aria-label="{{.T "setup.import_command"}}"><button type="button" class="small" data-copy data-done="{{.T "action.copied"}}">{{.T "action.copy"}}</button></div>
+<div class="copy"><textarea class="command" readonly rows="3" spellcheck="false" aria-label="{{.T "setup.import_command"}}">{{.Data.Import}}</textarea><button type="button" class="small" data-copy data-done="{{.T "action.copied"}}">{{.T "action.copy"}}</button></div>
 <p class="muted">{{.T "setup.import_try"}}</p>{{end}}
 {{template "setup-later" .}}</div>{{end}}

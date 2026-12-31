@@ -34,6 +34,8 @@ content() {
 		sed -n 's/.*<div class="text">\(.*\)<\/div>.*/\1/p' /tmp/page
 		for f in $(grep -o '/file/[A-Za-z0-9_-]*?*[a-z]*' /tmp/page | sort -u); do web "$BASE$f" >/tmp/f; echo "$f $(sha256sum </tmp/f)"; done
 	done
+	for f in logo mascot icon-512 maskable-192 css; do web $BASE/brand/$f >/tmp/f; echo "brand $f $(sha256sum </tmp/f)"; done
+	web $BASE/manifest.webmanifest
 }
 
 good 'install.sh installs the real Kachana' inst --mode lan --port $PORT $R1
@@ -44,8 +46,17 @@ ok '/healthz answers without a login'
 code=$(log | sed -n 's/.*\/setup?code=\([A-Za-z0-9_-]*\).*/\1/p' | tail -n 1)
 rm -f $jar
 good 'the printed code creates the admin' web -o /dev/null -d name=sef -d password=tajneheslo -d password2=tajneheslo "$BASE/setup?code=$code"
-send /admin/categories -F name=Obecne -F position=0
-send /admin/boards -F slug=b -F name=Cokoliv -F category=1 -F position=0 -F thread_limit=10
+same 'the setup continues' "$(web -o /dev/null -w '%{redirect_url}' $BASE/setup)" "$BASE/setup/look"
+send /setup/look -F name=Rybnik -F anon_name=Kapr -F accent=#7aa2f7 -F theme=light -F lang=en
+send /setup/mascot -F use=colour -F image=@/media/icon.png
+send /setup/boards -F on0=1 -F slug0=b -F name0=Cokoliv -F category0=Obecne
+invite=$(web $BASE/setup/invite | sed -n 's/.*value="[^"]*\(\/invite\/[^"]*\)".*/\1/p')
+send /setup/invite
+same 'the setup is over' "$(web -o /dev/null -w '%{redirect_url}' "$BASE/setup?code=$code")" "$BASE/"
+good 'the invite from the setup makes an account' curl -fsS -o /dev/null -d name=kamos -d password=tajneheslo -d password2=tajneheslo "$BASE$invite"
+send /admin/instance/logo -F use=colour -F image=@/media/icon.png
+send /admin/instance/icon -F use=colour -F image=@/media/icon.png
+send /admin/instance/css -F on=1 -F 'css=.top { color: red }'
 good 'thread with MP4' send /b/b -F subject=Klip -F body=prvni -F 'image=@/media/h264_aac_keys.mp4'
 good 'thread with WebM' send /b/b -F body=druhy -F 'image=@/media/vp9_opus.webm'
 send /t/1 -F body=anonymne -F as=anon

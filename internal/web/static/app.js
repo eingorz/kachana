@@ -286,10 +286,8 @@ function showPicked(input) {
   const file = input.files[0];
   span.textContent = file ? file.name : span.dataset.empty;
   // A picked logo or mascot is there to be used.
-  const uses = file ? [...input.form.querySelectorAll(".uses input")] : [];
-  if (uses.length && !uses.some((u) => u.checked && /outline|colour/.test(u.value))) {
-    uses.find((u) => /outline|colour/.test(u.value)).checked = true;
-  }
+  const own = file && input.form.querySelector(".uses [data-own]");
+  if (own && !/outline|colour/.test(input.form.elements.use.value)) own.checked = true;
   const form = input.closest(".compose");
   if (!form) return;
   input.setCustomValidity(isVideo(file) && file.size > Number(input.dataset.max) ? input.dataset.tooBig : "");
