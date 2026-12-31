@@ -566,15 +566,21 @@ func leakCheck(t *testing.T, dump string, secrets []string) {
 	from := max(0, strings.Index(dump, "c0ffee")-200)
 	to := strings.LastIndex(dump, "example.invalid") + 100
 	to = min(to, len(dump))
+	told := map[string]bool{}
 	for i := from; i < to; i += 3 {
 		for _, bad := range []string{dump[:i], dump[:i] + "'" + dump[i:], dump[:i] + dump[i+1:], dump[:i] + ",\xff(" + dump[i:]} {
 			d, err := Read(strings.NewReader(bad), Options{})
-			if report(nil, err); err == nil {
-				// Damage that still parses must not shift a secret elsewhere.
-				for _, u := range d.Users {
-					if u.OldID != 4 {
-						show(u)
-					}
+			if err != nil {
+				if s := err.Error(); !told[s] {
+					told[s] = true
+					report(nil, err)
+				}
+				continue
+			}
+			// Damage that still parses must not shift a secret elsewhere.
+			for _, u := range d.Users {
+				if u.OldID != 4 {
+					out.WriteString(u.Name + "|" + u.Bio + "|" + u.Avatar + "\n")
 				}
 			}
 		}
