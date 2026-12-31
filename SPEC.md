@@ -46,7 +46,8 @@ Slogan: *Easy private social media for your friends.*
 - Reakce jsou jen vlastní obrázky instance. Admin je nahraje (PNG, WebP, GIF), pojmenuje, seřadí a může je vyřadit,
   aniž by zmizely staré reakce.
 - Stejnou sadu jde psát do postů jako `:nazev:`.
-- Nová instance dostane malou vlastní výchozí sadu. Obrázky leží v datech instance, prohlížeč nic nenačítá z cizího API.
+- Nová instance dostane malou vlastní výchozí sadu ve stylu maskota: silný obrys, pár barev, žádné žluté obličeje.
+  Hlava ptáka ve čtyřech náladách, vejce, jednička a pětka červeně a řízek. Obrázky leží v datech instance, prohlížeč nic nenačítá z cizího API.
 - Hromadný import z cizí služby není ve v1.
 
 ### Mobil
