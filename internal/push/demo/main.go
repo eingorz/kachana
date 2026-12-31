@@ -53,7 +53,7 @@ func (d *demo) instance(context.Context) (push.Instance, error) {
 }
 
 func main() {
-	addr := flag.String("addr", "127.0.0.1:8431", "address to listen on")
+	addr := flag.String("addr", "127.0.0.1:8437", "address to listen on")
 	flag.Parse()
 	if err := run(*addr); err != nil {
 		log.Fatal(err)
