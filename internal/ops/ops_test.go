@@ -196,7 +196,9 @@ func TestBackupUnderLoad(t *testing.T) {
 				select {
 				case <-stop:
 					return
-				default:
+				// A breath, or the data grows faster than it can be backed up and
+				// the test fills the disk. Still dozens of writes during every backup.
+				case <-time.After(2 * time.Millisecond):
 				}
 				if err := addNote(dir, db); err != nil {
 					fail <- err
@@ -229,6 +231,7 @@ func TestBackupUnderLoad(t *testing.T) {
 		}
 		last = n
 	}
+	t.Logf("%d notes in the last backup", last)
 	close(stop)
 	wg.Wait()
 	select {
