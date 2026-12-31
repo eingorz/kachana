@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -94,32 +95,34 @@ func load(t testing.TB, q SQL, m *memory) {
 
 func TestSQLMatchesReference(t *testing.T) {
 	t.Parallel()
-	r := rand.New(rand.NewPCG(10, 10))
 	for _, n := range []int{0, 1, 2, 50, 600} {
-		m := random(r, n, 0.4, 0.1)
-		q := openDB(t)
-		load(t, q, m)
-		a, b := "", ""
-		for i := range 40 {
-			x, y := get(t, m, a, 11, 17), get(t, q, b, 11, 17)
-			if !reflect.DeepEqual(x, y) {
-				t.Fatalf("n=%d page %d:\n%v\n%v", n, i, x, y)
+		t.Run(strconv.Itoa(n), func(t *testing.T) {
+			t.Parallel()
+			m := random(rand.New(rand.NewPCG(10, uint64(n))), n, 0.4, 0.1)
+			q := openDB(t)
+			load(t, q, m)
+			a, b := "", ""
+			for i := range 40 {
+				x, y := get(t, m, a, 11, 17), get(t, q, b, 11, 17)
+				if !reflect.DeepEqual(x, y) {
+					t.Fatalf("n=%d page %d:\n%v\n%v", n, i, x, y)
+				}
+				a, b = x.Next, y.Next
+				if n == 0 {
+					continue
+				}
+				var ids []int64
+				for _, it := range x.Items {
+					ids = append(ids, it.Post)
+					m.mark(it)
+				}
+				if err := q.MarkSeen(ctx, 1, append(ids, 999999)); err != nil {
+					t.Fatal(err)
+				}
+				must(t, q.DB, "INSERT INTO posts (thread_id, body, created_at) VALUES (1, 'x', 0)")
+				m.add(1)
 			}
-			a, b = x.Next, y.Next
-			if n == 0 {
-				continue
-			}
-			var ids []int64
-			for _, it := range x.Items {
-				ids = append(ids, it.Post)
-				m.mark(it)
-			}
-			if err := q.MarkSeen(ctx, 1, append(ids, 999999)); err != nil {
-				t.Fatal(err)
-			}
-			must(t, q.DB, "INSERT INTO posts (thread_id, body, created_at) VALUES (1, 'x', 0)")
-			m.add(1)
-		}
+		})
 	}
 }
 
@@ -143,6 +146,7 @@ func TestMarkSeenIsPerUser(t *testing.T) {
 }
 
 func TestHundredThousand(t *testing.T) {
+	t.Parallel() // timings are only logged
 	q := openDB(t)
 	must(t, q.DB, `INSERT INTO threads (id, board_id, created_at, bumped_at)
 		WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 20 FROM n WHERE i < 99981) SELECT i, 1, i, i FROM n`)
