@@ -1,0 +1,71 @@
+package config
+
+import (
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func load(t *testing.T, env map[string]string, args ...string) (*Config, error) {
+	t.Helper()
+	c, _, err := Load(args, func(k string) string { return env[k] }, io.Discard)
+	return c, err
+}
+
+func TestPrecedence(t *testing.T) {
+	dir := t.TempDir()
+	c, err := load(t, nil, "--data", dir)
+	if err != nil || c.Listen() != "127.0.0.1:8080" || c.PublicURL.String() != "http://localhost:8080" || c.Secure() {
+		t.Fatalf("defaults: %+v %v", c, err)
+	}
+	os.WriteFile(filepath.Join(dir, FileName), []byte("# comment\nport = 1111\naddr = 0.0.0.0\nurl = \"https://ducks.test/\"\n"), 0o600)
+	c, err = load(t, map[string]string{"KACHANA_DATA": dir})
+	if err != nil || c.Listen() != "0.0.0.0:1111" || c.Link("/x") != "https://ducks.test/x" || !c.Secure() {
+		t.Fatalf("file: %+v %v", c, err)
+	}
+	env := map[string]string{"KACHANA_DATA": dir, "KACHANA_PORT": "2222"}
+	if c, err = load(t, env); err != nil || c.Port != 2222 {
+		t.Fatalf("env over file: %+v %v", c, err)
+	}
+	if c, err = load(t, env, "--port", "3333"); err != nil || c.Port != 3333 || c.Addr != "0.0.0.0" {
+		t.Fatalf("flag over env: %+v %v", c, err)
+	}
+}
+
+func TestDataFromFile(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, FileName), []byte("data = elsewhere\n"), 0o600)
+	t.Chdir(filepath.Dir(dir))
+	c, err := load(t, map[string]string{"KACHANA_DATA": ""}, "--data", dir)
+	if err != nil || c.DataDir != dir {
+		t.Errorf("a flag must win over the file: %s %v", c.DataDir, err)
+	}
+	os.Mkdir(DefaultData, 0o700)
+	defer os.RemoveAll(DefaultData)
+	os.WriteFile(filepath.Join(DefaultData, FileName), []byte("data = elsewhere\n"), 0o600)
+	want, _ := filepath.Abs(filepath.Join(DefaultData, "elsewhere"))
+	if c, err = load(t, nil); err != nil || c.DataDir != want {
+		t.Errorf("data from the file: %s %v", c.DataDir, err)
+	}
+}
+
+func TestBadValues(t *testing.T) {
+	dir := t.TempDir()
+	for _, c := range [][2]string{{"port", "0"}, {"port", "70000"}, {"port", "abc"}, {"port", ""}, {"addr", "a b"}, {"addr", "300.1.1.1"},
+		{"url", "ducks.test"}, {"url", "ftp://x"}, {"url", "https://x/path"}, {"trusted-proxy", "nginx"}} {
+		_, err := load(t, nil, "--data", dir, "--"+c[0], c[1])
+		var bad *Error
+		if !errors.As(err, &bad) || bad.Key != c[0] || bad.Source != "--"+c[0] {
+			t.Errorf("%v: %v", c, err)
+		}
+	}
+	for _, line := range []string{"prot = 1", "nonsense", "port = x"} {
+		os.WriteFile(filepath.Join(dir, FileName), []byte(line), 0o600)
+		var bad *Error
+		if _, err := load(t, nil, "--data", dir); !errors.As(err, &bad) || bad.Source != filepath.Join(dir, FileName)+":1" {
+			t.Errorf("%q: %v", line, err)
+		}
+	}
+}

@@ -84,7 +84,7 @@ func readable(c, bg rgb) rgb {
 		step = -step
 	}
 	l, a, b := c.oklab()
-	for contrast(c, bg) < 5 && l > 0 && l < 1 {
+	for contrast(c, bg) < 5 && l >= 0 && l <= 1 {
 		l += step
 		chroma := 1.0
 		c = fromOklab(l, a, b)
