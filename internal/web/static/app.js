@@ -224,3 +224,73 @@ document.addEventListener("paste", (e) => {
   form.elements.image.files = e.clipboardData.files;
   showPicked(form.elements.image);
 });
+
+// Live thread: the server sends posts as it would render them for this user.
+
+const posts = document.querySelector("#posts[data-live]");
+let source = null, retry = 0;
+
+function applyLive(u) {
+  const at = new Map([...posts.children].map((e) => [e.id, e]));
+  const sent = new Map(u.posts.map((p) => [`p${p.id}`, p.html]));
+  for (const id of u.ids) {
+    const old = at.get(`p${id}`);
+    at.delete(`p${id}`);
+    const html = sent.get(`p${id}`);
+    if (!html) continue;
+    cache.delete(String(id));
+    const post = fragment(html).querySelector("article");
+    local(post);
+    if (!old) {
+      posts.append(post);
+      continue;
+    }
+    // A picture that did not change stays, so it neither blinks nor closes.
+    const [a, b] = [old, post].map((e) => e.querySelector(".post-main"));
+    const same = (sel) => [a, b].map((e) => { const x = e.querySelector(sel); return x ? x.dataset.full || x.innerHTML : ""; });
+    const [t1, t2] = same(".text"), [i1, i2] = same(".image img");
+    if (t1 === t2 && i1 === i2) b.replaceWith(a);
+    old.replaceWith(post);
+  }
+  at.forEach((e) => e.remove());
+  document.getElementById("thread-status").innerHTML = u.status;
+  document.getElementById("thread-closed").innerHTML = u.closed;
+  const form = document.getElementById("thread-form");
+  if (form) form.hidden = u.closed !== "";
+  posts.dataset.rev = u.rev;
+}
+
+// Not a reload: this page may be the answer to a sent form.
+const page = posts && posts.dataset.live.replace(/\/live$/, "");
+const leave = () => location.replace(page);
+
+function closeLive() {
+  clearTimeout(retry);
+  if (source) source.close();
+  source = null;
+}
+
+function openLive() {
+  closeLive();
+  source = new EventSource(`${posts.dataset.live}?rev=${posts.dataset.rev}`);
+  source.onmessage = (e) => applyLive(JSON.parse(e.data));
+  // Logged out, banned, or the thread is gone: the server decides what to show.
+  source.addEventListener("end", () => { closeLive(); leave(); });
+  source.onerror = async () => {
+    // After a dropped connection the browser reconnects on its own.
+    if (!source || source.readyState !== EventSource.CLOSED) return;
+    closeLive();
+    const r = await fetch(page, { method: "HEAD" }).catch(() => null);
+    if (r && (r.redirected || r.status === 404)) leave();
+    else if (!document.hidden) retry = setTimeout(openLive, 15000);
+  };
+}
+
+if (posts) {
+  // Only the visible tab is connected: browsers allow few connections to one
+  // server. Coming back brings everything that happened meanwhile.
+  const update = () => (document.hidden ? closeLive() : openLive());
+  document.addEventListener("visibilitychange", update);
+  addEventListener("pageshow", update);
+  addEventListener("pagehide", closeLive);
+}

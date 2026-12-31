@@ -138,7 +138,7 @@ func (s *Store) DeleteCategory(ctx context.Context, id int64) error {
 
 // archiveOverflow moves the least recently bumped threads to the archive.
 func (s *Store) archiveOverflow(ctx context.Context, tx *sql.Tx, board int64) error {
-	_, err := tx.ExecContext(ctx, `UPDATE threads SET archived_at = ?1 WHERE id IN (
+	_, err := tx.ExecContext(ctx, `UPDATE threads SET archived_at = ?1, rev = rev + 1 WHERE id IN (
 		SELECT id FROM threads WHERE board_id = ?2 AND archived_at IS NULL ORDER BY bumped_at DESC, id DESC
 		LIMIT -1 OFFSET (SELECT thread_limit FROM boards WHERE id = ?2))`, s.now(), board)
 	return err
@@ -156,6 +156,7 @@ type Thread struct {
 	Archived  bool
 	Replies   int
 	Images    int
+	Rev       int64 // see ThreadRev
 	OP        Post
 }
 
@@ -197,7 +198,7 @@ func scanPost(row interface{ Scan(...any) error }, before ...any) (p Post, err e
 	return p, nil
 }
 
-const threadSelect = `SELECT t.id, t.board_id, b.slug, b.name, t.subject, t.created_at, t.bumped_at, t.locked, t.archived_at IS NOT NULL,
+const threadSelect = `SELECT t.id, t.rev, t.board_id, b.slug, b.name, t.subject, t.created_at, t.bumped_at, t.locked, t.archived_at IS NOT NULL,
 	(SELECT count(*) - 1 FROM posts x WHERE x.thread_id = t.id),
 	(SELECT count(*) FROM posts x WHERE x.thread_id = t.id AND x.file_id IS NOT NULL), ` + postCols + `
 	FROM threads t JOIN boards b ON b.id = t.board_id JOIN posts p ON p.id = t.id` + postJoins
@@ -205,7 +206,7 @@ const threadSelect = `SELECT t.id, t.board_id, b.slug, b.name, t.subject, t.crea
 func scanThread(row interface{ Scan(...any) error }) (Thread, error) {
 	var t Thread
 	var created, bumped int64
-	op, err := scanPost(row, &t.ID, &t.BoardID, &t.BoardSlug, &t.BoardName, &t.Subject, &created, &bumped, &t.Locked, &t.Archived, &t.Replies, &t.Images)
+	op, err := scanPost(row, &t.ID, &t.Rev, &t.BoardID, &t.BoardSlug, &t.BoardName, &t.Subject, &created, &bumped, &t.Locked, &t.Archived, &t.Replies, &t.Images)
 	t.OP, t.CreatedAt, t.BumpedAt = op, time.Unix(created, 0), time.Unix(bumped, 0)
 	return t, err
 }
@@ -225,6 +226,17 @@ func (s *Store) threads(ctx context.Context, rest string, args ...any) ([]Thread
 		out = append(out, t)
 	}
 	return out, rows.Err()
+}
+
+// ThreadRev changes whenever something in the thread does.
+func (s *Store) ThreadRev(ctx context.Context, id int64) (rev int64, err error) {
+	err = notFound(s.db.QueryRowContext(ctx, "SELECT rev FROM threads WHERE id = ?", id).Scan(&rev))
+	return rev, err
+}
+
+func touch(ctx context.Context, tx *sql.Tx, thread int64) error {
+	_, err := tx.ExecContext(ctx, "UPDATE threads SET rev = rev + 1 WHERE id = ?", thread)
+	return err
 }
 
 func (s *Store) Thread(ctx context.Context, id int64) (Thread, error) {
@@ -354,7 +366,7 @@ func (s *Store) CreateReply(ctx context.Context, thread int64, np NewPost) (int6
 		if closed {
 			return 0, ErrClosed
 		}
-		_, err := tx.ExecContext(ctx, "UPDATE threads SET bumped_at = ? WHERE id = ?", s.now(), thread)
+		_, err := tx.ExecContext(ctx, "UPDATE threads SET bumped_at = ?, rev = rev + 1 WHERE id = ?", s.now(), thread)
 		return thread, err
 	})
 }
@@ -423,7 +435,7 @@ func anonNumber(ctx context.Context, tx *sql.Tx, thread, user int64) (n int64, e
 }
 
 func (s *Store) SetLocked(ctx context.Context, thread int64, locked bool) error {
-	return must(s.db.ExecContext(ctx, "UPDATE threads SET locked = ? WHERE id = ?", locked, thread))
+	return must(s.db.ExecContext(ctx, "UPDATE threads SET locked = ?, rev = rev + 1 WHERE id = ?", locked, thread))
 }
 
 // DeleteThread removes a thread with all its posts and files.
@@ -454,6 +466,9 @@ func (s *Store) DeletePost(ctx context.Context, id int64) (gone bool, err error)
 			return notFound(err)
 		}
 		if keys, err = deleteFileRows(ctx, tx, "id = (SELECT file_id FROM posts WHERE id = ?)", id); err != nil {
+			return err
+		}
+		if err := touch(ctx, tx, thread); err != nil {
 			return err
 		}
 		if thread != id {

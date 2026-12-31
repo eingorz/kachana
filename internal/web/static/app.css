@@ -148,6 +148,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
 .thread { padding: 20px 0 12px; border-bottom: 1px solid var(--line); }
 .thread-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .thread-title h2 { font-size: 16px; letter-spacing: -.01em; }
+.thread-status { display: inline-flex; align-items: center; gap: 10px; }
 .mod-actions { display: flex; gap: 8px; margin-left: auto; }
 .post { padding: 12px 0; }
 .post + .post { border-top: 1px solid var(--line); }

@@ -50,6 +50,7 @@ type postView struct {
 
 type threadView struct {
 	ID        int64
+	Rev       int64
 	Board     string
 	BoardName string
 	Subject   string
@@ -166,7 +167,7 @@ func (q *request) viewThread(t store.Thread, replies []store.Post, here int64) (
 	if err != nil {
 		return threadView{}, err
 	}
-	return threadView{ID: t.ID, Board: t.BoardSlug, BoardName: t.BoardName, Subject: t.Subject, BumpedAt: t.BumpedAt,
+	return threadView{ID: t.ID, Rev: t.Rev, Board: t.BoardSlug, BoardName: t.BoardName, Subject: t.Subject, BumpedAt: t.BumpedAt,
 		Locked: t.Locked, Archived: t.Archived, Replies: t.Replies, Images: t.Images, Omitted: t.Replies - len(replies),
 		OP: posts[0], Posts: posts[1:]}, nil
 }
@@ -374,26 +375,39 @@ func (s *Server) thread(q *request) error {
 	return q.showThread(http.StatusOK, id, q.form("/t/"+strconv.FormatInt(id, 10), false), nil)
 }
 
-func (q *request) showThread(status int, id int64, f postForm, formErr error) error {
+// loadThread returns the whole thread as the viewer sees it. Both the page and
+// the live stream are made from this.
+func (q *request) loadThread(id int64) (threadView, store.Thread, error) {
+	// The rev is read before the posts. A change in between is then sent once
+	// more by the stream instead of getting lost.
 	t, err := q.s.store.Thread(q.Context(), id)
 	if err != nil {
-		return err
+		return threadView{}, t, err
 	}
 	replies, err := q.s.store.Replies(q.Context(), id)
 	if err != nil {
-		return err
+		return threadView{}, t, err
 	}
+	t.Replies = len(replies)
 	v, err := q.viewThread(t, replies, id)
 	if err != nil {
-		return err
+		return v, t, err
 	}
 	links, err := q.s.store.Backlinks(q.Context(), id)
 	if err != nil {
-		return err
+		return v, t, err
 	}
 	v.OP.Backlinks, v.OP.CanReply = links[id], !v.Closed()
 	for i := range v.Posts {
 		v.Posts[i].Backlinks, v.Posts[i].CanReply = links[v.Posts[i].ID], !v.Closed()
+	}
+	return v, t, nil
+}
+
+func (q *request) showThread(status int, id int64, f postForm, formErr error) error {
+	v, t, err := q.loadThread(id)
+	if err != nil {
+		return err
 	}
 	title := v.Subject
 	if title == "" {

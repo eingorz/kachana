@@ -73,6 +73,11 @@
 
 {{define "thread-counts"}}{{.P.N "count.replies" .V.Replies}}{{if .V.Images}} · {{.P.N "count.images" .V.Images}}{{end}}{{end}}
 
+{{/* .V is a threadView; these two are also sent to open pages */}}
+{{define "thread-status"}}{{template "thread-flags" .}} <span class="muted">{{template "thread-counts" .}}</span>{{end}}
+
+{{define "thread-closed"}}{{if .V.Archived}}<p class="closed">{{.P.T "thread.archived_note"}}</p>{{else if .V.Locked}}<p class="closed">{{.P.T "thread.locked_note"}}</p>{{end}}{{end}}
+
 {{define "thumb"}}{{with .V.OP.File}}{{if not .Missing}}<img src="/file/{{.Key}}?thumb" alt="" loading="lazy">{{end}}{{end}}{{end}}
 
 {{define "theme-options"}}{{/* .V is the chosen value */}}

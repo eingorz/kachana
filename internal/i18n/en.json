@@ -107,6 +107,7 @@
   "error.required": "Fill in the name.",
   "error.slug": "The short name has at most 12 characters, only lowercase letters a–z and digits.",
   "error.slug_taken": "A board with this short name already exists.",
+  "error.streams": "You have too many threads open at once. Close some of them.",
   "error.title": "Error",
   "error.too_long": "The text is too long. The limit is %d characters.",
   "field.name": "Name",

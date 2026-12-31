@@ -49,6 +49,7 @@ type Server struct {
 	reacting  *auth.Limiter
 	cookie    string
 	push      *push.Service
+	live      *hub
 }
 
 // New prepares the server; Close ends its background work.
@@ -61,6 +62,7 @@ func newServer(st *store.Store, cfg *config.Config, lg *log.Logger, pushClient *
 	s := &Server{
 		store: st, cfg: cfg, log: lg,
 		setupCode: auth.Token(),
+		live:      newHub(),
 		logins:    auth.NewLimiter(15*time.Minute, st.Now),
 		posting:   auth.NewLimiter(time.Minute, st.Now),
 		reacting:  auth.NewLimiter(time.Minute, st.Now),
@@ -101,7 +103,10 @@ func newServer(st *store.Store, cfg *config.Config, lg *log.Logger, pushClient *
 	return s, err
 }
 
-func (s *Server) Close() { s.push.Close() }
+func (s *Server) Close() {
+	s.EndStreams()
+	s.push.Close()
+}
 
 func (s *Server) pushInstance(ctx context.Context) (push.Instance, error) {
 	st, err := s.store.Settings(ctx)
@@ -227,6 +232,7 @@ func (s *Server) Handler() http.Handler {
 	on("GET /b/{board}/archive", member, s.archive)
 	on("GET /t/{id}", member, s.thread)
 	on("POST /t/{id}", member, s.reply)
+	on("GET /t/{id}/live", member, s.liveThread)
 	on("GET /p/{id}", member, s.gotoPost)
 	on("GET /p/{id}/preview", member, s.previewPost)
 	on("GET /p/{id}/react", member, s.reactPage)
@@ -306,28 +312,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, l level, h func(*
 		}
 	}()
 	w.Header().Set("Cache-Control", "no-store")
-	var err error
-	if q.settings, err = s.store.Settings(r.Context()); err != nil {
+	if err := q.authenticate(); err != nil {
 		s.fail(q, err)
 		return
 	}
-	q.lang = q.settings.Lang
-	if c, err := r.Cookie(s.cookie); err == nil {
-		ses, err := s.store.Session(r.Context(), c.Value)
-		if err == nil {
-			q.user, q.csrf = ses.User, ses.CSRF
-			if q.user.Lang != "" {
-				q.lang = q.user.Lang
-			}
-		} else if !errors.Is(err, store.ErrNotFound) {
-			s.fail(q, err)
-			return
-		}
-	}
 	if q.user == nil {
-		if m := i18n.Match(r.Header.Get("Accept-Language")); m != "" {
-			q.lang = m
-		}
 		if !s.ready.Load() && r.URL.Path != "/setup" {
 			q.redirect("/setup")
 			return
@@ -354,6 +343,38 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, l level, h func(*
 	if err := h(q); err != nil {
 		s.fail(q, err)
 	}
+	// Any action may change what others see, or end a login. Waking a stream
+	// for nothing costs two small queries.
+	if r.Method == http.MethodPost {
+		s.live.wake()
+	}
+}
+
+// authenticate finds out who is asking and loads the settings. A stream does
+// it again and again while it is open.
+func (q *request) authenticate() error {
+	var err error
+	if q.settings, err = q.s.store.Settings(q.Context()); err != nil {
+		return err
+	}
+	q.user, q.csrf, q.lang = nil, "", q.settings.Lang
+	if c, err := q.Cookie(q.s.cookie); err == nil {
+		ses, err := q.s.store.Session(q.Context(), c.Value)
+		if err == nil {
+			q.user, q.csrf = ses.User, ses.CSRF
+			if q.user.Lang != "" {
+				q.lang = q.user.Lang
+			}
+			return nil
+		}
+		if !errors.Is(err, store.ErrNotFound) {
+			return err
+		}
+	}
+	if m := i18n.Match(q.Header.Get("Accept-Language")); m != "" {
+		q.lang = m
+	}
+	return nil
 }
 
 // parseForm limits the body and checks the CSRF token of logged-in users.

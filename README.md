@@ -49,6 +49,21 @@ Přepínač má přednost před proměnnou a proměnná před souborem. Všechny
 - `trusted-proxy` je adresa reverse proxy. Bez ní Kachana hlavičkám `X-Forwarded-For` nevěří a limit pokusů
   o přihlášení je společný pro všechny.
 
+## Import z BORDu
+
+Nejdřív spusť server a založ si účet admina. Pak:
+
+```sh
+./kachana import dump.sql --uploads uploads --dry-run   # jen vypíše, co by se stalo
+./kachana import dump.sql --uploads uploads
+```
+
+Dump se nikdy nespouští, jen čte, a zapíše se buď celý, nebo vůbec. Opakované spuštění nic nezdvojí a doplní
+obrázky, které minule chyběly. Když jméno z dumpu už na instanci je, import skončí a chce rozhodnutí:
+`--rename staré=nové` založí účet pod jiným jménem, `--link staré=účet` připíše staré posty účtu, který tu už je.
+Hesla se nepřenášejí, každému pošli odkaz na nové heslo z části Lidé. Velký import pusť se zastaveným serverem,
+databázi si po dobu zápisu drží pro sebe.
+
 ## Lokální test v Dockeru
 
 ```sh
@@ -67,12 +82,14 @@ cmd/kachana ──── internal/config   přepínače, proměnné, soubor
     │
     ▼
 internal/web                       stránky, přihlášení, oprávnění
-    ├── internal/markup            >>odkazy a greentext na bezpečné HTML
+    ├── internal/markup            >>odkazy, @zmínky, :reakce: a greentext na bezpečné HTML
+    ├── internal/push              notifikace a instalace na plochu, viz internal/push/README.md
     ├── internal/media             kontrola a překódování obrázků
     ├── internal/auth              hesla, tokeny, limit pokusů
     ├── internal/i18n              všechny texty, cs.json a en.json
     ▼
 internal/store                     jediný přístup k datům
+    ├── internal/bordimport        čtení dumpu z BORDu
     │
     ▼
 datová složka: kachana.db (SQLite), uploads/, kachana.conf
@@ -80,6 +97,10 @@ datová složka: kachana.db (SQLite), uploads/, kachana.conf
 
 - Autora anonymního postu zná jen `store`. Do šablony ho pustí jediné místo, `viewPost` v `internal/web/posts.go`,
   a to jen adminovi.
+- Kdo reagoval na post, se neukazuje nikomu, jen počet a vlastní reakce. Jinak by se dal odhadnout anonymní autor.
+- Otevřený thread se aktualizuje přes SSE (`internal/web/live.go`). Každé spojení si po změně samo vykreslí thread
+  stejně jako stránka pro daného člověka a pošle jen rozdíly. Konec přihlášení spojení ukončí.
+- Výchozí reakce jsou v `internal/store/reactions`. Do instance se nahrají jednou, dál je spravuje admin.
 - Nahraný obrázek se vždy překóduje, takže v něm nezůstane EXIF ani GPS. Soubory se vydávají jen přihlášeným.
 - Migrace databáze jsou v `internal/store/migrations` a běží při startu.
 - Maskot je jeden soubor, `internal/web/static/mascot.svg`. Stačí obrys na průhledném pozadí (SVG nebo PNG),

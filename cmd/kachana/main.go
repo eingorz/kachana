@@ -162,6 +162,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		WriteTimeout:      5 * time.Minute,
 		IdleTimeout:       2 * time.Minute,
 	}
+	srv.RegisterOnShutdown(app.EndStreams)
 	lg.Print(t("cli.running", cfg.PublicURL, cfg.Listen(), cfg.DataDir))
 	if ip, err := netip.ParseAddr(cfg.Addr); cfg.URLIsDefault && (err != nil || !ip.IsLoopback()) {
 		lg.Print(t("cli.no_url", cfg.PublicURL))
