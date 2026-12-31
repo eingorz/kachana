@@ -1,0 +1,7 @@
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="{{.TouchIcon}}">
+<meta name="apple-mobile-web-app-title" content="{{.Name}}">
+{{with .Page.Theme}}{{if eq . "dark"}}<meta name="theme-color" content="{{$.Dark}}">{{else if eq . "light"}}<meta name="theme-color" content="{{$.Light}}">{{else}}<meta name="theme-color" content="{{$.Light}}" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="{{$.Dark}}" media="(prefers-color-scheme: dark)">{{end}}{{end}}
+<meta name="push" data-user="{{if .Page.UserID}}{{.Page.UserID}}{{end}}" data-csrf="{{.Page.CSRF}}" data-key="{{.Key}}">
+<script src="{{asset "push.js"}}" defer></script>
