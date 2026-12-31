@@ -167,7 +167,7 @@ section > .empty { padding: 4px 18px; }
 .thread-rows .sel a::before { color: inherit; }
 .thread-rows .thumb { width: 46px; height: 46px; }
 .row-text { min-width: 0; line-height: 1.45; }
-.row-text > * { display: block; min-height: 1.45em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-text > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-text > span, .ago { color: var(--muted); }
 .thread-rows .n, .thread-rows .ago { text-align: right; }
 .preview { padding: 0 18px; }
@@ -486,7 +486,7 @@ input[type=color] { width: 46px; height: 34px; padding: 3px; border: 1px solid v
 .feed-media .missing { display: grid; place-items: center; width: 100%; height: 100%; }
 .feed-body { min-height: 0; padding: 22px var(--pad) 0; overflow-y: auto; scrollbar-width: none; }
 .feed-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
-.feed-title { margin: 5px 0 8px; font-size: 32px; line-height: 1.12; }
+.feed-title { margin: 5px 0 8px; color: var(--strong); font-size: 32px; line-height: 1.12; }
 .feed-text { max-width: 84ch; margin-top: 4px; font-size: 15px; color: var(--strong); }
 .feed-text a { color: var(--accent); }
 .feed-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; padding: 14px var(--pad) 20px; }

@@ -173,7 +173,7 @@
     if (e.repeat) return;
     if (e.key === "Enter") {
       // A focused link or button does its own thing.
-      if ((e.target === document.body || e.target.id === "feed") && list !== threadPosts && open()) e.preventDefault();
+      if ((e.target === document.body || e.target.id === "feed") && !threadPosts && open()) e.preventDefault();
       return;
     }
     const act = { r: reply, n: newThread, g: () => go("/feed"), a: switchIdentity, "?": () => showDialog(help) }[e.key.toLowerCase()];
