@@ -90,6 +90,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
 .inline label > * { color: var(--fg); font-size: 14px; }
 .inline input { width: 200px; }
 .inline .tiny input { width: 72px; }
+.inline input[type=checkbox] { width: auto; }
 .notice, .error, .closed, .empty { padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; }
 .notice { margin-bottom: 16px; background: var(--surface); }
 .error { color: var(--danger); border-color: var(--danger); }
@@ -280,6 +281,6 @@ input[type=color] { width: 44px; height: 34px; padding: 3px; border: 1px solid v
   .field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .field > span:empty { display: none; }
   .swatch { width: 28px; height: 28px; }
-  .inline input { width: 100%; }
+  .inline input:not([type=checkbox]) { width: 100%; }
   .inline label:not(.tiny), .manage .grow { flex: 1; }
 }
