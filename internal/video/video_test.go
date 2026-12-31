@@ -386,7 +386,11 @@ func FuzzProcess(f *testing.F) {
 		f.Add(sample(f, n))
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
+		start := time.Now()
 		v, out, err := clean(b)
+		if d := time.Since(start); d > 5*time.Second {
+			t.Fatalf("%d bytes took %v", len(b), d)
+		}
 		if err != nil {
 			var e *Error
 			if !errors.As(err, &e) {
