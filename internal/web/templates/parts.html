@@ -145,7 +145,7 @@
 
 {{define "hit"}}<a class="found" href="{{.Href}}"><span class="thumb">{{with .File}}{{if not .Missing}}<img src="/file/{{.Key}}?thumb" alt="">{{end}}{{end}}</span><b>{{.Title}}</b><span class="note">/{{.Board}}/, {{.Note}}</span><kbd>[Enter]</kbd></a>{{end}}
 
-{{define "command"}}<span class="sign" aria-hidden="true">{{or .Key "/"}}</span><b>{{.Label}}</b><span class="note">{{.Note}}</span>{{with .Key}}<kbd>[{{.}}]</kbd>{{end}}{{end}}
+{{define "command"}}<span class="sign" aria-hidden="true"><span class="by-key">{{or .Key "/"}}</span><span class="by-touch">/</span></span><b>{{.Label}}</b><span class="note">{{.Note}}</span>{{with .Key}}<kbd>[{{.}}]</kbd>{{end}}{{end}}
 
 {{define "theme-options"}}{{/* .V is the chosen value */}}
 <option value="system"{{if eq .V "system"}} selected{{end}}>{{.P.T "theme.system"}}</option>
