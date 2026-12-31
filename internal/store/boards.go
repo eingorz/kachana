@@ -466,6 +466,7 @@ func (s *Store) DeletePost(ctx context.Context, id int64) (gone bool, err error)
 			"UPDATE posts SET body = '', user_id = NULL, deleted = 1 WHERE id = ?",
 			"UPDATE threads SET subject = '' WHERE id = ?",
 			"DELETE FROM post_refs WHERE from_post = ?",
+			"DELETE FROM post_reactions WHERE post_id = ?",
 		} {
 			if _, err := tx.ExecContext(ctx, q, id); err != nil {
 				return err

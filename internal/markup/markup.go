@@ -1,5 +1,5 @@
 // Package markup turns the plain text of a post into safe HTML: greentext,
-// >>quotes, links and @mentions. Nothing else is interpreted.
+// >>quotes, links, @mentions and :reactions:. Nothing else is interpreted.
 package markup
 
 import (
@@ -18,6 +18,7 @@ var (
 	quoteAt = regexp.MustCompile(`^\s*>>\d`)
 	// A mention starts a word, so e-mail addresses and links do not count.
 	mention = regexp.MustCompile(`(?:^|[\s("'„“,;:\[])@([\p{Latin}0-9][\p{Latin}0-9_.-]{1,23})`)
+	emote   = regexp.MustCompile(`:([A-Za-z0-9_]{2,24}):`)
 )
 
 const (
@@ -84,6 +85,8 @@ type Resolver struct {
 	Quote func(id int64) Quote
 	// User returns the name of the account, "" when there is none.
 	User func(name string) string
+	// Emote returns the address of the image, "" when there is none.
+	Emote func(name string) string
 }
 
 // Render escapes body and marks up quotes, greentext and links.
@@ -145,6 +148,16 @@ func (r Resolver) parts(line string) []part {
 					}})
 					break
 				}
+			}
+		}
+	}
+	if r.Emote != nil {
+		for _, m := range emote.FindAllStringSubmatchIndex(line, -1) {
+			name := strings.ToLower(line[m[2]:m[3]])
+			if src := r.Emote(name); src != "" {
+				add(part{m[0], m[1], func(b *strings.Builder) {
+					b.WriteString(`<img class="emote" src="` + html.EscapeString(src) + `" alt=":` + name + `:" title=":` + name + `:">`)
+				}})
 			}
 		}
 	}

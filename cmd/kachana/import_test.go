@@ -21,6 +21,8 @@ const dump = "../../internal/bordimport/testdata/mysqldump.sql"
 
 func czech(k string) string { return map[string]string{"LANG": "cs_CZ"}[k] }
 
+const imported = "files WHERE missing = 0 AND id NOT IN (SELECT file_id FROM reactions)"
+
 // contents describes everything an import can change.
 func contents(t *testing.T, dir string) string {
 	t.Helper()
@@ -30,7 +32,7 @@ func contents(t *testing.T, dir string) string {
 	}
 	defer db.Close()
 	var b strings.Builder
-	for _, table := range []string{"categories", "boards", "users", "threads", "posts", "files", "files WHERE missing = 0", "post_refs", "import_log"} {
+	for _, table := range []string{"categories", "boards", "users", "threads", "posts", "files", imported, "post_refs", "import_log"} {
 		var n int
 		if err := db.QueryRow("SELECT count(*) FROM " + table).Scan(&n); err != nil {
 			t.Fatal(err)
@@ -44,7 +46,11 @@ func contents(t *testing.T, dir string) string {
 		}
 		return nil
 	})
-	fmt.Fprintf(&b, "on disk: %d\n", n)
+	var own int // the default reactions, two files each
+	if err := db.QueryRow("SELECT count(*) FROM reactions").Scan(&own); err != nil || own == 0 {
+		t.Fatalf("%d reactions, %v", own, err)
+	}
+	fmt.Fprintf(&b, "on disk: %d\n", n-2*own)
 	return b.String()
 }
 
@@ -120,7 +126,7 @@ func TestImportCommand(t *testing.T) {
 	// The picture turns up later.
 	write("0a1b2c3d4e5f.png", pic.Bytes())
 	call(0, dump, "--data", dir, "--uploads", uploads)
-	has(contents(t, dir), "files WHERE missing = 0: 1", "on disk: 2")
+	has(contents(t, dir), imported+": 1", "on disk: 2")
 
 	p, err := st.Post(ctx, 1)
 	if err != nil || p.UserID != admin || p.File == nil || p.File.Missing || p.File.Width != 300 {

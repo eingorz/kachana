@@ -39,12 +39,14 @@ type Server struct {
 	cfg       *config.Config
 	log       *log.Logger
 	pages     map[string]*template.Template
-	version   string // hash of the static files, for cache busting
-	mascot    string // path of the single mascot file, "" when there is none
+	parts     *template.Template // parts.html alone
+	version   string             // hash of the static files, for cache busting
+	mascot    string             // path of the single mascot file, "" when there is none
 	setupCode string
 	ready     atomic.Bool // an admin exists
 	logins    *auth.Limiter
 	posting   *auth.Limiter
+	reacting  *auth.Limiter
 	cookie    string
 	push      *push.Service
 }
@@ -61,6 +63,7 @@ func newServer(st *store.Store, cfg *config.Config, lg *log.Logger, pushClient *
 		setupCode: auth.Token(),
 		logins:    auth.NewLimiter(15*time.Minute, st.Now),
 		posting:   auth.NewLimiter(time.Minute, st.Now),
+		reacting:  auth.NewLimiter(time.Minute, st.Now),
 	}
 	// Browsers share cookies between ports of one host, so the port is part
 	// of the name and two local instances do not log each other out.
@@ -226,6 +229,8 @@ func (s *Server) Handler() http.Handler {
 	on("POST /t/{id}", member, s.reply)
 	on("GET /p/{id}", member, s.gotoPost)
 	on("GET /p/{id}/preview", member, s.previewPost)
+	on("GET /p/{id}/react", member, s.reactPage)
+	on("POST /p/{id}/react", member, s.react)
 	on("POST /p/{id}/delete", member, s.deletePost)
 	on("GET /u/{name}", member, s.profile)
 	on("GET /file/{key}", member, s.file)
@@ -254,6 +259,8 @@ func (s *Server) Handler() http.Handler {
 	on("POST /admin/boards/{id}/delete", admin, s.deleteBoard)
 	on("POST /admin/categories", admin, s.saveCategory)
 	on("POST /admin/categories/{id}/delete", admin, s.deleteCategory)
+	on("GET /admin/reactions", admin, s.reactionsPage)
+	on("POST /admin/reactions", admin, s.saveReaction)
 	on("GET /admin/instance", admin, s.instancePage)
 	on("POST /admin/instance", admin, s.saveInstance)
 
@@ -447,19 +454,10 @@ func (q *request) render(status int, name, title string, data any) error {
 	return q.renderErr(status, name, title, data, nil)
 }
 
-// renderErr shows a page together with the form error that led back to it.
-func (q *request) renderErr(status int, name, title string, data any, formErr error) error {
+// page fills in what every template can use.
+func (q *request) page(title string, data any) page {
 	p := page{request: q, Title: title, Data: data, Version: q.s.version, Mascot: q.s.mascot, ProjectURL: ProjectURL,
 		Accent: q.settings.Accent, Theme: q.settings.Theme}
-	if q.user != nil && name != "preview" {
-		cats, err := q.s.store.Categories(q.Context())
-		if err != nil {
-			return err
-		}
-		for _, c := range cats {
-			p.Boards = append(p.Boards, c.Boards...)
-		}
-	}
 	if q.user != nil {
 		if q.user.Accent != "" {
 			p.Accent = q.user.Accent
@@ -469,6 +467,21 @@ func (q *request) renderErr(status int, name, title string, data any, formErr er
 		}
 	}
 	p.Accent = strings.TrimPrefix(p.Accent, "#")
+	return p
+}
+
+// renderErr shows a page together with the form error that led back to it.
+func (q *request) renderErr(status int, name, title string, data any, formErr error) error {
+	p := q.page(title, data)
+	if q.user != nil {
+		cats, err := q.s.store.Categories(q.Context())
+		if err != nil {
+			return err
+		}
+		for _, c := range cats {
+			p.Boards = append(p.Boards, c.Boards...)
+		}
+	}
 	if k := "flash." + q.URL.Query().Get("ok"); i18n.Has(k) {
 		p.Notice = q.T(k)
 	}
@@ -478,17 +491,27 @@ func (q *request) renderErr(status int, name, title string, data any, formErr er
 	} else if formErr != nil {
 		return formErr
 	}
-	entry := "layout"
-	if name == "preview" {
-		entry = "preview"
-	} else {
-		var err error
-		if p.Head, err = q.s.push.Head(q.Context(), p.pushPage()); err != nil {
-			return err
-		}
+	var err error
+	if p.Head, err = q.s.push.Head(q.Context(), p.pushPage()); err != nil {
+		return err
 	}
+	return q.write(status, q.s.pages[name], "layout", p)
+}
+
+// part renders one template of parts.html on its own, for scripts.
+func (q *request) part(name string, v any) (string, error) {
+	var b strings.Builder
+	err := q.s.parts.ExecuteTemplate(&b, name, pair{q.page("", nil), v})
+	return b.String(), err
+}
+
+func (q *request) renderPart(status int, name string, v any) error {
+	return q.write(status, q.s.parts, name, pair{q.page("", nil), v})
+}
+
+func (q *request) write(status int, t *template.Template, name string, data any) error {
 	var buf bytes.Buffer
-	if err := q.s.pages[name].ExecuteTemplate(&buf, entry, p); err != nil {
+	if err := t.ExecuteTemplate(&buf, name, data); err != nil {
 		return err
 	}
 	q.w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -497,11 +520,13 @@ func (q *request) renderErr(status int, name, title string, data any, formErr er
 	return nil
 }
 
+// pair hands a value to a template of parts.html together with the page.
+type pair struct {
+	P page
+	V any
+}
+
 func (s *Server) parseTemplates() error {
-	type pair struct {
-		P page
-		V any
-	}
 	funcs := template.FuncMap{
 		"pair": func(p page, v any) pair { return pair{p, v} },
 		"presets": func() []string {
@@ -519,6 +544,8 @@ func (s *Server) parseTemplates() error {
 	if err != nil {
 		return err
 	}
+	// A template that has been executed cannot be cloned, so this is a copy.
+	s.parts = template.Must(base.Clone())
 	names, err := fs.Glob(assets, "templates/*.html")
 	if err != nil {
 		return err

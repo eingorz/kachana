@@ -36,6 +36,20 @@ func TestRender(t *testing.T) {
 	}
 }
 
+func TestEmotes(t *testing.T) {
+	r := Resolver{Emote: func(name string) string { return map[string]string{"kachna": "/file/k"}[name] }}
+	const img = `<img class="emote" src="/file/k" alt=":kachna:" title=":kachna:">`
+	for in, want := range map[string]string{
+		"a :kachna::Kachna: b":     "a " + img + img + " b",
+		":neni: 10:20:30 :kachna":  ":neni: 10:20:30 :kachna",
+		"http://x.cz/:kachna: ano": `<a href="http://x.cz/:kachna" target="_blank" rel="noopener noreferrer nofollow">http://x.cz/:kachna</a>: ano`,
+	} {
+		if got := string(r.Render(in)); got != want {
+			t.Errorf("%q\n got %s\nwant %s", in, got, want)
+		}
+	}
+}
+
 func TestMentions(t *testing.T) {
 	r := Resolver{User: func(name string) string {
 		return map[string]string{"pepa": "Pepa", "jan.": "Jan.", "jan": "jan", "řízek": "Řízek"}[strings.ToLower(name)]

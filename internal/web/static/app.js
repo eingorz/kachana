@@ -14,12 +14,26 @@ local(document);
 
 const touch = matchMedia("(hover: none)").matches;
 const cache = new Map();
-let pop = null, wanted = null;
+let pop = null, wanted = null, picking = false;
 
 function closePreview() {
   wanted = null;
+  picking = false;
   if (pop) pop.remove();
   pop = null;
+}
+
+// showPop puts nodes into a box next to the link.
+function showPop(link, ...nodes) {
+  pop = document.createElement("div");
+  pop.className = "pop";
+  pop.append(...nodes);
+  document.body.append(pop);
+  const r = link.getBoundingClientRect();
+  const left = Math.max(12, Math.min(r.left, innerWidth - pop.offsetWidth - 12));
+  const below = r.bottom + 6 + pop.offsetHeight <= innerHeight || r.top < pop.offsetHeight + 6;
+  pop.style.left = `${left + scrollX}px`;
+  pop.style.top = `${(below ? r.bottom + 6 : r.top - 6 - pop.offsetHeight) + scrollY}px`;
 }
 
 async function openPreview(link) {
@@ -40,25 +54,54 @@ async function openPreview(link) {
     return;
   }
   if (wanted !== link) return;
-  pop = document.createElement("div");
-  pop.className = "pop";
-  pop.innerHTML = html;
-  pop.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
-  pop.querySelectorAll("form").forEach((e) => e.remove());
-  local(pop);
-  document.body.append(pop);
-  const r = link.getBoundingClientRect();
-  const left = Math.max(12, Math.min(r.left, innerWidth - pop.offsetWidth - 12));
-  const below = r.bottom + 6 + pop.offsetHeight <= innerHeight || r.top < pop.offsetHeight + 6;
-  pop.style.left = `${left + scrollX}px`;
-  pop.style.top = `${(below ? r.bottom + 6 : r.top - 6 - pop.offsetHeight) + scrollY}px`;
+  const post = fragment(html);
+  post.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
+  post.querySelectorAll("form").forEach((e) => e.remove());
+  local(post);
+  showPop(link, post);
+}
+
+function fragment(html) {
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  return t.content;
+}
+
+// Reactions: the picker comes from its own page, a click replaces the row of
+// buttons under the post.
+
+async function openPicker(link) {
+  closePreview();
+  wanted = link;
+  picking = true;
+  const r = await fetch(link.href).catch(() => null);
+  if (wanted !== link) return;
+  if (!r || !r.ok || r.redirected) {
+    location.href = link.href;
+    return;
+  }
+  const page = new DOMParser().parseFromString(await r.text(), "text/html");
+  if (wanted === link) showPop(link, page.querySelector(".picker"));
+}
+
+async function react(form, button) {
+  const path = form.getAttribute("action");
+  const body = new URLSearchParams({ csrf: form.elements.csrf.value, [button.name]: button.value });
+  const r = await fetch(path, { method: "POST", body, headers: { "X-Fragment": "1" } }).catch(() => null);
+  if (!r || !r.ok || r.redirected) {
+    form.classList.add("failed");
+    return;
+  }
+  const html = await r.text();
+  if (form.closest(".pop")) closePreview();
+  document.querySelectorAll(`.reactions[action="${path}"]`).forEach((e) => e.replaceWith(fragment(html)));
 }
 
 if (!touch) {
   document.addEventListener("mouseover", (e) => {
     const link = e.target.closest("a.quote[data-post]");
     if (link && link !== wanted && !link.closest(".pop")) openPreview(link);
-    else if (!link && !e.target.closest(".pop")) closePreview();
+    else if (!link && !picking && !e.target.closest(".pop")) closePreview();
   });
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePreview(); });
@@ -74,6 +117,13 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (!t.closest(".pop") || quote) closePreview();
+
+  const add = t.closest(".react-add");
+  if (add && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    e.preventDefault();
+    openPicker(add);
+    return;
+  }
 
   const menu = document.querySelector(".menu[open]");
   if (menu && !menu.contains(t)) menu.open = false;
@@ -130,6 +180,11 @@ document.addEventListener("submit", (e) => {
   const q = e.target.dataset.confirm;
   if (q && !confirm(q)) {
     e.preventDefault();
+    return;
+  }
+  if (e.target.matches(".reactions, .picker") && e.submitter) {
+    e.preventDefault();
+    react(e.target, e.submitter);
     return;
   }
   // One post per click, also on a slow connection.

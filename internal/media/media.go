@@ -29,6 +29,10 @@ const (
 	maxGIFPixels = 150_000_000
 	// Opaque PNGs above this size become JPEG.
 	maxPNGBytes = 2 << 20
+	// Reactions
+	maxStickerBytes = 1 << 20
+	maxStickerSide  = 512
+	stickerSide     = 128
 )
 
 var (
@@ -156,6 +160,36 @@ func Square(data []byte, side int) (*Image, error) {
 	dst := image.NewRGBA(image.Rect(0, 0, side, side))
 	draw.CatmullRom.Scale(dst, dst.Bounds(), src, image.Rectangle{Min: at, Max: at.Add(image.Pt(n, n))}, draw.Src, nil)
 	f, err := encode(dst, true)
+	if err != nil {
+		return nil, err
+	}
+	return &Image{Full: f, Thumb: f}, nil
+}
+
+// Sticker prepares the image of a reaction: small, with transparency. An
+// animation keeps its size, so a large one is refused.
+func Sticker(data []byte) (*Image, error) {
+	if len(data) > maxStickerBytes {
+		return nil, ErrBytes
+	}
+	if http.DetectContentType(data) == "image/jpeg" {
+		return nil, ErrType
+	}
+	im, err := Process(data)
+	if err != nil {
+		return nil, err
+	}
+	if im.Full.Mime == "image/gif" {
+		if im.Full.Width > maxStickerSide || im.Full.Height > maxStickerSide {
+			return nil, ErrPixels
+		}
+		return im, nil
+	}
+	src, _, err := image.Decode(bytes.NewReader(im.Full.Data))
+	if err != nil {
+		return nil, ErrBroken
+	}
+	f, err := encode(fit(src, stickerSide), false)
 	if err != nil {
 		return nil, err
 	}

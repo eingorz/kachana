@@ -436,6 +436,10 @@ func TestAnonymousAuthorIsHidden(t *testing.T) {
 		w.viewer.reply(w.first, "body", ">>"+w.reply, "as", "anon")
 		w.second = w.viewer.thread("b", "body", "jiný thread", "as", "anon")
 		author.reply(w.second, "body", "jiná anonymní odpověď", "as", "anon")
+		// Only the count of reactions may show, not that the author is in it.
+		author.must(author.post("/p/"+w.reply+"/react", "add", "1"), 303)
+		w.viewer.must(w.viewer.post("/p/"+w.reply+"/react", "add", "1"), 303)
+		author.must(author.post("/p/"+w.first+"/react", "add", "2"), 303)
 		return w
 	}
 	// Everything random or time-dependent is masked before comparing.
@@ -449,7 +453,8 @@ func TestAnonymousAuthorIsHidden(t *testing.T) {
 	wa, wb := build("alice"), build("bob")
 
 	paths := []string{"/", "/b/b", "/b/b/catalog", "/b/b/archive", "/u/alice", "/u/bob", "/u/divak", "/rules",
-		"/t/" + wa.first, "/t/" + wa.second, "/p/" + wa.first + "/preview", "/p/" + wa.reply + "/preview", "/p/" + wa.reply}
+		"/t/" + wa.first, "/t/" + wa.second, "/p/" + wa.first + "/preview", "/p/" + wa.reply + "/preview", "/p/" + wa.reply,
+		"/p/" + wa.reply + "/react", "/p/" + wa.first + "/react"}
 	modPaths := append([]string{"/mod/users", "/mod/invites"}, paths...)
 	for _, role := range []struct {
 		name  string

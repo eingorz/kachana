@@ -1,0 +1,8 @@
+{{define "content"}}{{$p := .}}<div class="narrow wide">
+<h1>{{.T "react.title"}}</h1>
+{{template "post" pair . .Data.Post}}
+<form class="picker" method="post" action="/p/{{.Data.Post.ID}}/react">{{template "csrf" .}}
+{{range .Data.Pick}}<button class="small reaction" name="{{if .Mine}}remove{{else}}add{{end}}" value="{{.ID}}" aria-pressed="{{.Mine}}" title=":{{.Name}}:">{{template "emote" pair $p .Reaction}}</button>
+{{else}}<p class="muted">{{.T "react.empty"}}</p>{{end}}</form>
+<p><a href="/t/{{.Data.Post.ThreadID}}#p{{.Data.Post.ID}}">{{.T "react.back"}}</a></p>
+</div>{{end}}

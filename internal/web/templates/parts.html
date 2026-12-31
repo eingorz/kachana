@@ -27,7 +27,16 @@
 {{if .CanDelete}}{{if not (and .IsOP $p.User.IsMod (not .Mine))}}<form method="post" action="/p/{{.ID}}/delete" data-confirm="{{$p.T "post.delete_confirm"}}">{{template "csrf" $p}}<button class="plain muted">{{$p.T "action.delete"}}</button></form>{{end}}{{end}}
 </div>
 {{template "post-body" pair $p .}}
+{{template "reactions" pair $p .}}
 </article>{{end}}{{end}}
+
+{{/* .V is a store.Reaction */}}
+{{define "emote"}}<img class="emote" src="/file/{{.V.Key}}" alt=":{{.V.Name}}:">{{end}}
+
+{{/* .V is a postView */}}
+{{define "reactions"}}{{$p := .P}}{{with .V}}{{if not .Deleted}}<form class="reactions" method="post" action="/p/{{.ID}}/react">{{template "csrf" $p}}
+{{range .Reactions}}<button class="small reaction" name="{{if .Mine}}remove{{else}}add{{end}}" value="{{.ID}}" aria-pressed="{{.Mine}}" title=":{{.Name}}:"{{if and .Retired (not .Mine)}} disabled{{end}}>{{template "emote" pair $p .Reaction}}<span>{{.Count}}</span></button>
+{{end}}<a class="react-add" href="/p/{{.ID}}/react" title="{{$p.T "react.title"}}" aria-label="{{$p.T "react.title"}}">+</a></form>{{end}}{{end}}{{end}}
 
 {{/* .V is a postForm */}}
 {{define "post-form"}}{{$p := .P}}{{with .V}}<form class="compose" id="reply" method="post" action="{{.Action}}" enctype="multipart/form-data">

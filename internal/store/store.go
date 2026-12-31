@@ -66,7 +66,11 @@ func Open(dir string) (*Store, error) {
 	}
 	db.SetMaxOpenConns(8)
 	s := &Store{db: db, uploads: uploads, Now: time.Now}
-	if err := s.migrate(); err != nil {
+	err = s.migrate()
+	if err == nil {
+		err = s.seedReactions(context.Background())
+	}
+	if err != nil {
 		db.Close()
 		return nil, err
 	}

@@ -45,6 +45,7 @@ type postView struct {
 	CanDelete  bool
 	CanReply   bool
 	Backlinks  []int64
+	Reactions  []store.ReactionCount
 }
 
 type threadView struct {
@@ -69,6 +70,8 @@ type known struct {
 	here    int64             // the thread the page shows, 0 = posts of several
 	threads map[int64]int64   // by post
 	users   map[string]string // names by lower-case name
+	emotes  map[string]string // image keys by name
+	counts  map[int64][]store.ReactionCount
 }
 
 func (k known) quote(id int64) markup.Quote {
@@ -87,10 +90,17 @@ func (k known) quote(id int64) markup.Quote {
 
 func (k known) user(name string) string { return k.users[strings.ToLower(name)] }
 
+func (k known) emote(name string) string {
+	if key := k.emotes[name]; key != "" {
+		return "/file/" + key
+	}
+	return ""
+}
+
 func viewPost(viewer *store.User, p store.Post, k known) postView {
 	v := postView{
 		ID: p.ID, ThreadID: p.ThreadID, AnonNumber: p.AnonNumber, File: p.File, CreatedAt: p.CreatedAt,
-		Deleted: p.Deleted, IsOP: p.ID == p.ThreadID, Excerpt: markup.Excerpt(p.Body, 160),
+		Deleted: p.Deleted, Reactions: k.counts[p.ID], IsOP: p.ID == p.ThreadID, Excerpt: markup.Excerpt(p.Body, 160),
 	}
 	if p.AnonNumber == 0 {
 		v.Name, v.AvatarKey, v.Role = p.UserName, p.AvatarKey, p.Role
@@ -99,17 +109,18 @@ func viewPost(viewer *store.User, p store.Post, k known) postView {
 	}
 	v.Mine = p.UserID != 0 && p.UserID == viewer.ID
 	v.CanDelete = !p.Deleted && (v.Mine || viewer.IsMod())
-	v.HTML = markup.Resolver{Quote: k.quote, User: k.user}.Render(p.Body)
+	v.HTML = markup.Resolver{Quote: k.quote, User: k.user, Emote: k.emote}.Render(p.Body)
 	return v
 }
 
 // viewPosts converts posts for display. here is the thread the page shows, or
 // 0 when posts of several threads are mixed.
 func (q *request) viewPosts(here int64, posts ...store.Post) ([]postView, error) {
-	k := known{here: here}
-	var refs []int64
+	k := known{here: here, emotes: map[string]string{}}
+	var refs, ids []int64
 	var names []string
 	for _, p := range posts {
+		ids = append(ids, p.ID)
 		refs = append(refs, markup.Refs(p.Body)...)
 		names = append(names, markup.Mentions(p.Body)...)
 	}
@@ -120,11 +131,34 @@ func (q *request) viewPosts(here int64, posts ...store.Post) ([]postView, error)
 	if k.users, err = q.s.store.UsersNamed(q.Context(), names); err != nil {
 		return nil, err
 	}
+	if k.counts, err = q.s.store.PostReactions(q.Context(), q.user.ID, ids); err != nil {
+		return nil, err
+	}
+	emotes, err := q.s.store.Reactions(q.Context())
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range emotes {
+		k.emotes[e.Name] = e.Key
+	}
 	out := make([]postView, len(posts))
 	for i, p := range posts {
 		out[i] = viewPost(q.user, p, k)
 	}
 	return out, nil
+}
+
+// postView loads a single post, for places outside its thread.
+func (q *request) postView(id int64) (postView, error) {
+	p, err := q.s.store.Post(q.Context(), id)
+	if err != nil {
+		return postView{}, err
+	}
+	v, err := q.viewPosts(0, p)
+	if err != nil {
+		return postView{}, err
+	}
+	return v[0], nil
 }
 
 func (q *request) viewThread(t store.Thread, replies []store.Post, here int64) (threadView, error) {
@@ -435,15 +469,11 @@ func (s *Server) previewPost(q *request) error {
 	if err != nil {
 		return err
 	}
-	p, err := s.store.Post(q.Context(), id)
+	v, err := q.postView(id)
 	if err != nil {
 		return err
 	}
-	v, err := q.viewPosts(0, p)
-	if err != nil {
-		return err
-	}
-	return q.render(http.StatusOK, "preview", "", v[0])
+	return q.renderPart(http.StatusOK, "post", v)
 }
 
 // deletePost serves both authors and moderators. A moderator removes a whole

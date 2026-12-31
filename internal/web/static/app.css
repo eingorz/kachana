@@ -171,6 +171,19 @@ input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
 .quote { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .mention { color: var(--accent); font-weight: 500; }
 .quote.dead { color: var(--muted); text-decoration: line-through; }
+.emote { display: inline-block; width: auto; height: 22px; vertical-align: -5px; }
+.reactions, .picker { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.reactions { margin-top: 8px; }
+button.reaction { gap: 5px; padding: 0 6px; font-weight: 400; font-variant-numeric: tabular-nums; border-color: var(--line); }
+button.reaction .emote { height: 18px; }
+button.reaction[aria-pressed=true] { border-color: var(--accent); }
+button.reaction:disabled { cursor: default; }
+.picker { padding: 8px 0; }
+.picker button.reaction { height: 40px; padding: 0 8px; }
+.picker button.reaction .emote { height: 26px; }
+.react-add { display: inline-block; width: 28px; border: 1px solid var(--line); border-radius: 6px; line-height: 26px; text-align: center; color: var(--muted); }
+.react-add:hover { background: var(--hover); color: var(--fg); text-decoration: none; }
+.failed { outline: 1px solid var(--danger); }
 .replies { padding-left: 20px; margin-left: 4px; border-left: 1px solid var(--line); }
 .omitted { padding-top: 8px; font-size: 13px; }
 .missing { flex: none; width: 160px; padding: 24px 8px; border: 1px dashed var(--line-strong); border-radius: 4px; text-align: center; color: var(--muted); }

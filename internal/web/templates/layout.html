@@ -27,6 +27,7 @@
       <a href="/mod/invites">{{.T "nav.invites"}}</a>
       <a href="/mod/users">{{.T "nav.users"}}</a>{{end}}
       {{if .User.IsAdmin}}<a href="/admin/boards">{{.T "nav.manage_boards"}}</a>
+      <a href="/admin/reactions">{{.T "nav.reactions"}}</a>
       <a href="/admin/instance">{{.T "nav.instance"}}</a>{{end}}
       <hr>
       <form method="post" action="/logout">{{template "csrf" .}}<button class="plain">{{.T "nav.logout"}}</button></form>

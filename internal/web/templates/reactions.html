@@ -1,0 +1,16 @@
+{{define "content"}}{{$p := .}}<div class="narrow wide">
+<h1>{{.T "reactions.title"}}</h1>
+{{template "error" .}}
+<p class="muted">{{.T "reactions.note"}}</p>
+<ul class="list">{{range .Data.List}}<li><form class="inline" method="post" action="/admin/reactions">{{template "csrf" $p}}<input type="hidden" name="id" value="{{.ID}}">
+{{template "emote" pair $p .}}
+<label>{{$p.T "reactions.name"}}<input name="name" value="{{.Name}}" maxlength="24" required></label>
+<label class="tiny">{{$p.T "reactions.position"}}<input type="number" name="position" value="{{.Position}}" min="0" max="1000"></label>
+<span class="check"><input type="checkbox" id="retired{{.ID}}" name="retired" value="1"{{if .Retired}} checked{{end}}><label for="retired{{.ID}}">{{$p.T "reactions.retired"}}</label></span>
+<button class="small">{{$p.T "action.save"}}</button></form></li>{{end}}</ul>
+<h2>{{.T "reactions.new"}}</h2>
+<form class="inline" method="post" action="/admin/reactions" enctype="multipart/form-data">{{template "csrf" .}}<input type="hidden" name="position" value="{{.Data.Next}}">
+<label class="file"><input type="file" name="image" accept="image/png,image/webp,image/gif" required><span data-empty="{{.T "reactions.pick"}}">{{.T "reactions.pick"}}</span></label>
+<input name="name" maxlength="24" placeholder="{{.T "reactions.name"}}" aria-label="{{.T "reactions.name"}}" autocomplete="off" required>
+<button class="primary">{{.T "reactions.add"}}</button></form>
+</div>{{end}}

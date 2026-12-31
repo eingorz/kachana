@@ -60,7 +60,7 @@ var threads = []thread{
 	{"b", "Nakreslil jsem kachnu", []post{
 		{"?rohlik42", "trvalo to 4 hodiny, buďte hodní", "duck"},
 		{"Žofie", ">>{0}\nmá nohy na špatném konci", ""},
-		{"admin", "Dávám to do hlavičky.", ""},
+		{"admin", "Dávám to do hlavičky. :kachna:", ""},
 		{"?rohlik42", ">>{2}\nděkuju, konečně uznání", ""},
 		{"?franta", ">4 hodiny", ""},
 	}},
@@ -79,7 +79,7 @@ var threads = []thread{
 	{"hry", "Co hrajete", []post{
 		{"rohlik42", "Hledám něco na večer pro čtyři lidi. Nesmí to vyžadovat myšlení.", "game"},
 		{"franta", "karty", ""},
-		{"?moderka", ">Nesmí to vyžadovat myšlení\ntakže franta může taky", ""},
+		{"?moderka", ">Nesmí to vyžadovat myšlení\ntakže @franta může taky", ""},
 		{"franta", ">>{2}\nvidím tě", ""},
 	}},
 	{"hry", "Turnaj v piškvorkách, výsledky", []post{
@@ -249,6 +249,29 @@ func Fill(ctx context.Context, st *store.Store) error {
 		}
 		numbers[i] = append(numbers[i], fmt.Sprint(id))
 		left--
+	}
+	return react(ctx, st, rng, ids, numbers)
+}
+
+// react lets people respond to about half of the posts.
+func react(ctx context.Context, st *store.Store, rng *rand.Rand, ids map[string]int64, numbers [][]string) error {
+	all, err := st.Reactions(ctx)
+	if err != nil {
+		return err
+	}
+	for _, posts := range numbers {
+		for _, n := range posts {
+			for _, p := range people {
+				if len(all) == 0 || rng.IntN(5) > 0 {
+					continue
+				}
+				var post int64
+				fmt.Sscan(n, &post)
+				if err := st.React(ctx, post, ids[p.name], all[rng.IntN(len(all))].ID, true); err != nil {
+					return err
+				}
+			}
+		}
 	}
 	return nil
 }
