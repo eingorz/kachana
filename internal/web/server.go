@@ -24,6 +24,7 @@ import (
 	"github.com/eingorz/kachana/internal/config"
 	"github.com/eingorz/kachana/internal/i18n"
 	"github.com/eingorz/kachana/internal/media"
+	"github.com/eingorz/kachana/internal/push"
 	"github.com/eingorz/kachana/internal/store"
 )
 
@@ -45,9 +46,16 @@ type Server struct {
 	logins    *auth.Limiter
 	posting   *auth.Limiter
 	cookie    string
+	push      *push.Service
 }
 
+// New prepares the server; Close ends its background work.
 func New(st *store.Store, cfg *config.Config, lg *log.Logger) (*Server, error) {
+	return newServer(st, cfg, lg, nil)
+}
+
+// newServer takes the client for push services, which only tests replace.
+func newServer(st *store.Store, cfg *config.Config, lg *log.Logger, pushClient *http.Client) (*Server, error) {
 	s := &Server{
 		store: st, cfg: cfg, log: lg,
 		setupCode: auth.Token(),
@@ -82,7 +90,19 @@ func New(st *store.Store, cfg *config.Config, lg *log.Logger) (*Server, error) {
 		return nil, err
 	}
 	s.version = hex.EncodeToString(h.Sum(nil))[:12]
-	return s, s.parseTemplates()
+	if err := s.parseTemplates(); err != nil {
+		return nil, err
+	}
+	s.push, err = push.New(context.Background(), push.Config{Store: st.Push(), Instance: s.pushInstance,
+		PublicURL: cfg.PublicURL, Log: lg, Client: pushClient})
+	return s, err
+}
+
+func (s *Server) Close() { s.push.Close() }
+
+func (s *Server) pushInstance(ctx context.Context) (push.Instance, error) {
+	st, err := s.store.Settings(ctx)
+	return push.Instance{Name: st.Name, AnonName: st.AnonName, Lang: st.Lang, Accent: st.Accent, Theme: st.Theme}, err
 }
 
 // SetupURL is the one-time link that creates the admin, or "" when done.
@@ -180,6 +200,10 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.HandleFunc("GET /accent/{color}", s.accentCSS)
 	mux.HandleFunc("GET /mascot.css", s.mascotCSS)
+	app := s.push.Public()
+	for _, p := range push.PublicPaths {
+		mux.Handle(p, app)
+	}
 
 	on("GET /setup", public, s.setupPage)
 	on("POST /setup", public, s.setup)
@@ -209,6 +233,11 @@ func (s *Server) Handler() http.Handler {
 	on("POST /settings", member, s.saveSettings)
 	on("POST /settings/password", member, s.changePassword)
 
+	on("POST /push/subscribe", member, s.pushSubscribe)
+	on("POST /push/unsubscribe", member, func(q *request) error { s.push.HandleUnsubscribe(q.w, q.Request); return nil })
+	on("POST /push/test", member, func(q *request) error { s.push.HandleTest(q.w, q.Request, q.user.ID); return nil })
+	on("POST /push/prefs", member, func(q *request) error { s.push.HandlePrefs(q.w, q.Request, q.user.ID); return nil })
+
 	on("POST /t/{id}/lock", mod, s.lockThread)
 	on("POST /t/{id}/delete", mod, s.deleteThread)
 	on("GET /mod/invites", mod, s.invites)
@@ -236,7 +265,7 @@ func (s *Server) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self' blob:; style-src 'self'; script-src 'self'; "+
-			"font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+			"font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "same-origin")
@@ -384,6 +413,7 @@ type page struct {
 	Theme      string
 	ProjectURL string
 	Boards     []store.Board // links in the header
+	Head       template.HTML // manifest and push
 }
 
 func (p page) N(key string, n int) string { return i18n.N(p.lang, key, n) }
@@ -398,6 +428,19 @@ func (p page) Date(t time.Time) string {
 		return t.Format("2. 1. 2006 15:04")
 	}
 	return t.Format("2 Jan 2006 15:04")
+}
+
+func (p page) pushPage() push.Page {
+	pp := push.Page{CSRF: p.csrf, Lang: p.lang, Theme: p.Theme}
+	if p.user != nil {
+		pp.UserID = p.user.ID
+	}
+	return pp
+}
+
+// PushSettings is the notification section of the settings.
+func (p page) PushSettings() (template.HTML, error) {
+	return p.s.push.Settings(p.Context(), p.pushPage())
 }
 
 func (q *request) render(status int, name, title string, data any) error {
@@ -438,6 +481,11 @@ func (q *request) renderErr(status int, name, title string, data any, formErr er
 	entry := "layout"
 	if name == "preview" {
 		entry = "preview"
+	} else {
+		var err error
+		if p.Head, err = q.s.push.Head(q.Context(), p.pushPage()); err != nil {
+			return err
+		}
 	}
 	var buf bytes.Buffer
 	if err := q.s.pages[name].ExecuteTemplate(&buf, entry, p); err != nil {

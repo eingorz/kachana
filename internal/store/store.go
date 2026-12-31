@@ -16,6 +16,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/eingorz/kachana/internal/push"
 )
 
 //go:embed migrations/*.sql
@@ -69,6 +71,11 @@ func Open(dir string) (*Store, error) {
 }
 
 func (s *Store) Close() error { return s.db.Close() }
+
+// Push is the part of the store that notifications need.
+func (s *Store) Push() push.Store {
+	return &push.SQLStore{DB: s.db, Now: func() time.Time { return s.Now() }}
+}
 
 func (s *Store) now() int64 { return s.Now().Unix() }
 
@@ -131,7 +138,7 @@ func must(res sql.Result, err error) error {
 	return nil
 }
 
-func inList(ids []int64) (string, []any) {
+func inList[T any](ids []T) (string, []any) {
 	args := make([]any, len(ids))
 	for i, id := range ids {
 		args[i] = id

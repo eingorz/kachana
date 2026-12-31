@@ -36,7 +36,7 @@ Dočasné. Stačí nahradit PNG v `pwa/icons/`, nebo upravit SVG a spustit `go g
 
 ## Chování
 
-- Odpověď = post cituje `>>číslo` příjemce. Odpověď v threadu bez citace jeho zakladateli nechodí.
+- Odpověď = post cituje `>>číslo` příjemce, nebo je v threadu, který příjemce založil. Nikdo nedostane dvě a autor postu žádnou.
 - Fronta je v paměti, restart ji zahodí. Nejvýš 6 pokusů během zhruba 20 minut, `Retry-After` se dodrží do 1 hodiny.
 - Klíč VAPID je v databázi. Kdo ho ztratí, přijde o všechny odběry, takže patří do zálohy.
 - Endpoint smí jen na port 443.

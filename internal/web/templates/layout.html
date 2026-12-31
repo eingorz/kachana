@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/static/app.css?v={{.Version}}">
 <link rel="stylesheet" href="/accent/{{.Accent}}">
 {{if .Mascot}}<link rel="stylesheet" href="/mascot.css?v={{.Version}}">
-{{end}}<script src="/static/app.js?v={{.Version}}" defer></script>
+{{end}}{{.Head}}<script src="/static/app.js?v={{.Version}}" defer></script>
 </head>
 <body>
 <header class="top">

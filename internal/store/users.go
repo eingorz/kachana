@@ -65,6 +65,32 @@ func (s *Store) UserByName(ctx context.Context, name string) (*User, error) {
 	return s.scanUser(s.db.QueryRowContext(ctx, "SELECT "+userCols+userFrom+"WHERE u.name_key = ?", nameKey(name)))
 }
 
+// UsersNamed maps lower-case names to the names of existing accounts.
+func (s *Store) UsersNamed(ctx context.Context, names []string) (map[string]string, error) {
+	out := map[string]string{}
+	for len(names) > 0 {
+		n := min(len(names), 500)
+		list, args := inList(names[:n])
+		names = names[n:]
+		rows, err := s.db.QueryContext(ctx, "SELECT name_key, name FROM users WHERE name_key IN "+list, args...)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var key, name string
+			if err := rows.Scan(&key, &name); err != nil {
+				return nil, err
+			}
+			out[key] = name
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
 func (s *Store) UserByID(ctx context.Context, id int64) (*User, error) {
 	return s.scanUser(s.db.QueryRowContext(ctx, "SELECT "+userCols+userFrom+"WHERE u.id = ?", id))
 }

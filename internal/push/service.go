@@ -12,6 +12,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -37,6 +38,8 @@ type Config struct {
 	// PublicURL is the address of the site. Push services get it as contact.
 	PublicURL *url.URL
 	Log       *log.Logger
+	// Client is for tests; nil means one that reaches public addresses only.
+	Client *http.Client
 }
 
 // Service sends notifications in the background.
@@ -105,6 +108,9 @@ func newService(ctx context.Context, cfg Config) (*Service, error) {
 	}
 	s := &Service{Config: cfg, vapid: v, client: newClient(publicAddr), baseDelay: 10 * time.Second,
 		events: make(chan work, eventQueue), jobs: make(chan job, jobQueue), tested: map[int64]time.Time{}}
+	if cfg.Client != nil {
+		s.client = cfg.Client
+	}
 	s.ctx, s.stop = context.WithCancel(context.Background())
 	return s, nil
 }
@@ -191,7 +197,13 @@ func (s *Service) recipients(ctx context.Context, e Event) (map[int64]Kind, erro
 		}
 		return nil
 	}
-	users, err := s.Store.PostAuthors(ctx, e.Quoted)
+	// Whoever opened the thread hears about every reply in it. The map keeps
+	// it to one notification when they are quoted as well.
+	answered := e.Quoted
+	if e.PostID != e.ThreadID {
+		answered = append(slices.Clone(answered), e.ThreadID)
+	}
+	users, err := s.Store.PostAuthors(ctx, answered)
 	if err := add(Reply, users, err); err != nil {
 		return nil, err
 	}

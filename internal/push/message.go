@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/eingorz/kachana/internal/markup"
 )
 
 type Kind string
@@ -91,26 +93,5 @@ func shorten(s string, max int) string {
 	return strings.TrimSpace(string(r[:max])) + "…"
 }
 
-// A mention starts a word, so e-mail addresses and links do not count.
-var mention = regexp.MustCompile(`(?:^|[\s("'„“,;:\[])@([\p{Latin}0-9][\p{Latin}0-9_.-]{1,23})`)
-
-const maxMentions = 20
-
-// Mentions lists the lower-case names after @ in body. A name may end with
-// a dot, so "@pepa." gives both "pepa." and "pepa".
-func Mentions(body string) []string {
-	var out []string
-	seen := map[string]bool{}
-	add := func(n string) {
-		if len([]rune(n)) >= 2 && !seen[n] {
-			seen[n] = true
-			out = append(out, n)
-		}
-	}
-	for _, m := range mention.FindAllStringSubmatch(body, maxMentions) {
-		n := strings.ToLower(m[1])
-		add(n)
-		add(strings.TrimRight(n, "._-"))
-	}
-	return out
-}
+// Mentions lists the lower-case names after @ in body.
+func Mentions(body string) []string { return markup.Mentions(body) }

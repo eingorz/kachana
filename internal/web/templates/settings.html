@@ -17,6 +17,7 @@
 <label class="field"><span>{{.T "settings.lang"}}</span><select name="lang"><option value="">{{.T "settings.instance_default"}}</option>{{template "lang-options" pair . $u.Lang}}</select></label>
 <div class="field"><span></span><button class="primary">{{.T "action.save"}}</button></div>
 </form>
+{{.PushSettings}}
 <form method="post" action="/settings/password" class="fields">{{template "csrf" .}}
 <h2>{{.T "settings.password"}}</h2>
 <input type="hidden" name="username" value="{{$u.Name}}" autocomplete="username">

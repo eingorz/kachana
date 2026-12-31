@@ -2,6 +2,7 @@ package markup
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -16,6 +17,10 @@ func TestRender(t *testing.T) {
 		"a\nb":                     "a<br>b",
 		`<b> & "x"`:                "&lt;b&gt; &amp; &#34;x&#34;",
 		">zelená <i>":              `<span class="green">&gt;zelená &lt;i&gt;</span>`,
+		"  >odsazená":              `<span class="green">  &gt;odsazená</span>`,
+		"  >>5":                    `  <a class="quote" data-post="5" href="#p5">&gt;&gt;5 (OP)</a>`,
+		"a > b":                    "a &gt; b",
+		"@pepa":                    "@pepa",
 		">>5 ahoj":                 `<a class="quote" data-post="5" href="#p5">&gt;&gt;5 (OP)</a> ahoj`,
 		">>6":                      `<span class="quote dead">&gt;&gt;6</span>`,
 		"javascript:alert(1)":      "javascript:alert(1)",
@@ -28,5 +33,27 @@ func TestRender(t *testing.T) {
 	}
 	if got := Refs(">>1 >>2\n>>1 >3 >>0"); !slices.Equal(got, []int64{1, 2}) {
 		t.Error(got)
+	}
+}
+
+func TestMentions(t *testing.T) {
+	r := Resolver{User: func(name string) string {
+		return map[string]string{"pepa": "Pepa", "jan.": "Jan.", "jan": "jan", "řízek": "Řízek"}[strings.ToLower(name)]
+	}}
+	const pepa = `<a class="mention" href="/u/Pepa">@Pepa</a>`
+	for in, want := range map[string]string{
+		"@pepa @PEPA, (@pepa).":     pepa + " " + pepa + ", (" + pepa + ").",
+		">citace @pepa":             `<span class="green">&gt;citace ` + pepa + `</span>`,
+		"@jan. a @nikdo":            `<a class="mention" href="/u/Jan.">@Jan.</a> a @nikdo`,
+		"@řízek":                    `<a class="mention" href="/u/%C5%98%C3%ADzek">@Řízek</a>`,
+		"mail@pepa.cz x@pepa":       "mail@pepa.cz x@pepa",
+		"http://x.cz/?a=,@pepa ano": `<a href="http://x.cz/?a=,@pepa" target="_blank" rel="noopener noreferrer nofollow">http://x.cz/?a=,@pepa</a> ano`,
+	} {
+		if got := string(r.Render(in)); got != want {
+			t.Errorf("%q\n got %s\nwant %s", in, got, want)
+		}
+	}
+	if got := Mentions("http://x.cz/?a=,@pepa ,@jana"); !slices.Equal(got, []string{"jana"}) {
+		t.Error("a link counts as a mention:", got)
 	}
 }

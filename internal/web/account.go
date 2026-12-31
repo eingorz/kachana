@@ -328,6 +328,15 @@ func (s *Server) saveSettings(q *request) error {
 	return q.redirect("/settings?ok=saved")
 }
 
+func (s *Server) pushSubscribe(q *request) error {
+	c, err := q.Cookie(s.cookie)
+	if err != nil {
+		return errForbidden
+	}
+	s.push.HandleSubscribe(q.w, q.Request, auth.HashToken(c.Value))
+	return nil
+}
+
 func (s *Server) changePassword(q *request) error {
 	key := "change\x00" + q.user.Name
 	if !s.logins.Take(key, loginsPerUserIP) {

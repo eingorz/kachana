@@ -151,6 +151,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	if err != nil {
 		return fail(err.Error())
 	}
+	defer app.Close()
 	srv := &http.Server{
 		Handler:           app.Handler(),
 		ErrorLog:          lg,

@@ -5,11 +5,13 @@ import (
 	"html/template"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/eingorz/kachana/internal/markup"
 	"github.com/eingorz/kachana/internal/media"
+	"github.com/eingorz/kachana/internal/push"
 	"github.com/eingorz/kachana/internal/store"
 )
 
@@ -62,7 +64,30 @@ type threadView struct {
 
 func (t threadView) Closed() bool { return t.Locked || t.Archived }
 
-func viewPost(viewer *store.User, p store.Post, threads map[int64]int64, here int64) postView {
+// known is what the texts of some posts refer to.
+type known struct {
+	here    int64             // the thread the page shows, 0 = posts of several
+	threads map[int64]int64   // by post
+	users   map[string]string // names by lower-case name
+}
+
+func (k known) quote(id int64) markup.Quote {
+	t, ok := k.threads[id]
+	if !ok {
+		return markup.Quote{}
+	}
+	q := markup.Quote{Href: "#p" + strconv.FormatInt(id, 10)}
+	if t != k.here {
+		q.Href, q.Label = "/t/"+strconv.FormatInt(t, 10)+q.Href, "→"
+	} else if id == t {
+		q.Label = "(OP)"
+	}
+	return q
+}
+
+func (k known) user(name string) string { return k.users[strings.ToLower(name)] }
+
+func viewPost(viewer *store.User, p store.Post, k known) postView {
 	v := postView{
 		ID: p.ID, ThreadID: p.ThreadID, AnonNumber: p.AnonNumber, File: p.File, CreatedAt: p.CreatedAt,
 		Deleted: p.Deleted, IsOP: p.ID == p.ThreadID, Excerpt: markup.Excerpt(p.Body, 160),
@@ -74,36 +99,30 @@ func viewPost(viewer *store.User, p store.Post, threads map[int64]int64, here in
 	}
 	v.Mine = p.UserID != 0 && p.UserID == viewer.ID
 	v.CanDelete = !p.Deleted && (v.Mine || viewer.IsMod())
-	v.HTML = markup.Render(p.Body, func(id int64) markup.Quote {
-		t, ok := threads[id]
-		if !ok {
-			return markup.Quote{}
-		}
-		q := markup.Quote{Href: "#p" + strconv.FormatInt(id, 10)}
-		if t != here {
-			q.Href, q.Label = "/t/"+strconv.FormatInt(t, 10)+q.Href, "→"
-		} else if id == t {
-			q.Label = "(OP)"
-		}
-		return q
-	})
+	v.HTML = markup.Resolver{Quote: k.quote, User: k.user}.Render(p.Body)
 	return v
 }
 
 // viewPosts converts posts for display. here is the thread the page shows, or
 // 0 when posts of several threads are mixed.
 func (q *request) viewPosts(here int64, posts ...store.Post) ([]postView, error) {
+	k := known{here: here}
 	var refs []int64
+	var names []string
 	for _, p := range posts {
 		refs = append(refs, markup.Refs(p.Body)...)
+		names = append(names, markup.Mentions(p.Body)...)
 	}
-	threads, err := q.s.store.ThreadsOf(q.Context(), refs)
-	if err != nil {
+	var err error
+	if k.threads, err = q.s.store.ThreadsOf(q.Context(), refs); err != nil {
+		return nil, err
+	}
+	if k.users, err = q.s.store.UsersNamed(q.Context(), names); err != nil {
 		return nil, err
 	}
 	out := make([]postView, len(posts))
 	for i, p := range posts {
-		out[i] = viewPost(q.user, p, threads, here)
+		out[i] = viewPost(q.user, p, k)
 	}
 	return out, nil
 }
@@ -273,6 +292,7 @@ func (s *Server) newThread(q *request) error {
 	if err != nil {
 		return err
 	}
+	s.notify(q, id)
 	return q.redirect("/t/" + strconv.FormatInt(id, 10))
 }
 
@@ -363,6 +383,7 @@ func (s *Server) reply(q *request) error {
 	if err == nil {
 		var post int64
 		if post, err = s.store.CreateReply(q.Context(), id, np); err == nil {
+			s.notify(q, post)
 			return q.redirect("/t/" + strconv.FormatInt(id, 10) + "#p" + strconv.FormatInt(post, 10))
 		}
 	}
@@ -374,6 +395,27 @@ func (s *Server) reply(q *request) error {
 		return q.showThread(http.StatusUnprocessableEntity, id, f, err)
 	}
 	return err
+}
+
+// notify tells people about a new post. The post is stored by now, so a
+// failure is only logged.
+func (s *Server) notify(q *request, id int64) {
+	p, err := s.store.Post(q.Context(), id)
+	if err != nil {
+		s.log.Printf("push: %v", err)
+		return
+	}
+	t, err := s.store.Thread(q.Context(), p.ThreadID)
+	if err != nil {
+		s.log.Printf("push: %v", err)
+		return
+	}
+	e := push.Event{PostID: p.ID, ThreadID: p.ThreadID, Board: t.BoardSlug, Subject: t.Subject, Body: p.Body,
+		HasFile: p.File != nil, Quoted: markup.Refs(p.Body), AuthorID: p.UserID, AnonNumber: p.AnonNumber}
+	if p.AnonNumber == 0 {
+		e.AuthorName = p.UserName
+	}
+	s.push.Notify(e)
 }
 
 func (s *Server) gotoPost(q *request) error {

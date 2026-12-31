@@ -35,7 +35,9 @@ type env struct {
 	clock time.Time
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t *testing.T) *env { return newEnvWith(t, nil) }
+
+func newEnvWith(t *testing.T, pushClient *http.Client) *env {
 	t.Helper()
 	st, err := store.Open(t.TempDir())
 	if err != nil {
@@ -44,11 +46,11 @@ func newEnv(t *testing.T) *env {
 	e := &env{t: t, st: st, clock: time.Now()}
 	st.Now = func() time.Time { return e.clock }
 	cfg := &config.Config{Port: 8080, PublicURL: &url.URL{Scheme: "http", Host: "kachna.test:9000"}}
-	if e.app, err = New(st, cfg, log.New(io.Discard, "", 0)); err != nil {
+	if e.app, err = newServer(st, cfg, log.New(io.Discard, "", 0), pushClient); err != nil {
 		t.Fatal(err)
 	}
 	e.srv = httptest.NewServer(e.app.Handler())
-	t.Cleanup(func() { e.srv.Close(); st.Close() })
+	t.Cleanup(func() { e.srv.Close(); e.app.Close(); st.Close() })
 	return e
 }
 
@@ -438,7 +440,8 @@ func TestAnonymousAuthorIsHidden(t *testing.T) {
 	}
 	// Everything random or time-dependent is masked before comparing.
 	mask := func(s string) string {
-		for _, re := range []string{`/file/[\w-]{32}`, `value="[\w-]{32}"`, `<time.*?</time>`, `/invite/[\w-]+`} {
+		for _, re := range []string{`/file/[\w-]{32}`, `value="[\w-]{32}"`, `<time.*?</time>`, `/invite/[\w-]+`,
+			`data-csrf="[\w-]{32}"`, `data-key="[\w-]{87}"`} {
 			s = regexp.MustCompile(re).ReplaceAllString(s, "*")
 		}
 		return s

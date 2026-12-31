@@ -1,21 +1,29 @@
 // Package markup turns the plain text of a post into safe HTML: greentext,
-// >>quotes and links. Nothing else is interpreted.
+// >>quotes, links and @mentions. Nothing else is interpreted.
 package markup
 
 import (
 	"html"
 	"html/template"
+	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 var (
 	token   = regexp.MustCompile(`>>\d{1,18}|https?://[^\s<>"]+`)
 	quoteAt = regexp.MustCompile(`^\s*>>\d`)
+	// A mention starts a word, so e-mail addresses and links do not count.
+	mention = regexp.MustCompile(`(?:^|[\s("'„“,;:\[])@([\p{Latin}0-9][\p{Latin}0-9_.-]{1,23})`)
 )
 
-const maxRefs = 100
+const (
+	maxRefs     = 100
+	maxMentions = 20
+)
 
 // Refs lists the distinct post numbers quoted in body.
 func Refs(body string) []int64 {
@@ -37,24 +45,64 @@ func Refs(body string) []int64 {
 	return out
 }
 
+// Mentions lists the lower-case names after @ in body. A name may end with
+// a dot, so "@pepa." gives both "pepa." and "pepa".
+func Mentions(body string) []string {
+	var out []string
+	seen := map[string]bool{}
+	// Same as in Render: what is inside a link does not count.
+	body = token.ReplaceAllString(body, "x")
+	for _, m := range mention.FindAllStringSubmatch(body, maxMentions) {
+		for _, n := range mentioned(m[1]) {
+			if n = strings.ToLower(n); !seen[n] {
+				seen[n] = true
+				out = append(out, n)
+			}
+		}
+	}
+	return out
+}
+
+// mentioned returns what the text after @ can stand for, longest first.
+func mentioned(s string) []string {
+	out := []string{s}
+	if short := strings.TrimRight(s, "._-"); short != s && utf8.RuneCountInString(short) >= 2 {
+		out = append(out, short)
+	}
+	return out
+}
+
 // Quote describes where a >>number leads. An empty Href is a dead quote.
 type Quote struct {
 	Href  string
 	Label string // shown after the number, e.g. "(OP)"
 }
 
+// Resolver looks up what the text refers to. A nil function means that the
+// thing is left as plain text; without Quote every quote is dead.
+type Resolver struct {
+	Quote func(id int64) Quote
+	// User returns the name of the account, "" when there is none.
+	User func(name string) string
+}
+
+// Render escapes body and marks up quotes, greentext and links.
+func Render(body string, quote func(id int64) Quote) template.HTML {
+	return Resolver{Quote: quote}.Render(body)
+}
+
 // Render escapes body and marks it up.
-func Render(body string, resolve func(id int64) Quote) template.HTML {
+func (r Resolver) Render(body string) template.HTML {
 	var b strings.Builder
 	for i, line := range strings.Split(body, "\n") {
 		if i > 0 {
 			b.WriteString("<br>")
 		}
-		green := strings.HasPrefix(line, ">") && !quoteAt.MatchString(line)
+		green := strings.HasPrefix(strings.TrimLeft(line, " \t\u00a0"), ">") && !quoteAt.MatchString(line)
 		if green {
 			b.WriteString(`<span class="green">`)
 		}
-		renderLine(&b, line, resolve)
+		r.line(&b, line)
 		if green {
 			b.WriteString(`</span>`)
 		}
@@ -62,36 +110,84 @@ func Render(body string, resolve func(id int64) Quote) template.HTML {
 	return template.HTML(b.String())
 }
 
-func renderLine(b *strings.Builder, line string, resolve func(int64) Quote) {
-	pos := 0
+// part is a piece of a line that becomes a tag.
+type part struct {
+	from, to int
+	write    func(b *strings.Builder)
+}
+
+// parts finds everything to mark up, in order and without overlaps. Quotes and
+// links win, so nothing inside an address is touched.
+func (r Resolver) parts(line string) []part {
+	var out []part
 	for _, m := range token.FindAllStringIndex(line, -1) {
-		b.WriteString(html.EscapeString(line[pos:m[0]]))
 		s := line[m[0]:m[1]]
-		pos = m[1]
 		if strings.HasPrefix(s, ">>") {
-			id, _ := strconv.ParseInt(s[2:], 10, 64)
-			n := strconv.FormatInt(id, 10)
-			q := resolve(id)
-			if q.Href == "" {
-				b.WriteString(`<span class="quote dead">&gt;&gt;` + n + `</span>`)
-				continue
-			}
-			b.WriteString(`<a class="quote" data-post="` + n + `" href="` + html.EscapeString(q.Href) + `">&gt;&gt;` + n)
-			if q.Label != "" {
-				b.WriteString(" " + html.EscapeString(q.Label))
-			}
-			b.WriteString(`</a>`)
-			continue
+			out = append(out, part{m[0], m[1], func(b *strings.Builder) { r.quote(b, s) }})
+		} else {
+			out = append(out, part{m[0], m[1], func(b *strings.Builder) { link(b, s) }})
 		}
-		link := strings.TrimRight(s, ".,;:!?'")
-		if strings.HasSuffix(link, ")") && !strings.Contains(link, "(") {
-			link = strings.TrimRight(link, ")")
+	}
+	add := func(p part) {
+		for _, o := range out {
+			if p.from < o.to && o.from < p.to {
+				return
+			}
 		}
-		e := html.EscapeString(link)
-		b.WriteString(`<a href="` + e + `" target="_blank" rel="noopener noreferrer nofollow">` + e + `</a>`)
-		b.WriteString(html.EscapeString(s[len(link):]))
+		out = append(out, p)
+	}
+	if r.User != nil {
+		for _, m := range mention.FindAllStringSubmatchIndex(line, -1) {
+			for _, n := range mentioned(line[m[2]:m[3]]) {
+				if name := r.User(n); name != "" {
+					add(part{m[2] - 1, m[2] + len(n), func(b *strings.Builder) {
+						b.WriteString(`<a class="mention" href="/u/` + html.EscapeString(url.PathEscape(name)) + `">@` + html.EscapeString(name) + `</a>`)
+					}})
+					break
+				}
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b part) int { return a.from - b.from })
+	return out
+}
+
+func (r Resolver) line(b *strings.Builder, line string) {
+	pos := 0
+	for _, p := range r.parts(line) {
+		b.WriteString(html.EscapeString(line[pos:p.from]))
+		p.write(b)
+		pos = p.to
 	}
 	b.WriteString(html.EscapeString(line[pos:]))
+}
+
+func (r Resolver) quote(b *strings.Builder, s string) {
+	id, _ := strconv.ParseInt(s[2:], 10, 64)
+	n := strconv.FormatInt(id, 10)
+	var q Quote
+	if r.Quote != nil {
+		q = r.Quote(id)
+	}
+	if q.Href == "" {
+		b.WriteString(`<span class="quote dead">&gt;&gt;` + n + `</span>`)
+		return
+	}
+	b.WriteString(`<a class="quote" data-post="` + n + `" href="` + html.EscapeString(q.Href) + `">&gt;&gt;` + n)
+	if q.Label != "" {
+		b.WriteString(" " + html.EscapeString(q.Label))
+	}
+	b.WriteString(`</a>`)
+}
+
+func link(b *strings.Builder, s string) {
+	link := strings.TrimRight(s, ".,;:!?'")
+	if strings.HasSuffix(link, ")") && !strings.Contains(link, "(") {
+		link = strings.TrimRight(link, ")")
+	}
+	e := html.EscapeString(link)
+	b.WriteString(`<a href="` + e + `" target="_blank" rel="noopener noreferrer nofollow">` + e + `</a>`)
+	b.WriteString(html.EscapeString(s[len(link):]))
 }
 
 // Excerpt is a single-line shortened version for lists.
