@@ -10,7 +10,9 @@ const local = (root) => root.querySelectorAll("time").forEach((t) => {
   const today = t.classList.contains("clock") && d.toDateString() === new Date().toDateString();
   t.textContent = today
     ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
-    : d.toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
+    : t.classList.contains("clock") && Date.now() - d < 300 * 864e5
+      ? d.toLocaleString(lang, { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })
+      : d.toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
 });
 local(document);
 

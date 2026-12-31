@@ -19,7 +19,7 @@ func TestWordmarkFits(t *testing.T) {
 		}
 		w, _ := strconv.Atoi(m[1])
 		h, _ := strconv.Atoi(m[2])
-		if w > 861 || h > 211 || w < 10 {
+		if w > 861 || h > 232 || w < 10 {
 			t.Errorf("%s: %d×%d", name, w, h)
 		}
 		if strings.Contains(svg, "<b>") {

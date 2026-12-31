@@ -117,7 +117,7 @@
 {{/* .V is a threadView: its subject or the start of its text */}}
 {{define "title"}}{{if .V.Subject}}{{.V.Subject}}{{else if .V.OP.Deleted}}{{.P.T "post.deleted"}}{{else if .V.OP.Excerpt}}{{.V.OP.Excerpt}}{{else}}{{.P.T "thread.untitled" .V.ID}}{{end}}{{end}}
 
-{{define "row-note"}}{{if .V.Subject}}{{if .V.OP.Deleted}}{{.P.T "post.deleted"}}{{else}}{{.V.OP.Excerpt}}{{end}}{{else if .V.Posts}}{{(index .V.Posts 0).Excerpt}}{{end}}{{if .V.Locked}} {{template "thread-flags" .}}{{end}}{{end}}
+{{define "row-note"}}{{if .V.Subject}}{{if .V.OP.Deleted}}{{.P.T "post.deleted"}}{{else}}{{.V.OP.Excerpt}}{{end}}{{else if .V.Posts}}{{unquoted (index .V.Posts 0).Excerpt}}{{end}}{{if .V.Locked}} {{template "thread-flags" .}}{{end}}{{end}}
 
 {{define "pager"}}{{if or .Data.Prev .Data.Next}}<nav class="pager">
 {{if .Data.Prev}}<a href="?page={{.Data.Prev}}" rel="prev">{{.T "pager.newer"}}</a>{{end}}
@@ -129,7 +129,7 @@
 {{define "thread-counts"}}{{.P.N "count.replies" .V.Replies}}{{if .V.Images}} · {{.P.N "count.images" .V.Images}}{{end}}{{end}}
 
 {{/* .V is a threadView; these two are also sent to open pages */}}
-{{define "thread-status"}}{{template "thread-flags" .}} <span class="muted">{{template "thread-counts" .}}</span>{{end}}
+{{define "thread-status"}}<span>{{.P.N "count.replies" .V.Replies}}</span> {{template "thread-flags" .}}{{end}}
 
 {{define "thread-closed"}}{{if .V.Archived}}<p class="closed">{{.P.T "thread.archived_note"}}</p>{{else if .V.Locked}}<p class="closed">{{.P.T "thread.locked_note"}}</p>{{end}}{{end}}
 

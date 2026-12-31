@@ -14,13 +14,13 @@
 {{ticks .Replies}}<span class="n" title="{{template "thread-counts" pair $p .}}">{{.Replies}}</span>{{template "ago" pair $p .BumpedAt}}
 </a></li>{{end}}</ol>
 </section>
-<section class="col-preview" aria-label="{{.T "home.preview"}}"><header><h2>{{.T "home.preview"}}</h2></header>
+<section class="col-preview" aria-label="{{.T "home.preview"}}">{{if $d.Active}}<header><h2>{{.T "home.preview"}}</h2></header>{{end}}
 {{range $i, $t := $d.Active}}<div class="preview" id="preview{{.ID}}"{{if $i}} hidden{{end}}>
 {{with .OP.File}}{{if not .Missing}}<a href="/t/{{$t.ID}}" tabindex="-1" aria-hidden="true"><img src="/file/{{.Key}}?thumb" alt="" loading="lazy"></a>{{end}}{{end}}
 <p class="muted"><span class="slug">/{{.Board}}/</span> {{.ID}}</p>
 <h3>{{template "title" pair $p .}}</h3>
 {{if .Subject}}<p>{{.OP.Excerpt}}</p>{{end}}
-{{range .Posts}}<p class="said"><b>{{template "plain-author" pair $p .}}</b> {{if .Excerpt}}{{.Excerpt}}{{else}}{{$p.T "post.image"}}{{end}}</p>{{end}}
+{{range .Posts}}<p class="said"><b>{{template "plain-author" pair $p .}}</b> {{with unquoted .Excerpt}}{{.}}{{else}}{{$p.T "post.image"}}{{end}}</p>{{end}}
 </div>{{end}}
 </section>
 </div>{{end}}

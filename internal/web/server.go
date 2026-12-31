@@ -17,6 +17,7 @@ import (
 	"net/netip"
 	"os"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -474,6 +475,8 @@ func (p page) Tab() string {
 		return "new"
 	case oneOf(p.Name, "home", "board", "catalog", "archive", "thread"):
 		return "boards"
+	case oneOf(p.Name, "error", "react"):
+		return ""
 	}
 	return "me"
 }
@@ -598,6 +601,9 @@ type pair struct {
 	V any
 }
 
+// leadingQuotes are the >>numbers a reply starts with, noise in a short list.
+var leadingQuotes = regexp.MustCompile(`^(>>\d+\s*)+`)
+
 func (s *Server) parseTemplates() error {
 	funcs := template.FuncMap{
 		"pair": func(p page, v any) pair { return pair{p, v} },
@@ -605,6 +611,7 @@ func (s *Server) parseTemplates() error {
 			return []string{"#e5b800", "#9ece6a", "#ff5c57", "#7aa2f7", "#c026d3", "#f76b15", "#c9c9c4"}
 		},
 		"wordmark": wordmark,
+		"unquoted": func(s string) string { return leadingQuotes.ReplaceAllString(s, "") },
 		"ticks":    ticks,
 		"mmss": func(d time.Duration) string {
 			s := int(max(d, time.Second).Round(time.Second) / time.Second)

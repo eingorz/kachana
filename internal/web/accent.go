@@ -119,11 +119,8 @@ func accentVars(accent, bg string) string {
 		c = lit(c, 0.82) // every accent shines the same on black
 	}
 	c = readable(c, parseHex(bg))
-	on := "#000000"
-	if white := parseHex("#ffffff"); contrast(c, white) > contrast(c, rgb{}) {
-		on = "#ffffff"
-	}
-	return "--accent:" + c.hex() + ";--on-accent:" + on
+	// Text needs a dark accent on a light page, a button can stay bright.
+	return "--accent:" + c.hex() + ";--fill:" + lit(parseHex(accent), 0.82).hex() + ";--on-fill:#000000"
 }
 
 // accentCSS is a small stylesheet per colour; the CSP allows no inline styles.

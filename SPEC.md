@@ -71,14 +71,41 @@ Jazyk rozhraní: čeština a angličtina.
 
 ## Vzhled
 
-Směr Vercel / Linear: neutrální škála, linky 1 px, font Geist, hustý layout, téměř bez stínů.
-Accent jen na odkazy, aktivní prvky, hlavní tlačítko, greentext a chocholku kachny. Zvolené barvě se upraví světlost, aby zůstala čitelná.
-Bez gradientů, záře, ozdobných karet a sloganů v rozhraní. Ve feedu UI ustupuje obsahu.
+Černá, písmo stroje a obrázky. Je to imageboard, takže rozhraní drží ticho a barvu nesou fotky.
 
-**Maskot:** na hlavní stránce stojí vedle názvu velký pták, jako kdysi holka na 4chanu. Nakreslí ho majitel,
-jen obrys na průhledném pozadí (SVG, nebo velké PNG). Obrys se obarví podle motivu: tmavý na světlém, světlý na tmavém.
-Do té doby je tam jednoduchý dočasný obrys, který jde vyměnit záměnou jednoho souboru.
+- **Pozadí** tmavého motivu je čistě černé `#000`, světlého skoro bílé `#fafaf6`. Tmavý je výchozí pro nové instance.
+- **Písmo** je všude Geist Mono. Syne ExtraBold má jen název instance: velký na hlavní stránce, malý v liště.
+  Obě písma jsou přibalená v binárce i s licencemi.
+- **Tvary:** ostré rohy, linky 1 px jen mezi oblastmi. Žádná záře, stíny, gradienty ani rámečky v rámečcích.
+- **Vybraná nebo aktuální věc** je plný blok v obrácených barvách. Aktivita se kreslí jako svislé čárky.
+- **Accent** nese odkazy, zkratky boardů, hlavní tlačítko a chocholku kachny. Zvolené barvě se upraví světlost, aby text
+  měl v obou motivech kontrast aspoň 4,5:1. Greentext je vždy zelený.
+- **Fotky** se nijak neupravují. Rozpad na pixely existuje jen na pozadí za otevřeným Ctrl K.
+
+**Hlavní stránka:** pták a název, pod nimi boardy, aktivní thready a náhled vybraného threadu.
+**Board:** katalog velkých čtverců, vedle něj výpis threadů a archiv.
+**Thread:** první post zůstává vlevo na očích, odpovědi se posouvají vpravo, psaní je dole.
+**Mobil:** místo horní lišty je spodní: feed, boardy, hledat, nový, já.
+
+**Název** se vejde i dlouhý: rozdělí se až na tři řádky a zmenší. Šířky znaků jsou v `internal/web/wordmark.go`.
+
+**Maskot:** vedle názvu stojí pták, jako kdysi holka na 4chanu. Finální kresbu dodá majitel, do té doby je tam dočasná.
+Je to jediný soubor `internal/web/static/mascot.*`. SVG nebo PNG s průhledným pozadím se celé obarví podle motivu.
+SVG, které používá `currentColor`, se vloží do stránky a část s `class="accent"` dostane barvu uživatele.
 Admin může na své instanci nahrát vlastního maskota (obrys k obarvení, nebo hotový barevný obrázek), nebo ho vypnout.
+
+### Ctrl K
+
+- Hledá thready, posty a boardy podle textu, bez ohledu na velikost písmen a diakritiku. Číslo postu vede rovnou na něj.
+- Nabízí příkazy: nový thread, feed, psát jako anonym, nastavení, u moderátora a admina i správu.
+- **Podle autora se nehledá** a výsledky autora neukazují, ani u postů pod jménem. Jinak by šlo zjistit, kdo psal anonymně.
+- Na mobilu se otevírá ze spodní lišty. Bez JavaScriptu je z něj obyčejná stránka `/search`.
+
+### Klávesy
+
+Šipky pohyb, Enter otevřít, R odpovědět, N nový thread, G feed, A jméno / anonym, ? nápověda, Esc zpět. V odpovědi
+Ctrl Enter odešle a Tab přejde na volbu jména. Při psaní do pole klávesy nefungují a zkratky prohlížeče zůstávají, kromě
+Ctrl K a uvnitř něj Ctrl J (skok na příkazy). Všechno jde i myší a dotykem, na dotykovém zařízení se nápověda neukazuje.
 
 ## Architektura
 

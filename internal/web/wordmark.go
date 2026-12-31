@@ -43,6 +43,21 @@ func wordWidth(s string) int {
 	return w
 }
 
+// chop cuts a word that would make the whole name tiny.
+func chop(word string) []string {
+	const longest = 1500
+	parts := min((wordWidth(word)+longest-1)/longest, 3)
+	if parts < 2 {
+		return []string{word}
+	}
+	r := []rune(word)
+	var out []string
+	for i := range parts {
+		out = append(out, string(r[len(r)*i/parts:len(r)*(i+1)/parts]))
+	}
+	return out
+}
+
 // breakName splits the name into at most n lines, the longest as short as it
 // gets.
 func breakName(words []string, n int) ([]string, int) {
@@ -64,8 +79,14 @@ func breakName(words []string, n int) ([]string, int) {
 // wordmark draws the instance name as large as it fits, at most as large as in
 // the design. It is an SVG, so it scales down on a phone like a picture.
 func wordmark(name string) template.HTML {
-	const room = 860.0
-	words := strings.Fields(name)
+	const (
+		room  = 860.0
+		pitch = 112 // between lines, with room for diacritics
+	)
+	var words []string
+	for _, w := range strings.Fields(name) {
+		words = append(words, chop(w)...)
+	}
 	var lines []string
 	width, size := 0, 0.0
 	for n, largest := range []float64{117, 96, 70} {
@@ -75,11 +96,12 @@ func wordmark(name string) template.HTML {
 		}
 	}
 	var b strings.Builder
+	height := 100 + pitch*(len(lines)-1)
 	px := func(units int) int { return int(math.Round(float64(units) * size / 100)) }
 	fmt.Fprintf(&b, `<svg class="wordmark" viewBox="0 0 %d %d" width="%d" height="%d" aria-hidden="true">`,
-		width, 100*len(lines), px(width), px(100*len(lines)))
+		width, height, px(width), px(height))
 	for i, l := range lines {
-		fmt.Fprintf(&b, `<text x="0" y="%d">%s</text>`, 100*i+82, html.EscapeString(l))
+		fmt.Fprintf(&b, `<text x="0" y="%d">%s</text>`, pitch*i+82, html.EscapeString(l))
 	}
 	b.WriteString("</svg>")
 	return template.HTML(b.String())

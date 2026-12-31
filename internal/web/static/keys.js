@@ -21,6 +21,14 @@
   const items = () => (list ? [...list.querySelectorAll(list === threadPosts ? ":scope > .post" : ".item")] : []);
   const selected = () => list && list.querySelector(".sel");
 
+  // The board of the selected thread, on a phone the one with the latest post.
+  function markBoard(item) {
+    document.querySelectorAll(".board-row").forEach((b) => {
+      if (item && b.dataset.slug === item.dataset.board) b.setAttribute("aria-current", "true");
+      else b.removeAttribute("aria-current");
+    });
+  }
+
   function select(item, { focus = false } = {}) {
     if (!item) return;
     const old = selected();
@@ -29,10 +37,7 @@
       item.classList.add("sel");
       if (item.dataset.preview) {
         document.querySelectorAll(".preview").forEach((p) => { p.hidden = p.id !== item.dataset.preview; });
-        document.querySelectorAll(".board-row").forEach((b) => {
-          if (b.dataset.slug === item.dataset.board) b.setAttribute("aria-current", "true");
-          else b.removeAttribute("aria-current");
-        });
+        markBoard(item);
       }
     }
     if (!focus) return;
@@ -90,6 +95,7 @@
     addEventListener("hashchange", fromHash);
     if (list === threadPosts) fromHash();
     else if (matchMedia("(hover: hover)").matches) select(items()[0]);
+    else markBoard(items()[0]);
   }
 
   // Keys
@@ -156,7 +162,7 @@
       if (e.target === document.body && list !== threadPosts && open()) e.preventDefault();
       return;
     }
-    const act = { r: reply, n: newThread, g: () => go("/feed"), "?": () => showDialog(help) }[e.key.toLowerCase()];
+    const act = { r: reply, n: newThread, g: () => go("/feed"), a: switchIdentity, "?": () => showDialog(help) }[e.key.toLowerCase()];
     if (act) {
       e.preventDefault();
       act();
@@ -295,6 +301,14 @@
     // A link to the page that is already open only moves within it.
     if (e.target.closest("a.found")) palette.close();
   });
+
+  // The A key: the command of the palette without opening it.
+  async function switchIdentity() {
+    input.value = "";
+    await load();
+    const command = results.querySelector("button[name=as]");
+    if (command) command.click();
+  }
 
   palette.addEventListener("submit", async (e) => {
     const form = e.target;
