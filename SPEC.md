@@ -41,6 +41,14 @@ Slogan: *Easy private social media for your friends.*
 - Video MP4 a WebM bez převodu, s limitem velikosti. Formát, který prohlížeč nepřehraje, se odmítne s vysvětlením.
 - Soubory jsou dostupné jen přihlášeným.
 
+### Reakce
+- Rozhraní nikde nepoužívá systémová emoji.
+- Reakce jsou jen vlastní obrázky instance. Admin je nahraje (PNG, WebP, GIF), pojmenuje, seřadí a může je vyřadit,
+  aniž by zmizely staré reakce.
+- Stejnou sadu jde psát do postů jako `:nazev:`.
+- Nová instance dostane malou vlastní výchozí sadu. Obrázky leží v datech instance, prohlížeč nic nenačítá z cizího API.
+- Hromadný import z cizí služby není ve v1.
+
 ### Mobil
 - PWA: ikona na ploše, fullscreen, push notifikace na odpovědi a zmínky, volitelně na nové thready.
 - Na iPhonu push funguje až po přidání na plochu. Appka to při zapínání notifikací vysvětlí.
