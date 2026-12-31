@@ -92,6 +92,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return runImport(ctx, lang, args, getenv, stdout, stderr)
 	case "config":
 		return runConfig(lang, args, getenv, stdout, stderr)
+	case "css":
+		return runCSS(ctx, lang, args, getenv, stdout, stderr)
+	case "health":
+		return runHealth(ctx, lang, args, getenv, stdout, stderr)
 	case "backup", "verify", "restore", "update":
 		return operations(lang, getenv, stdout, stderr).Run(ctx, command, args)
 	case "version":
@@ -182,6 +186,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return fail(err.Error())
 	}
 	defer app.Close()
+	app.ImportCommand = importCommand(cfg)
 	health := ops.HealthHandler(version, st.Ping)
 	mux := http.NewServeMux()
 	mux.Handle("GET "+ops.HealthPath, health)

@@ -71,8 +71,11 @@ type Instance struct {
 	Accent   string // "#rrggbb"
 	Theme    string // "light", "dark" or "system"
 	// Icons replaces the built-in ones. They must load without a login. The
-	// first is also used in notifications and as the iPhone icon.
+	// first is also used in notifications.
 	Icons []Icon
+	// TouchIcon is for the iPhone, Badge for the status bar of Android. They
+	// belong to Icons; without them the first icon and no badge is used.
+	TouchIcon, Badge string
 }
 
 // Icon is an entry of the manifest.
@@ -97,7 +100,17 @@ func (in Instance) icons() []Icon {
 
 func (in Instance) icon() string { return in.icons()[0].Src }
 
+func (in Instance) badge() string {
+	if len(in.Icons) > 0 {
+		return in.Badge
+	}
+	return assetURL("badge-96.png")
+}
+
 func (in Instance) touchIcon() string {
+	if in.TouchIcon != "" {
+		return in.TouchIcon
+	}
 	if len(in.Icons) > 0 {
 		return in.icon()
 	}
@@ -205,7 +218,7 @@ func serviceWorker(in Instance) ([]byte, error) {
 		"title":   in.Name,
 		"message": text(in.Lang, "title.fallback"),
 		"icon":    in.icon(),
-		"badge":   assetURL("badge-96.png"),
+		"badge":   in.badge(),
 	})
 	if err != nil {
 		return nil, err

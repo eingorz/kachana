@@ -1,0 +1,10 @@
+{{define "content"}}<div class="narrow wide">{{template "setup-steps" .}}
+<h1>{{.T "setup.step_mascot"}}</h1>
+<p class="muted">{{.T "setup.mascot_intro"}}</p>
+{{template "error" .}}
+<form method="post" action="/setup/mascot" enctype="multipart/form-data" class="fields brand-form">{{template "csrf" .}}
+<div class="shows">{{template "brand-preview" pair . "mascot"}}</div>
+{{template "brand-choice" pair . "mascot"}}
+<button class="primary">{{.T "setup.next"}}</button>
+</form>
+{{template "setup-later" .}}</div>{{end}}

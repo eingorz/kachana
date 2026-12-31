@@ -182,6 +182,11 @@ document.addEventListener("input", (e) => {
     const box = e.target.form.elements.accent_default;
     if (box) box.checked = false;
   }
+  // The setup shows the chosen colour and theme before they are saved.
+  if (e.target.closest("[data-look]")) {
+    if (e.target.name === "theme") document.documentElement.dataset.theme = e.target.value;
+    if (e.target.name === "accent") document.querySelector('link[href^="/accent/"]').href = `/accent/${e.target.value.slice(1)}`;
+  }
 });
 
 document.addEventListener("submit", (e) => {
@@ -280,6 +285,11 @@ function showPicked(input) {
   const span = input.nextElementSibling;
   const file = input.files[0];
   span.textContent = file ? file.name : span.dataset.empty;
+  // A picked logo or mascot is there to be used.
+  const uses = file ? [...input.form.querySelectorAll(".uses input")] : [];
+  if (uses.length && !uses.some((u) => u.checked && /outline|colour/.test(u.value))) {
+    uses.find((u) => /outline|colour/.test(u.value)).checked = true;
+  }
   const form = input.closest(".compose");
   if (!form) return;
   input.setCustomValidity(isVideo(file) && file.size > Number(input.dataset.max) ? input.dataset.tooBig : "");

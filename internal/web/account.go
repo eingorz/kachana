@@ -1,7 +1,6 @@
 package web
 
 import (
-	"crypto/subtle"
 	"errors"
 	"net/http"
 	"regexp"
@@ -65,53 +64,6 @@ type accountForm struct {
 	Code string
 	Name string
 	Next string
-}
-
-// First start
-
-func (s *Server) setupOK(q *request) bool {
-	code := q.URL.Query().Get("code")
-	return subtle.ConstantTimeCompare([]byte(code), []byte(s.setupCode)) == 1
-}
-
-func (s *Server) setupPage(q *request) error {
-	if s.ready.Load() {
-		return q.redirect("/")
-	}
-	return q.render(http.StatusOK, "setup", q.T("setup.title"), accountForm{Code: map[bool]string{true: s.setupCode}[s.setupOK(q)]})
-}
-
-func (s *Server) setup(q *request) error {
-	if s.ready.Load() {
-		return q.redirect("/")
-	}
-	if !s.setupOK(q) {
-		return errForbidden
-	}
-	name := q.text("name")
-	err := q.checkName(name)
-	if err == nil {
-		err = checkPassword(q.PostFormValue("password"), q.PostFormValue("password2"))
-	}
-	if err != nil {
-		return q.renderErr(http.StatusUnprocessableEntity, "setup", q.T("setup.title"), accountForm{Code: s.setupCode, Name: name}, err)
-	}
-	st := q.settings
-	st.Lang, st.AnonName = q.lang, q.T("default.anon_name")
-	id, err := s.store.Setup(q.Context(), name, auth.HashPassword(q.PostFormValue("password")), st)
-	if errors.Is(err, store.ErrSetupDone) {
-		s.ready.Store(true)
-		return q.redirect("/login")
-	}
-	if err != nil {
-		return err
-	}
-	s.ready.Store(true)
-	s.log.Print("admin account created")
-	if err := q.startSession(id); err != nil {
-		return err
-	}
-	return q.redirect("/")
 }
 
 // Login

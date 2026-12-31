@@ -1,4 +1,4 @@
-{{define "content"}}<div class="narrow">{{template "mascot" .}}
+{{define "content"}}<div class="narrow">{{if .Data.Code}}{{template "setup-steps" .}}{{end}}{{template "mascot" .}}
 <h1>{{.T "setup.title"}}</h1>
 {{if .Data.Code}}
 <p class="muted">{{.T "setup.intro"}}</p>

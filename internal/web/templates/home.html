@@ -1,5 +1,6 @@
 {{define "content"}}{{$p := .}}{{$d := .Data}}
-<div class="hero">{{template "mascot" .}}<h1>{{wordmark .Settings.Name}}<span class="sr">{{.Settings.Name}}</span></h1></div>
+{{if and .User.IsAdmin .Settings.Setup}}<p class="notice">{{.T "setup.unfinished"}} <a href="/setup/{{.Settings.Setup}}">{{.T "setup.continue"}}</a></p>{{end}}
+<div class="hero">{{template "mascot" .}}<h1>{{if .Settings.Brand.Logo.Set}}{{template "logo" .}}{{else}}{{wordmark .Settings.Name}}<span class="sr">{{.Settings.Name}}</span>{{end}}</h1></div>
 <div class="cols" id="items" data-select="hover">
 <section class="col-boards"><header><h2>{{.T "nav.boards"}}</h2><span class="on-phone">{{.T "home.activity"}}</span></header>
 {{if not $d.Categories}}<p class="empty">{{.T "home.no_boards"}}{{if .User.IsAdmin}} <a href="/admin/boards">{{.T "home.create_board"}}</a>{{end}}</p>{{end}}

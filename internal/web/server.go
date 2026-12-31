@@ -57,6 +57,9 @@ type Server struct {
 	live      *hub
 	cursors   sealer        // of the feed
 	seed      func() uint64 // for the random order of a new feed
+
+	// ImportCommand brings in a dump of BORD on this machine. The setup shows it.
+	ImportCommand string
 }
 
 // New prepares the server; Close ends its background work.
@@ -125,7 +128,20 @@ func (s *Server) Close() {
 
 func (s *Server) pushInstance(ctx context.Context) (push.Instance, error) {
 	st, err := s.store.Settings(ctx)
-	return push.Instance{Name: st.Name, AnonName: st.AnonName, Lang: st.Lang, Accent: st.Accent, Theme: st.Theme}, err
+	in := push.Instance{Name: st.Name, AnonName: st.AnonName, Lang: st.Lang, Accent: st.Accent, Theme: st.Theme}
+	if v := st.Brand.Icon.Version; v != "" {
+		for _, purpose := range []string{"any", "maskable"} {
+			for _, size := range []string{"192", "512"} {
+				name := map[string]string{"any": "icon-", "maskable": "maskable-"}[purpose] + size
+				in.Icons = append(in.Icons, push.Icon{Src: brandURL(name, v), Sizes: size + "x" + size, Type: "image/png", Purpose: purpose})
+			}
+		}
+		in.TouchIcon = brandURL("touch-180", v)
+		if st.Brand.Badge.Set() {
+			in.Badge = brandURL("badge-96", v)
+		}
+	}
+	return in, err
 }
 
 // SetupURL is the one-time link that creates the admin, or "" when done.
@@ -222,7 +238,8 @@ func (s *Server) Handler() http.Handler {
 		static.ServeHTTP(w, r)
 	})
 	mux.HandleFunc("GET /accent/{color}", s.accentCSS)
-	mux.HandleFunc("GET /mascot.css", s.mascotCSS)
+	mux.HandleFunc("GET /brand.css", s.brandCSS)
+	mux.HandleFunc("GET /brand/{name}", s.brandFile)
 	app := s.push.Public()
 	for _, p := range push.PublicPaths {
 		mux.Handle(p, app)
@@ -230,6 +247,8 @@ func (s *Server) Handler() http.Handler {
 
 	on("GET /setup", public, s.setupPage)
 	on("POST /setup", public, s.setup)
+	on("GET /setup/{step}", admin, s.setupStep)
+	on("POST /setup/{step}", admin, s.saveSetupStep)
 	on("GET /login", public, s.loginPage)
 	on("POST /login", public, s.login)
 	on("GET /invite/{token}", public, s.registerPage)
@@ -292,6 +311,7 @@ func (s *Server) Handler() http.Handler {
 	on("POST /admin/reactions", admin, s.saveReaction)
 	on("GET /admin/instance", admin, s.instancePage)
 	on("POST /admin/instance", admin, s.saveInstance)
+	on("POST /admin/instance/{kind}", admin, s.saveBrand)
 
 	cross := http.NewCrossOriginProtection()
 	if err := cross.AddTrustedOrigin(s.cfg.PublicURL.String()); err != nil {
@@ -475,6 +495,9 @@ func (p page) Settings() store.Settings   { return p.settings }
 func (p page) VideoMB() int64             { return p.settings.VideoBytes() >> 20 }
 func (p page) Path() string               { return p.URL.Path }
 
+// Member is true on the pages of the site itself. The setup has no menus.
+func (p page) Member() bool { return p.user != nil && !strings.HasPrefix(p.Name, "setup") }
+
 // Tab is the part of the site the bar on a phone marks as current.
 func (p page) Tab() string {
 	switch {
@@ -557,7 +580,7 @@ func (q *request) renderErr(status int, name, title string, data any, formErr er
 	if d, ok := data.(interface{ boardSlug() string }); ok {
 		p.Board = d.boardSlug()
 	}
-	if q.user != nil {
+	if p.Member() {
 		cats, err := q.s.store.Categories(q.Context())
 		if err != nil {
 			return err
@@ -619,6 +642,7 @@ func (s *Server) parseTemplates() error {
 		"presets": func() []string {
 			return []string{"#e5b800", "#9ece6a", "#ff5c57", "#7aa2f7", "#c026d3", "#f76b15", "#c9c9c4"}
 		},
+		"oneach":   func(s ...string) []string { return s },
 		"wordmark": wordmark,
 		"unquoted": func(s string) string { return leadingQuotes.ReplaceAllString(s, "") },
 		"ticks":    ticks,

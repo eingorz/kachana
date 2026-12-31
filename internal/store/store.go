@@ -193,6 +193,12 @@ func fromNull(n sql.NullInt64) time.Time {
 type Settings struct {
 	Name, AnonName, Accent, Theme, Lang, Rules string
 	VideoMB                                    string // size limit of a video
+
+	// SaveSettings leaves these alone, they have methods of their own.
+	Brand     Brand
+	Setup     string // step of the first setup to continue with, "" = done
+	MascotOff bool
+	CSSOff    bool
 }
 
 // MaxVideoMB is the highest limit an admin can choose.
@@ -230,8 +236,20 @@ func (s *Store) Settings(ctx context.Context) (Settings, error) {
 		if p := f[k]; p != nil {
 			*p = v
 		}
+		switch k {
+		case "setup":
+			st.Setup = v
+		case "mascot_off":
+			st.MascotOff = v != ""
+		case "css_off":
+			st.CSSOff = v != ""
+		}
 	}
-	return st, rows.Err()
+	if err := rows.Err(); err != nil {
+		return st, err
+	}
+	st.Brand, err = s.brand(ctx)
+	return st, err
 }
 
 func saveSettings(ctx context.Context, tx *sql.Tx, st Settings) error {

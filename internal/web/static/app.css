@@ -147,8 +147,11 @@ section > .empty { padding: 4px 18px; }
 /* Main page */
 .page-home main { display: flex; flex-direction: column; }
 .page-home .cols { flex: 1; }
-.mascot { flex: none; width: 256px; height: 256px; background: var(--strong); }
-.mascot.drawn { background: none; color: var(--strong); }
+/* An image painted in the colour of the text; the mask is in /brand.css. */
+.tint { background: currentColor; }
+.mascot { flex: none; width: 256px; height: 256px; color: var(--strong); object-fit: contain; object-position: center bottom; }
+.logo { display: block; width: auto; height: auto; max-width: 100%; color: var(--strong); object-fit: contain; object-position: left center; }
+.brand .logo { height: 24px; max-width: 200px; }
 .mascot svg { display: block; width: 100%; height: 100%; }
 .mascot .accent { stroke: var(--accent); }
 .narrow > .mascot { width: 132px; height: 132px; margin-left: -10px; }
@@ -349,6 +352,27 @@ dialog { color: var(--fg); background: var(--bg); border: 0; padding: 0; }
 .avatar-field, .accent-field { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .accent-field + .check { margin-top: 12px; }
 input[type=color] { width: 46px; height: 34px; padding: 3px; border: 1px solid var(--edge); background: var(--bg); cursor: pointer; }
+.uses input { appearance: none; flex: none; width: 16px; height: 16px; margin: 0; border: 1px solid var(--edge); background: var(--bg); cursor: pointer; }
+.uses input:checked { border: 4px solid var(--bg); background: var(--accent); outline: 1px solid var(--edge); outline-offset: -1px; }
+.uses input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.uses { display: grid; gap: 10px; }
+.brand-form > :is(button, .file) { justify-self: start; }
+.shows { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); }
+.show { display: flex; align-items: center; justify-content: center; gap: 16px; min-width: 0; height: 168px; padding: 16px; }
+.show.dark { --strong: #f2f2eb; background: #000; color: #f2f2eb; }
+.show.light { --strong: #0b0b0c; background: #fafaf6; color: #0b0b0c; }
+.show .mascot { width: 100%; height: 100%; }
+.show .logo { max-height: 100%; }
+.show .logo.tint { width: 100%; }
+.show .cut { border-radius: 50%; }
+textarea.code { font-size: 13px; white-space: pre; overflow-x: auto; }
+.steps { display: flex; flex-wrap: wrap; gap: 2px; color: var(--muted); }
+.steps li { padding: 1px 9px; }
+.steps [aria-current] { background: var(--strong); color: var(--bg); }
+.steps a { color: inherit !important; }
+.board-rows { display: grid; gap: 8px; }
+.board-pick { display: grid; grid-template-columns: 16px 120px minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; }
+.board-pick label { color: var(--muted); }
 .swatch { width: 24px; min-height: 24px; padding: 0; }
 .swatch[data-color="#e5b800"], .swatch[data-color="#e5b800"]:hover { background: #e5b800; }
 .swatch[data-color="#9ece6a"], .swatch[data-color="#9ece6a"]:hover { background: #9ece6a; }
@@ -422,6 +446,9 @@ input[type=color] { width: 46px; height: 34px; padding: 3px; border: 1px solid v
   .hero { flex-direction: column; align-items: center; gap: 12px; min-height: 0; padding: 40px 16px 24px; }
   .hero h1 { max-width: 100%; margin: 0; }
   .mascot { width: 208px; height: 208px; }
+  .show { height: 132px; padding: 12px; gap: 8px; }
+  .board-pick { grid-template-columns: 16px 1fr 2fr; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .board-pick label + label + label { grid-column: 2 / -1; }
   .wordmark { width: auto; max-height: 150px; }
   .cols { grid-template-columns: minmax(0, 1fr); border: 0; }
   .cols > section + section { border: 0; }

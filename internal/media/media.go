@@ -41,6 +41,8 @@ var (
 	ErrPixels   = errors.New("image dimensions too large")
 	ErrBroken   = errors.New("image cannot be decoded")
 	ErrAnimated = errors.New("animated webp is not supported")
+	ErrOpaque   = errors.New("an outline needs a transparent background")
+	ErrEmpty    = errors.New("nothing is visible in the image")
 )
 
 type File struct {
@@ -234,6 +236,13 @@ func encode(img image.Image, preferJPEG bool) (File, error) {
 		return File{}, err
 	}
 	return File{buf.Bytes(), "image/jpeg", b.Dx(), b.Dy()}, nil
+}
+
+func encodePNG(img image.Image) (File, error) {
+	var buf bytes.Buffer
+	err := png.Encode(&buf, img)
+	b := img.Bounds()
+	return File{buf.Bytes(), "image/png", b.Dx(), b.Dy()}, err
 }
 
 // orient applies an EXIF orientation (1-8) to the pixels.

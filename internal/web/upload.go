@@ -163,6 +163,10 @@ func imageError(err error) error {
 		return invalid("error.image_pixels")
 	case errors.Is(err, media.ErrAnimated):
 		return invalid("error.image_animated")
+	case errors.Is(err, media.ErrOpaque):
+		return invalid("error.image_opaque")
+	case errors.Is(err, media.ErrEmpty):
+		return invalid("error.image_empty")
 	case errors.Is(err, media.ErrBroken):
 		return invalid("error.image_broken")
 	}

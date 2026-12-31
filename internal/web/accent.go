@@ -135,12 +135,3 @@ func (s *Server) accentCSS(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=86400")
 	fmt.Fprintf(w, ":root{%s}\n:root[data-theme=dark]{%s}\n@media (prefers-color-scheme:dark){:root[data-theme=system]{%s}}\n", light, dark, dark)
 }
-
-// mascotCSS paints the outline of static/mascot.* in the text colour, so the
-// file can be replaced by any SVG or PNG with a transparent background.
-func (s *Server) mascotCSS(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/css; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=3600")
-	m := `url("` + s.mascot + "?v=" + s.version + `") center bottom / contain no-repeat`
-	fmt.Fprintf(w, ".mascot{-webkit-mask:%s;mask:%s}\n", m, m)
-}

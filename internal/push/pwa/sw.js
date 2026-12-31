@@ -40,7 +40,7 @@ self.addEventListener("push", (e) => {
   e.waitUntil(self.registration.showNotification(m.title || config.title, {
     body: m.body || (m.title ? "" : config.message),
     icon: m.icon || config.icon,
-    badge: m.badge || config.badge,
+    badge: m.badge || config.badge || undefined,
     tag: m.tag || "general",
     data: { url: m.url || "/" },
   }));

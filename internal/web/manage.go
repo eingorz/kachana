@@ -8,14 +8,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/eingorz/kachana/internal/i18n"
 	"github.com/eingorz/kachana/internal/store"
 )
 
-const (
-	maxThreadLimit = 10000
-	maxRules       = 10000
-)
+const maxThreadLimit = 10000
 
 func (q *request) number(name string, lo, hi int) (int, error) {
 	n, err := strconv.Atoi(strings.TrimSpace(q.PostFormValue(name)))
@@ -27,7 +23,11 @@ func (q *request) number(name string, lo, hi int) (int, error) {
 
 // line reads a required one-line text.
 func (q *request) line(name string, max int) (string, error) {
-	v := strings.Join(strings.Fields(q.PostFormValue(name)), " ")
+	return oneLine(q.PostFormValue(name), max)
+}
+
+func oneLine(v string, max int) (string, error) {
+	v = strings.Join(strings.Fields(v), " ")
 	if v == "" {
 		return "", invalid("error.required")
 	}
@@ -251,8 +251,10 @@ func (s *Server) saveCategory(q *request) error {
 	return q.redirect("/admin/boards?ok=saved")
 }
 
+func cleanSlug(s string) string { return strings.ToLower(strings.Trim(s, "/ \r\n\t")) }
+
 func (s *Server) saveBoard(q *request) error {
-	b := store.Board{Slug: strings.ToLower(strings.Trim(q.text("slug"), "/ "))}
+	b := store.Board{Slug: cleanSlug(q.PostFormValue("slug"))}
 	b.ID, _ = strconv.ParseInt(q.PostFormValue("id"), 10, 64)
 	b.CategoryID, _ = strconv.ParseInt(q.PostFormValue("category"), 10, 64)
 	b.Description = strings.Join(strings.Fields(q.PostFormValue("description")), " ")
@@ -312,49 +314,4 @@ func (s *Server) deleteCategory(q *request) error {
 		return err
 	}
 	return q.deleted(s.store.DeleteCategory(q.Context(), id))
-}
-
-// Instance
-
-func (s *Server) instancePage(q *request) error {
-	return q.render(http.StatusOK, "instance", q.T("instance.title"), q.settings)
-}
-
-func (s *Server) saveInstance(q *request) error {
-	st := store.Settings{Accent: strings.ToLower(q.PostFormValue("accent")), Theme: q.PostFormValue("theme"),
-		Lang: q.PostFormValue("lang"), Rules: q.text("rules"),
-		VideoMB: q.settings.VideoMB}
-	again := func(err error) error {
-		return q.renderErr(http.StatusUnprocessableEntity, "instance", q.T("instance.title"), st, err)
-	}
-	if !hexColor.MatchString(st.Accent) || !oneOf(st.Theme, "system", "light", "dark") || !i18n.Valid(st.Lang) {
-		return errBadInput
-	}
-	var err error
-	if st.Name, err = q.line("name", 40); err != nil {
-		return again(err)
-	}
-	if st.AnonName, err = q.line("anon_name", 40); err != nil {
-		return again(err)
-	}
-	if utf8.RuneCountInString(st.Rules) > maxRules {
-		return again(invalid("error.too_long", maxRules))
-	}
-	if q.PostForm.Has("video_mb") {
-		n, err := q.number("video_mb", 1, store.MaxVideoMB)
-		if err != nil {
-			return again(err)
-		}
-		st.VideoMB = strconv.Itoa(n)
-	}
-	// Nobody may look like the anonymous author.
-	if _, err := s.store.UserByName(q.Context(), st.AnonName); err == nil {
-		return again(invalid("error.name_taken"))
-	} else if !errors.Is(err, store.ErrNotFound) {
-		return err
-	}
-	if err := s.store.SaveSettings(q.Context(), st); err != nil {
-		return err
-	}
-	return q.redirect("/admin/instance?ok=saved")
 }

@@ -5,19 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>{{if .Title}}{{.Title}} · {{end}}{{.Settings.Name}}</title>
-<link rel="icon" href="/static/icon.svg?v={{.Version}}" type="image/svg+xml">
+{{if .Settings.Brand.Icon.Set}}{{$v := .Settings.Brand.Icon.Version}}<link rel="icon" href="/brand/icon-48?v={{$v}}" type="image/png" sizes="48x48">
+<link rel="icon" href="/brand/icon-192?v={{$v}}" type="image/png" sizes="192x192">{{else}}<link rel="icon" href="/static/icon.svg?v={{.Version}}" type="image/svg+xml">{{end}}
 <link rel="preload" href="/static/GeistMono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/Syne.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/app.css?v={{.Version}}">
 <link rel="stylesheet" href="/accent/{{.Accent}}">
-{{if and .Mascot (not .Drawing)}}<link rel="stylesheet" href="/mascot.css?v={{.Version}}">
+<link rel="stylesheet" href="/brand.css?v={{.BrandVersion}}">
+{{with .CustomCSS}}<link rel="stylesheet" href="{{.}}">
 {{end}}{{.Head}}<script src="/static/app.js?v={{.Version}}" defer></script>
-{{if .User}}<script src="/static/keys.js?v={{.Version}}" defer></script>
+{{if .Member}}<script src="/static/keys.js?v={{.Version}}" defer></script>
 {{end}}</head>
-<body class="page-{{.Name}}{{if .User}} member{{end}}" data-board="{{.Board}}">
+<body class="page-{{.Name}}{{if .Member}} member{{end}}" data-board="{{.Board}}">
 <header class="top">
-  <a class="brand" href="/">{{.Settings.Name}}</a>
-  {{if .User}}
+  <a class="brand" href="/">{{if .Settings.Brand.Logo.Set}}{{template "logo" .}}{{else}}{{.Settings.Name}}{{end}}</a>
+  {{if .Member}}
   <nav class="quick" aria-label="{{.T "nav.boards"}}">{{range .Boards}}<a href="/b/{{.Slug}}/catalog" title="{{.Name}}"{{if eq .Slug $.Board}} aria-current="true"{{end}}>{{.Slug}}</a>{{end}}</nav>
   <a class="find" href="/search" data-open="palette">{{.T "nav.search"}} <kbd>[Ctrl K]</kbd></a>
   <details class="menu">
@@ -30,7 +32,7 @@
 {{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
 {{template "content" .}}
 </main>
-{{if .User}}
+{{if .Member}}
 <footer class="keys">
 {{if eq .Name "thread"}}<span class="when-writing"><span><kbd>[Tab]</kbd> {{.T "keys.identity"}}</span><span><kbd>[Ctrl V]</kbd> {{.T "keys.paste"}}</span><span><kbd>[Ctrl Enter]</kbd> {{.T "keys.send"}}</span><span><kbd>[Esc]</kbd> {{.T "keys.back"}}</span></span>{{end}}
 <span class="when-reading">{{if or (eq .Tab "boards") (eq .Name "feed")}}<span><kbd>[↑ ↓]</kbd> {{.T "keys.move"}}</span>{{if ne .Name "thread"}}<button type="button" class="plain" data-key="Enter"><kbd>[Enter]</kbd> {{.T "keys.open"}}</button>{{end}}<button type="button" class="plain" data-key="r"><kbd>[R]</kbd> {{.T "keys.reply"}}</button>{{end}}<a href="/new{{with .Board}}?board={{.}}{{end}}"><kbd>[N]</kbd> {{.T "keys.new"}}</a><a href="/feed"{{if eq .Name "feed"}} hidden{{end}}><kbd>[G]</kbd> {{.T "keys.feed"}}</a><button type="button" class="plain" data-open="help"><kbd>[?]</kbd> {{.T "keys.help"}}</button></span>

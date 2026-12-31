@@ -52,7 +52,7 @@ func newMessage(e Event, k Kind, in Instance, lang string) message {
 		URL:   "/t/" + strconv.FormatInt(e.ThreadID, 10) + "#p" + id,
 		Tag:   "p" + id,
 		Icon:  in.icon(),
-		Badge: assetURL("badge-96.png"),
+		Badge: in.badge(),
 	}
 	if k == test {
 		m.Body, m.URL, m.Tag = text(lang, "test.body"), "/settings", "test"

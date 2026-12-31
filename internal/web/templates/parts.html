@@ -1,4 +1,31 @@
-{{define "mascot"}}{{if .Drawing}}<div class="mascot drawn" role="img" aria-label="{{.T "home.mascot"}}">{{.Drawing}}</div>{{else if .Mascot}}<div class="mascot" role="img" aria-label="{{.T "home.mascot"}}"></div>{{end}}{{end}}
+{{define "mascot"}}{{if not .Settings.MascotOff}}{{template "mascot-image" .}}{{end}}{{end}}
+
+{{define "mascot-image"}}{{$m := .Settings.Brand.Mascot}}{{if and $m.Set (not $m.Outline)}}<img class="mascot" src="/brand/mascot?v={{$m.Version}}" alt="{{.T "home.mascot"}}" width="{{$m.Width}}" height="{{$m.Height}}">{{else if or $m.Set (and .Mascot (not .Drawing))}}<div class="mascot tint tint-mascot" role="img" aria-label="{{.T "home.mascot"}}"></div>{{else if .Drawing}}<div class="mascot" role="img" aria-label="{{.T "home.mascot"}}">{{.Drawing}}</div>{{end}}{{end}}
+
+{{define "logo"}}{{with .Settings.Brand.Logo}}{{if .Outline}}<span class="logo tint tint-logo" role="img" aria-label="{{$.Settings.Name}}"></span>{{else}}<img class="logo" src="/brand/logo?v={{.Version}}" alt="{{$.Settings.Name}}" width="{{.Width}}" height="{{.Height}}">{{end}}{{end}}{{end}}
+
+{{/* what is chosen now, on both backgrounds; .V is a kind from store.Brand* */}}
+{{define "brand-preview"}}{{$b := .P.Settings.Brand}}{{range $on := oneach "dark" "light"}}<div class="show {{$on}}">{{if eq $.V "mascot"}}{{template "mascot-image" $.P}}{{else if eq $.V "logo"}}{{if $b.Logo.Set}}{{template "logo" $.P}}{{else}}{{wordmark $.P.Settings.Name}}{{end}}{{else if $b.Icon.Set}}<img src="/brand/icon-192?v={{$b.Icon.Version}}" alt="" width="64" height="64"><img class="cut" src="/brand/maskable-192?v={{$b.Icon.Version}}" alt="" width="64" height="64">{{else}}<img src="/pwa/icon-192.png" alt="" width="64" height="64"><img class="cut" src="/pwa/maskable-192.png" alt="" width="64" height="64">{{end}}</div>{{end}}{{end}}
+
+{{/* the choice between the default, an upload and nothing; .V is a kind */}}
+{{define "brand-choice"}}{{$p := .P}}{{$use := .P.BrandUse .V}}<fieldset class="uses"><legend class="sr">{{$p.T "brand.use"}}</legend>
+<label class="check"><input type="radio" name="use" value="default"{{if eq $use "default"}} checked{{end}}>{{if eq .V "logo"}}{{$p.T "brand.default_logo"}}{{else if eq .V "mascot"}}{{$p.T "brand.default_mascot"}}{{else}}{{$p.T "brand.default_icon"}}{{end}}</label>
+{{if ne .V "icon"}}<label class="check"><input type="radio" name="use" value="outline"{{if eq $use "outline"}} checked{{end}}>{{$p.T "brand.outline"}}</label>{{end}}
+<label class="check"><input type="radio" name="use" value="colour"{{if eq $use "colour"}} checked{{end}}>{{if eq .V "icon"}}{{$p.T "brand.own"}}{{else}}{{$p.T "brand.colour"}}{{end}}</label>
+{{if eq .V "mascot"}}<label class="check"><input type="radio" name="use" value="off"{{if eq $use "off"}} checked{{end}}>{{$p.T "brand.no_mascot"}}</label>{{end}}
+</fieldset>
+<label class="file"><input type="file" name="image" accept="image/png,image/webp,image/jpeg"><span data-empty="{{$p.T "brand.pick"}}">{{$p.T "brand.pick"}}</span></label>{{end}}
+
+{{/* .V is store.Settings or something with the same fields */}}
+{{define "look-fields"}}{{$p := .P}}<label class="field"><span>{{$p.T "instance.name"}}</span><input name="name" value="{{.V.Name}}" maxlength="40" required></label>
+<label class="field"><span>{{$p.T "instance.anon_name"}}</span><input name="anon_name" value="{{.V.AnonName}}" maxlength="40" required></label>
+<div class="field"><span>{{$p.T "instance.accent"}}</span>{{template "accent-field" pair $p .V.Accent}}</div>
+<label class="field"><span>{{$p.T "instance.theme"}}</span><select name="theme">{{template "theme-options" pair $p .V.Theme}}</select></label>
+<label class="field"><span>{{$p.T "instance.lang"}}</span><select name="lang">{{template "lang-options" pair $p .V.Lang}}</select></label>{{end}}
+
+{{define "setup-steps"}}<ol class="steps">{{range .SetupSteps}}<li{{if .Current}} aria-current="step"{{end}}>{{if .Href}}<a href="{{.Href}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</li>{{end}}</ol>{{end}}
+
+{{define "setup-later"}}<p class="muted">{{.T "setup.later"}}</p>{{end}}
 
 {{define "menu-items"}}<div class="menu-items">
 <a href="/u/{{.User.Name}}">{{.T "nav.profile"}}</a>

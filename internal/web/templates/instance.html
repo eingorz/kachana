@@ -1,13 +1,26 @@
-{{define "content"}}<div class="narrow wide">
+{{define "content"}}{{$p := .}}<div class="narrow wide">
 <h1>{{.T "instance.title"}}</h1>
 {{template "error" .}}
 <form method="post" action="/admin/instance" class="fields">{{template "csrf" .}}
-<label class="field"><span>{{.T "instance.name"}}</span><input name="name" value="{{.Data.Name}}" maxlength="40" required></label>
-<label class="field"><span>{{.T "instance.anon_name"}}</span><input name="anon_name" value="{{.Data.AnonName}}" maxlength="40" required></label>
-<div class="field"><span>{{.T "instance.accent"}}</span>{{template "accent-field" pair . .Data.Accent}}</div>
-<label class="field"><span>{{.T "instance.theme"}}</span><select name="theme">{{template "theme-options" pair . .Data.Theme}}</select></label>
-<label class="field"><span>{{.T "instance.lang"}}</span><select name="lang">{{template "lang-options" pair . .Data.Lang}}</select></label>
+{{template "look-fields" pair . .Data}}
 <label class="field"><span>{{.T "instance.video_mb"}}</span><input type="number" name="video_mb" value="{{.Data.VideoMB}}" min="1" max="2000" required></label>
 <label class="field"><span>{{.T "instance.rules"}}</span><textarea name="rules" rows="8" maxlength="10000">{{.Data.Rules}}</textarea></label>
 <div class="field"><span></span><button class="primary">{{.T "action.save"}}</button></div>
+</form>
+<p class="muted">{{.T "brand.note"}}</p>
+{{range oneach "logo" "mascot" "icon"}}<form method="post" action="/admin/instance/{{.}}" enctype="multipart/form-data" class="fields brand-form" id="{{.}}">{{template "csrf" $p}}
+<h2>{{if eq . "logo"}}{{$p.T "brand.logo"}}{{else if eq . "mascot"}}{{$p.T "brand.mascot"}}{{else}}{{$p.T "brand.icon"}}{{end}}</h2>
+<div class="shows">{{template "brand-preview" pair $p .}}</div>
+{{if eq . "icon"}}<p class="muted">{{$p.T "brand.icon_note"}}</p>{{end}}
+{{template "brand-choice" pair $p .}}
+<button>{{$p.T "action.save"}}</button>
+</form>
+{{end}}<form method="post" action="/admin/instance/css" class="fields brand-form" id="css">{{template "csrf" .}}
+<h2>{{.T "brand.css"}}</h2>
+<p class="muted">{{.T "brand.css_note"}}</p>
+<textarea class="code" name="css" rows="12" spellcheck="false" autocapitalize="none" aria-label="{{.T "brand.css"}}" placeholder=":root { --bg: #101418; }">
+{{.Data.CSS}}</textarea>
+<label class="check"><input type="checkbox" name="on" value="1"{{if not .Settings.CSSOff}} checked{{end}}>{{.T "brand.css_on"}}</label>
+<p class="muted">{{.T "brand.css_rescue"}} <code>kachana css off</code></p>
+<button>{{.T "action.save"}}</button>
 </form></div>{{end}}

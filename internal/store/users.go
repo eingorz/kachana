@@ -130,7 +130,8 @@ func insertUser(ctx context.Context, tx *sql.Tx, now int64, name, hash string, r
 	return res.LastInsertId()
 }
 
-// Setup creates the first admin and the initial settings. It works only once.
+// Setup creates the first admin and the initial settings, including the step
+// the setup continues with. It works only once.
 func (s *Store) Setup(ctx context.Context, name, hash string, st Settings) (int64, error) {
 	var id int64
 	err := s.tx(ctx, func(tx *sql.Tx) error {
@@ -142,6 +143,9 @@ func (s *Store) Setup(ctx context.Context, name, hash string, st Settings) (int6
 			return ErrSetupDone
 		}
 		if err := saveSettings(ctx, tx, st); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE settings SET value = ? WHERE key = 'setup'", st.Setup); err != nil {
 			return err
 		}
 		var err error

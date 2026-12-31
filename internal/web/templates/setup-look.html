@@ -1,0 +1,9 @@
+{{define "content"}}<div class="narrow wide">{{template "setup-steps" .}}
+<h1>{{.T "setup.step_look"}}</h1>
+<p class="muted">{{.T "setup.look_intro"}}</p>
+{{template "error" .}}
+<form method="post" action="/setup/look" class="fields" data-look>{{template "csrf" .}}
+{{template "look-fields" pair . .Data}}
+<div class="field"><span></span><button class="primary">{{.T "setup.next"}}</button></div>
+</form>
+{{template "setup-later" .}}</div>{{end}}
