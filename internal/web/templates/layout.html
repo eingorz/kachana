@@ -16,6 +16,7 @@
 <header class="top">
   <a class="brand" href="/">{{template "logo"}}<span>{{.Settings.Name}}</span></a>
   {{if .User}}
+  <a class="to-feed" href="/feed"{{if eq .Path "/feed"}} aria-current="page"{{end}}>{{.T "feed.title"}}</a>
   <nav class="quick" aria-label="{{.T "nav.boards"}}">{{range .Boards}}<a href="/b/{{.Slug}}" title="{{.Name}}">/{{.Slug}}/</a>{{end}}</nav>
   <details class="menu">
     <summary>{{template "avatar" pair . .User.AvatarKey}}<span>{{.User.Name}}</span></summary>

@@ -1,0 +1,5 @@
+{{define "content"}}<div class="narrow wide">
+<h1>{{.T "feed.reply"}}</h1>
+{{template "post" pair . .Data.Post}}
+{{template "post-form" pair . .Data.Form}}
+</div>{{end}}

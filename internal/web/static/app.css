@@ -124,6 +124,31 @@ input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
 .rows b, .cat-text b { font-weight: 600; }
 .home .empty { margin-top: 12px; }
 
+/* Feed: one post per screen under the header */
+.to-feed { flex: none; font-weight: 500; }
+.to-feed[aria-current] { color: var(--accent); }
+.feed { position: fixed; inset: 48px 0 0; overflow-y: scroll; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; outline: 0; }
+.feed > .empty, .feed-more { max-width: 640px; margin: 24px auto; text-align: center; }
+.feed-post { display: flex; flex-direction: column; gap: 12px; height: 100%; max-width: 720px; margin: 0 auto; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; }
+.feed-head { display: flex; gap: 8px; flex: none; }
+.feed-head .mono { color: var(--accent); }
+.feed-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.feed-body { display: flex; flex-direction: column; flex: 1; gap: 12px; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.feed-media { display: flex; flex: 1 0 min(60%, 320px); min-height: 0; align-items: center; justify-content: center; }
+.feed-media > * { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.feed-media img { position: relative; }
+.feed-text { flex: none; font-size: 16px; }
+.feed-text a { color: var(--accent); }
+.feed-post:not(.plain) .feed-media { flex-basis: 70%; }
+.feed-post.plain .feed-text { margin: auto 0; font-size: clamp(20px, 5.5vw, 30px); line-height: 1.35; letter-spacing: -.01em; }
+.feed-foot { flex: none; }
+.feed-actions { display: flex; gap: 20px; margin-top: 8px; font-weight: 500; }
+.feed-actions > * { padding: 6px 0; }
+.feed-note { position: fixed; z-index: 15; left: 50%; bottom: 24px; margin: 0; transform: translateX(-50%); }
+.feed-dialog { width: min(640px, calc(100vw - 24px)); padding: 16px; color: var(--fg); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 8px; }
+.feed-dialog::backdrop { background: rgb(0 0 0 / .5); }
+.feed-dialog .compose { margin: 0; }
+
 /* Boards and threads */
 .page-head { margin-bottom: 16px; }
 .page-head .mono { color: var(--accent); }

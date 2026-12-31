@@ -104,3 +104,19 @@
 <select name="days" aria-label="{{$p.T "users.ban_length"}}"><option value="1">{{$p.T "users.ban_day"}}</option><option value="7">{{$p.T "users.ban_week"}}</option><option value="30">{{$p.T "users.ban_month"}}</option><option value="0">{{$p.T "users.ban_forever"}}</option></select>
 <input name="reason" maxlength="200" placeholder="{{$p.T "users.ban_reason"}}" aria-label="{{$p.T "users.ban_reason"}}" autocomplete="off">
 <button class="small danger">{{$p.T "action.ban"}}</button></form></details>{{end}}{{end}}{{end}}
+
+{{/* .V is a list of feedPost. No id attributes: the feed goes round, so a post
+can be on the page twice. */}}
+{{define "feed-posts"}}{{$p := .P}}{{range .V}}{{$f := .}}{{with .Post}}<article class="feed-post{{if not .File}} plain{{end}}" data-post="{{.ID}}">
+<div class="feed-head"><a class="mono" href="/b/{{$f.Board}}">/{{$f.Board}}/</a> <a class="feed-title" href="/t/{{.ThreadID}}#p{{.ID}}">{{if $f.Subject}}{{$f.Subject}}{{else}}{{$p.T "thread.untitled" .ThreadID}}{{end}}</a></div>
+<div class="feed-body">
+{{with .File}}{{if .Missing}}<p class="missing">{{$p.T "post.missing_file"}}</p>{{else if .IsVideo}}<div class="feed-media"><video src="/file/{{.Key}}" poster="/file/{{.Key}}?thumb" width="{{.Width}}" height="{{.Height}}" muted loop playsinline controls preload="none" aria-label="{{$p.T "post.video"}} {{mmss .Duration}}"></video></div>{{else}}<div class="feed-media"><img src="/file/{{.Key}}" alt="{{$p.T "post.image"}} {{.Width}}×{{.Height}}" width="{{.Width}}" height="{{.Height}}" loading="lazy"></div>{{end}}{{end}}
+{{if .HTML}}<div class="feed-text">{{.HTML}}</div>{{end}}
+</div>
+<div class="feed-foot">
+<div class="post-head">{{template "author" pair $p .}}{{if .Mine}}<span class="tag">{{$p.T "post.mine"}}</span>{{end}} <span class="muted">{{template "time" pair $p .CreatedAt}}</span></div>
+{{template "reactions" pair $p .}}
+<div class="feed-actions">{{if not $f.Closed}}<a class="feed-reply" href="/p/{{.ID}}/reply">{{$p.T "feed.reply"}}</a>{{end}}<a href="/t/{{.ThreadID}}#p{{.ID}}">{{$p.T "feed.thread"}}</a>{{if .File}}{{if .File.IsVideo}}<button class="plain feed-sound" type="button" hidden data-on="{{$p.T "feed.sound_on"}}" data-off="{{$p.T "feed.sound_off"}}">{{$p.T "feed.sound_on"}}</button>{{end}}{{end}}</div>
+</div>
+</article>
+{{end}}{{end}}{{end}}

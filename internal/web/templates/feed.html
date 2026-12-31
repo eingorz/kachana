@@ -1,0 +1,8 @@
+{{define "content"}}<div class="feed" id="feed" tabindex="-1" data-csrf="{{.CSRF}}" data-next="{{.Data.Next}}">
+{{if not .Data.Posts}}<p class="empty">{{.T "feed.empty"}}</p>{{end}}
+{{template "feed-posts" pair . .Data.Posts}}
+{{if .Data.Posts}}<p class="feed-more"><a href="/feed?cursor={{.Data.Next}}" rel="next">{{.T "feed.more"}}</a></p>{{end}}
+</div>
+<p class="feed-note notice" id="feed-note" role="status" hidden data-sent="{{.T "feed.sent"}}" data-offline="{{.T "feed.offline"}}"></p>
+<dialog class="feed-dialog" id="feed-dialog" aria-label="{{.T "feed.reply"}}"></dialog>
+<script src="/static/feed.js?v={{.Version}}" defer></script>{{end}}
