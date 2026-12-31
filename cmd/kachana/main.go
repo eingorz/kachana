@@ -13,6 +13,7 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -20,6 +21,7 @@ import (
 	"github.com/eingorz/kachana/internal/config"
 	"github.com/eingorz/kachana/internal/demo"
 	"github.com/eingorz/kachana/internal/i18n"
+	"github.com/eingorz/kachana/internal/ops"
 	"github.com/eingorz/kachana/internal/store"
 	"github.com/eingorz/kachana/internal/web"
 )
@@ -33,7 +35,7 @@ func main() {
 }
 
 func language(getenv func(string) string) string {
-	for _, k := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
+	for _, k := range []string{"KACHANA_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
 		if v := getenv(k); v != "" {
 			v, _, _ = strings.Cut(v, "_")
 			if l := i18n.Match(v); l != "" {
@@ -43,6 +45,27 @@ func language(getenv func(string) string) string {
 		}
 	}
 	return "en"
+}
+
+// listenError explains why a port cannot be used and what to do about it.
+func listenError(t func(string, ...any) string, cfg *config.Config, port int, err error) []string {
+	other := port + 1
+	if port < 1024 || other > 65535 {
+		other = config.DefaultPort
+	}
+	hint := t("cli.port_help", other, cfg.File)
+	if cfg.TLS {
+		hint = t("cli.tls_ports")
+	}
+	switch {
+	case errors.Is(err, syscall.EADDRINUSE):
+		return []string{t("cli.port_busy", port, cfg.Addr), hint}
+	case errors.Is(err, syscall.EACCES):
+		return []string{t("cli.port_denied", port, cfg.Addr), hint}
+	case errors.Is(err, syscall.EADDRNOTAVAIL):
+		return []string{t("cli.addr_missing", cfg.Addr, cfg.File)}
+	}
+	return []string{t("cli.listen_failed", net.JoinHostPort(cfg.Addr, strconv.Itoa(port)), err)}
 }
 
 func run(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
@@ -67,6 +90,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	case "serve", "demo":
 	case "import":
 		return runImport(ctx, lang, args, getenv, stdout, stderr)
+	case "config":
+		return runConfig(lang, args, getenv, stdout, stderr)
+	case "backup", "verify", "restore", "update":
+		return operations(lang, getenv, stdout, stderr).Run(ctx, command, args)
 	case "version":
 		fmt.Fprintln(stdout, version)
 		return 0
@@ -97,26 +124,27 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return fail("", t("cli.unknown_command", rest[0]))
 	}
 
+	// A restore cut short may have moved the config file too, so it is read again.
+	if err := ops.Recover(layout(cfg)); err != nil {
+		return fail(opsText(lang, err))
+	}
+	if cfg, _, err = config.Load(args, getenv, stderr); err != nil {
+		return fail(err.Error())
+	}
+
 	// Take the port first: a second instance must not touch the data.
 	ln, err := net.Listen("tcp", cfg.Listen())
 	if err != nil {
-		other := cfg.Port + 1
-		if cfg.Port < 1024 {
-			other = config.DefaultPort
-		} else if other > 65535 {
-			other = config.DefaultPort
-		}
-		switch {
-		case errors.Is(err, syscall.EADDRINUSE):
-			return fail(t("cli.port_busy", cfg.Port, cfg.Addr), t("cli.port_help", other, cfg.File))
-		case errors.Is(err, syscall.EACCES):
-			return fail(t("cli.port_denied", cfg.Port, cfg.Addr), t("cli.port_help", other, cfg.File))
-		case errors.Is(err, syscall.EADDRNOTAVAIL):
-			return fail(t("cli.addr_missing", cfg.Addr, cfg.File))
-		}
-		return fail(t("cli.listen_failed", cfg.Listen(), err))
+		return fail(listenError(t, cfg, cfg.Port, err)...)
 	}
 	defer ln.Close()
+	var plain net.Listener // for tls = auto
+	if cfg.TLS {
+		if plain, err = net.Listen("tcp", net.JoinHostPort(cfg.Addr, strconv.Itoa(config.HTTPPort))); err != nil {
+			return fail(listenError(t, cfg, config.HTTPPort, err)...)
+		}
+		defer plain.Close()
+	}
 
 	st, err := store.Open(cfg.DataDir)
 	if errors.Is(err, store.ErrTooNew) {
@@ -154,8 +182,12 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return fail(err.Error())
 	}
 	defer app.Close()
+	health := ops.HealthHandler(version, st.Ping)
+	mux := http.NewServeMux()
+	mux.Handle("GET "+ops.HealthPath, health)
+	mux.Handle("/", app.Handler())
 	srv := &http.Server{
-		Handler:           app.Handler(),
+		Handler:           mux,
 		ErrorLog:          lg,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       5 * time.Minute, // photos over a slow mobile connection
@@ -171,8 +203,20 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		lg.Print(t("cli.setup", u))
 	}
 
-	served := make(chan error, 1)
-	go func() { served <- srv.Serve(ln) }()
+	served := make(chan error, 2)
+	servers := []*http.Server{srv}
+	if cfg.TLS {
+		certs := newCertificates(cfg, lg, t)
+		srv.TLSConfig = certs.TLSConfig()
+		door := &http.Server{Handler: certs.HTTPHandler(plainHandler(cfg, health)), ErrorLog: lg,
+			ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute}
+		servers = append(servers, door)
+		go func() { served <- door.Serve(plain) }()
+		go func() { served <- srv.ServeTLS(ln, "", "") }()
+		go certs.obtain()
+	} else {
+		go func() { served <- srv.Serve(ln) }()
+	}
 	select {
 	case err := <-served:
 		return fail(err.Error())
@@ -182,8 +226,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	// Requests in progress get a moment to finish.
 	limit, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	if err := srv.Shutdown(limit); err != nil {
-		srv.Close()
+	for _, s := range servers {
+		if err := s.Shutdown(limit); err != nil {
+			s.Close()
+		}
 	}
 	lg.Print(t("cli.stopped"))
 	return 0

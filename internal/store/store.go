@@ -79,6 +79,26 @@ func Open(dir string) (*Store, error) {
 	return s, nil
 }
 
+// SchemaVersion is the newest database schema this binary knows.
+func SchemaVersion() int {
+	names, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		panic(err) // the pattern is fixed
+	}
+	return len(names)
+}
+
+// Dirs are the directories in the data directory that belong to a backup.
+// Avatars, attachments and the images of reactions are all in uploads; the key
+// for push notifications is in the database.
+var Dirs = []string{"uploads"}
+
+// Ping reports whether the database answers.
+func (s *Store) Ping(ctx context.Context) error {
+	var n int
+	return s.db.QueryRowContext(ctx, "SELECT count(*) FROM settings").Scan(&n)
+}
+
 func (s *Store) Close() error { return s.db.Close() }
 
 // Push is the part of the store that notifications need.

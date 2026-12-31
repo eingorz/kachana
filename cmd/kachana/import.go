@@ -14,6 +14,7 @@ import (
 	"github.com/eingorz/kachana/internal/bordimport"
 	"github.com/eingorz/kachana/internal/config"
 	"github.com/eingorz/kachana/internal/i18n"
+	"github.com/eingorz/kachana/internal/ops"
 	"github.com/eingorz/kachana/internal/store"
 )
 
@@ -95,6 +96,9 @@ func runImport(ctx context.Context, lang string, args []string, getenv func(stri
 	if err != nil {
 		return fail(err.Error() + "\n\n" + t("cli.import_help"))
 	}
+	if a.rest, _, err = withInstalled(a.rest, getenv); err != nil {
+		return fail(err.Error())
+	}
 	cfg, _, err := config.Load(a.rest, getenv, stderr)
 	var bad *config.Error
 	switch {
@@ -106,6 +110,12 @@ func runImport(ctx context.Context, lang string, args []string, getenv func(stri
 		return fail(err.Error())
 	}
 	a.opt.Lang = lang
+	if owner, ok := foreignOwner(cfg.DataDir); ok {
+		return fail(t("cli.import_owner", cfg.DataDir, owner, owner, cfg.DataDir))
+	}
+	if err := ops.Recover(layout(cfg)); err != nil {
+		return fail(opsText(lang, err))
+	}
 
 	dump, err := os.Open(a.dumps[0])
 	if err != nil {

@@ -56,7 +56,8 @@ async function openPreview(link) {
   if (wanted !== link) return;
   const post = fragment(html);
   post.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
-  post.querySelectorAll("form").forEach((e) => e.remove());
+  // Not remove(): a form with a button of that name hides the method.
+  post.querySelectorAll("form").forEach((e) => e.replaceWith());
   local(post);
   showPop(link, post);
 }
@@ -287,8 +288,15 @@ function applyLive(u) {
     const [a, b] = [old, post].map((e) => e.querySelector(".post-main"));
     const same = (sel) => [a, b].map((e) => { const x = e.querySelector(sel); return x ? x.dataset.full || x.innerHTML : ""; });
     const [t1, t2] = same(".text"), [i1, i2] = same(".image img, .video");
-    if (t1 === t2 && i1 === i2) b.replaceWith(a);
-    old.replaceWith(post);
+    if (t1 !== t2 || i1 !== i2) {
+      old.replaceWith(post);
+      continue;
+    }
+    // Everything around it is replaced. Moving a video would start it over.
+    [...old.childNodes].forEach((e) => { if (e !== a) old.removeChild(e); });
+    while (post.firstChild !== b) a.before(post.firstChild);
+    b.remove();
+    old.append(...post.childNodes);
   }
   at.forEach((e) => e.remove());
   document.getElementById("thread-status").innerHTML = u.status;
