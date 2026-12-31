@@ -97,10 +97,12 @@ func (r *updateRig) sameBinary(t *testing.T) {
 }
 
 func TestUpdate(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	v1, v2 := build(t, "1.0.0", ""), build(t, "1.1.0", "")
 
 	t.Run("good", func(t *testing.T) {
+		t.Parallel()
 		for _, running := range []bool{true, false} {
 			r := newRig(t, v1)
 			if running {
@@ -134,6 +136,7 @@ func TestUpdate(t *testing.T) {
 
 	for _, kind := range []string{"crash", "sick"} {
 		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
 			r := newRig(t, v1)
 			want := notes(t, r.l.DataDir)
 			check(t, r.o.Service.Start(ctx))
@@ -157,6 +160,7 @@ func TestUpdate(t *testing.T) {
 	}
 
 	t.Run("interrupted", func(t *testing.T) {
+		t.Parallel()
 		r := newRig(t, v1)
 		check(t, r.o.Service.Start(ctx))
 		check(t, r.o.Health.wait(ctx, "1.0.0"))
@@ -175,6 +179,7 @@ func TestUpdate(t *testing.T) {
 	})
 
 	t.Run("refused", func(t *testing.T) {
+		t.Parallel()
 		badSum := publish(t, "1.1.0", v2)
 		badSum["kachana-"+runtime.GOOS+"-"+runtime.GOARCH] = append(slices.Clone(v2), 'x')
 		badVersion := publish(t, "1.1.0", v2)
@@ -215,6 +220,7 @@ func TestUpdate(t *testing.T) {
 
 // A server that does not start with the restored data gets its old data back.
 func TestRestoreWithService(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	r := newRig(t, build(t, "1.0.0", ""))
 	check(t, r.o.Service.Start(ctx))
@@ -243,6 +249,7 @@ func TestRestoreWithService(t *testing.T) {
 }
 
 func TestNewer(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		next, current string
 		want          bool
@@ -257,6 +264,7 @@ func TestNewer(t *testing.T) {
 }
 
 func TestHealthHandler(t *testing.T) {
+	t.Parallel()
 	var sick error
 	h := HealthHandler("1.0.0", func(context.Context) error { return sick })
 	ask := func(path string) (int, string) {
@@ -281,6 +289,7 @@ func TestHealthHandler(t *testing.T) {
 }
 
 func TestCommands(t *testing.T) {
+	t.Parallel()
 	l := instance(t, 2)
 	run := func(want int, command string, args ...string) string {
 		t.Helper()
@@ -316,6 +325,7 @@ func TestCommands(t *testing.T) {
 
 // Every text exists in both languages and takes the same arguments.
 func TestTexts(t *testing.T) {
+	t.Parallel()
 	for key, s := range texts {
 		if s[0] == "" || s[1] == "" || strings.Count(s[0], "%") != strings.Count(s[1], "%") {
 			t.Errorf("%s: %q", key, s)

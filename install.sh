@@ -308,9 +308,9 @@ fetch() { # fetch NAME: from the release into $tmp
 
 http_ok() {
 	if command -v curl >/dev/null; then
-		curl -fsS --noproxy '*' -m 5 -o /dev/null "$1" 2>/dev/null
+		curl -fsS --noproxy '*' -m 3 -o /dev/null "$1" 2>/dev/null
 	else
-		wget -q --no-proxy --tries=1 --timeout=5 -O /dev/null "$1" 2>/dev/null
+		wget -q --no-proxy --tries=1 --timeout=3 -O /dev/null "$1" 2>/dev/null
 	fi
 }
 
@@ -475,11 +475,12 @@ start_service() {
 	systemctl enable --quiet "$SVC" 2>/dev/null || systemctl enable "$SVC"
 	systemctl reset-failed "$SVC" 2>/dev/null || :
 	systemctl restart "$SVC" || return 1
-	u=$(health_url) i=0
-	while [ $i -lt 30 ]; do
+	u=$(health_url) limit=$(($(date +%s) + 30))
+	while [ "$(date +%s)" -lt $limit ]; do
 		if http_ok "$u"; then return 0; fi
+		# It keeps crashing, waiting longer will not help.
+		[ "$(systemctl show -p NRestarts --value "$SVC")" -lt 3 ] || return 1
 		sleep 1
-		i=$((i + 1))
 	done
 	return 1
 }

@@ -127,6 +127,7 @@ func noLeftovers(t *testing.T, dir string) {
 }
 
 func TestRoundTrip(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	l := instance(t, 20)
 	mod := time.Unix(1700000000, 0)
@@ -183,6 +184,7 @@ func TestRoundTrip(t *testing.T) {
 // Posts are written and deleted during backups. Every backup must hold exactly
 // the files its database names.
 func TestBackupUnderLoad(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	db := server(t, dir)
 	stop := make(chan struct{})
@@ -237,6 +239,7 @@ func TestBackupUnderLoad(t *testing.T) {
 }
 
 func TestRestoreNeedsStoppedServer(t *testing.T) {
+	t.Parallel()
 	l := instance(t, 1)
 	b, err := Backup(context.Background(), l, BackupOptions{})
 	check(t, err)
@@ -253,6 +256,7 @@ func TestRestoreNeedsStoppedServer(t *testing.T) {
 }
 
 func TestOneOperationAtATime(t *testing.T) {
+	t.Parallel()
 	l := instance(t, 1)
 	s, err := openSite(l, false)
 	check(t, err)
@@ -263,6 +267,7 @@ func TestOneOperationAtATime(t *testing.T) {
 }
 
 func TestBackupRefusesToOverwrite(t *testing.T) {
+	t.Parallel()
 	l := instance(t, 1)
 	out := filepath.Join(t.TempDir(), "mine")
 	check(t, os.WriteFile(out, []byte("keep"), 0o600))
@@ -275,6 +280,7 @@ func TestBackupRefusesToOverwrite(t *testing.T) {
 }
 
 func TestBackupSkipsSymlinks(t *testing.T) {
+	t.Parallel()
 	l := instance(t, 1)
 	secret := filepath.Join(t.TempDir(), "secret")
 	check(t, os.WriteFile(secret, []byte("x"), 0o600))
@@ -324,6 +330,7 @@ func craft(t *testing.T, fix func(*Manifest), entries ...tarEntry) string {
 }
 
 func TestRestoreRefusesBadArchives(t *testing.T) {
+	t.Parallel()
 	l := instance(t, 3)
 	good, err := Backup(context.Background(), l, BackupOptions{})
 	check(t, err)
@@ -386,6 +393,7 @@ func TestRestoreRefusesBadArchives(t *testing.T) {
 }
 
 func TestRestoreOptions(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	l := instance(t, 1)
 	b, err := Backup(ctx, l, BackupOptions{})
@@ -414,6 +422,7 @@ func TestRestoreOptions(t *testing.T) {
 
 // The config may live outside the data directory.
 func TestSeparateConfig(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	l := instance(t, 2)
 	l.Config = filepath.Join(t.TempDir(), configName)
@@ -433,8 +442,10 @@ func TestSeparateConfig(t *testing.T) {
 
 // A crash can stop the swap after any single step.
 func TestRecover(t *testing.T) {
+	t.Parallel()
 	for step := range 7 {
 		t.Run(fmt.Sprint(step), func(t *testing.T) {
+			t.Parallel()
 			l := instance(t, 3)
 			want := tree(t, l.DataDir)
 			p := func(s ...string) string { return filepath.Join(append([]string{l.DataDir}, s...)...) }
@@ -474,6 +485,7 @@ func TestRecover(t *testing.T) {
 }
 
 func TestRecoverRefusesForeignJournal(t *testing.T) {
+	t.Parallel()
 	l := instance(t, 1)
 	for _, s := range []string{
 		`{"aside":"../x","items":[]}`, `{"aside":"before-restore-1","items":[{"name":"../../etc"}]}`, `{`,
