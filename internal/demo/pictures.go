@@ -1,0 +1,211 @@
+package demo
+
+import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/png"
+	"math"
+
+	"golang.org/x/image/vector"
+
+	"github.com/eingorz/kachana/internal/media"
+)
+
+// The pictures are drawn in code, so the binary carries nobody's photos.
+
+type canvas struct{ *image.RGBA }
+
+func newCanvas(w, h int, bg uint32) canvas {
+	c := canvas{image.NewRGBA(image.Rect(0, 0, w, h))}
+	c.poly(bg, 0, 0, float64(w), 0, float64(w), float64(h), 0, float64(h))
+	return c
+}
+
+func rgb(v uint32) color.RGBA { return color.RGBA{uint8(v >> 16), uint8(v >> 8), uint8(v), 255} }
+
+func (c canvas) poly(col uint32, xy ...float64) {
+	b := c.Bounds()
+	r := vector.NewRasterizer(b.Dx(), b.Dy())
+	r.MoveTo(float32(xy[0]), float32(xy[1]))
+	for i := 2; i < len(xy); i += 2 {
+		r.LineTo(float32(xy[i]), float32(xy[i+1]))
+	}
+	r.ClosePath()
+	r.Draw(c.RGBA, b, image.NewUniform(rgb(col)), image.Point{})
+}
+
+func (c canvas) oval(col uint32, x, y, rx, ry, turn float64) {
+	var p []float64
+	s, k := math.Sincos(turn)
+	for i := range 64 {
+		b, a := math.Sincos(float64(i) / 64 * 2 * math.Pi)
+		a, b = a*rx, b*ry
+		p = append(p, x+a*k-b*s, y+a*s+b*k)
+	}
+	c.poly(col, p...)
+}
+
+func (c canvas) line(col uint32, w float64, xy ...float64) {
+	for i := 0; i+3 < len(xy); i += 2 {
+		x1, y1, x2, y2 := xy[i], xy[i+1], xy[i+2], xy[i+3]
+		n := math.Hypot(x2-x1, y2-y1)
+		dx, dy := (y2-y1)/n*w/2, (x1-x2)/n*w/2
+		c.poly(col, x1+dx, y1+dy, x2+dx, y2+dy, x2-dx, y2-dy, x1-dx, y1-dy)
+		c.oval(col, x1, y1, w/2, w/2, 0)
+		c.oval(col, x2, y2, w/2, w/2, 0)
+	}
+}
+
+func (c canvas) process() (*media.Image, error) {
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, c); err != nil {
+		return nil, err
+	}
+	return media.Process(buf.Bytes())
+}
+
+func picture(name string) (*media.Image, error) {
+	var c canvas
+	switch name {
+	case "schnitzel": // an empty plate with crumbs
+		c = newCanvas(1000, 750, 0x7a8f6a)
+		c.oval(0xd8d5cc, 500, 385, 360, 300, 0)
+		c.oval(0xf6f4ee, 500, 375, 350, 290, 0)
+		c.oval(0xe9e6dd, 500, 375, 240, 195, 0)
+		for i := range 26 {
+			a := float64(i) * 2.4
+			d := 12 * math.Sqrt(float64(i)) * 3
+			c.oval(0xb9772e, 520+math.Cos(a)*d, 380+math.Sin(a)*d*.8, 5+float64(i%4)*2, 4+float64(i%3)*2, a)
+		}
+		c.poly(0xf3dc4a, 330, 300, 420, 330, 350, 390)
+		c.line(0x9aa0a4, 16, 890, 180, 890, 600)
+		c.line(0x9aa0a4, 6, 875, 180, 875, 270)
+		c.line(0x9aa0a4, 6, 905, 180, 905, 270)
+	case "duck": // drawn in Paint, legs in the wrong place
+		c = newCanvas(900, 800, 0xffffff)
+		c.oval(0xffd83a, 430, 470, 230, 150, .1)
+		c.oval(0xffd83a, 640, 250, 105, 100, 0)
+		c.poly(0xffd83a, 560, 280, 690, 330, 600, 460, 500, 400)
+		c.poly(0xff8a1f, 730, 220, 870, 250, 860, 275, 735, 290)
+		c.oval(0x111111, 660, 225, 16, 20, 0)
+		c.oval(0x111111, 600, 232, 9, 9, 0)
+		c.line(0xff8a1f, 16, 230, 520, 190, 720, 130, 735)
+		c.line(0xff8a1f, 16, 270, 560, 255, 720, 320, 742)
+		c.line(0x111111, 6, 350, 440, 420, 520, 520, 500, 560, 430)
+		c.line(0x2f9fe0, 10, 40, 760, 140, 778, 260, 758, 400, 780, 560, 756, 720, 779, 860, 760)
+	case "drill":
+		c = newCanvas(1000, 700, 0xb98d5b)
+		for y := 60.0; y < 700; y += 130 {
+			c.line(0x9d7445, 4, 0, y, 1000, y+12)
+		}
+		c.poly(0x1f5fbf, 280, 180, 660, 180, 700, 240, 660, 330, 280, 330)
+		c.poly(0x174a96, 330, 320, 470, 320, 430, 560, 290, 560)
+		c.poly(0x222222, 260, 545, 470, 545, 470, 620, 260, 620)
+		c.poly(0x2b2b2b, 690, 215, 770, 232, 770, 280, 690, 300)
+		c.line(0xa9adb0, 14, 770, 256, 930, 256)
+		c.poly(0xc23b3b, 470, 335, 510, 335, 490, 390, 460, 390)
+	case "game":
+		c = newCanvas(1200, 750, 0x1f6b43)
+		for i, col := range []uint32{0xc92a2a, 0x1a1a1a, 0xc92a2a, 0x1a1a1a, 0xc92a2a} {
+			a := -.5 + float64(i)*.25
+			x, y := 330+float64(i)*130, 400+math.Abs(a)*110
+			s, k := math.Sincos(a)
+			at := func(dx, dy float64) (float64, float64) { return x + dx*k - dy*s, y + dx*s + dy*k }
+			x1, y1 := at(-80, -120)
+			x2, y2 := at(80, -120)
+			x3, y3 := at(80, 120)
+			x4, y4 := at(-80, 120)
+			c.poly(0xcfcfc6, x1-4, y1+4, x2-4, y2+4, x3-4, y3+6, x4-4, y4+6)
+			c.poly(0xfbfaf5, x1, y1, x2, y2, x3, y3, x4, y4)
+			px, py := at(0, -36)
+			qx, qy := at(30, 0)
+			rx, ry := at(0, 36)
+			tx, ty := at(-30, 0)
+			c.poly(col, px, py, qx, qy, rx, ry, tx, ty)
+		}
+	case "grid": // noughts and crosses, plus triangles
+		c = newCanvas(900, 900, 0xf7f6f0)
+		for i := 0.0; i <= 900; i += 100 {
+			c.line(0x9db7d8, 2, i, 0, i, 900)
+			c.line(0x9db7d8, 2, 0, i, 900, i)
+		}
+		for _, p := range [][2]float64{{3, 3}, {4, 4}, {5, 5}, {6, 6}, {7, 7}, {3, 5}, {5, 3}} {
+			x, y := p[0]*100, p[1]*100
+			c.line(0x26439c, 9, x+22, y+22, x+78, y+78)
+			c.line(0x26439c, 9, x+78, y+22, x+22, y+78)
+		}
+		for _, p := range [][2]float64{{2, 2}, {4, 3}, {5, 4}, {6, 4}} {
+			c.oval(0xc0392b, p[0]*100+50, p[1]*100+50, 32, 32, 0)
+			c.oval(0xf7f6f0, p[0]*100+50, p[1]*100+50, 23, 23, 0)
+		}
+		for _, p := range [][2]float64{{1, 6}, {2, 6}, {3, 7}} {
+			x, y := p[0]*100, p[1]*100
+			c.line(0x2e8b57, 9, x+50, y+20, x+80, y+76, x+20, y+76, x+50, y+20)
+		}
+	case "soup":
+		c = newCanvas(1000, 800, 0x8d3f3a)
+		c.oval(0x74322e, 500, 430, 370, 340, 0)
+		c.oval(0xf1ede3, 500, 405, 365, 335, 0)
+		c.oval(0xc88f3f, 500, 405, 290, 265, 0)
+		for i := range 34 {
+			a, d := float64(i)*2.4, 45*math.Sqrt(float64(i))
+			x, y := 500+math.Cos(a)*d*.95, 405+math.Sin(a)*d*.88
+			switch i % 4 {
+			case 0:
+				c.oval(0xf0d98a, x, y, 32, 25, a)
+			case 1:
+				c.oval(0xe8772e, x, y, 19, 19, 0)
+			case 2:
+				c.oval(0x6b4a2c, x, y, 25, 11, a)
+			default:
+				c.oval(0x4f6f2f, x, y, 5, 8, a)
+			}
+		}
+	case "sunset":
+		c = newCanvas(1400, 900, 0x2c2a4a)
+		bands := []uint32{0x3c3157, 0x5a3a63, 0x86476a, 0xb5566a, 0xdb6d5f, 0xf08c58, 0xf8b065}
+		for i, col := range bands {
+			y := 170 + float64(i)*78
+			c.poly(col, 0, y, 1400, y-30, 1400, 900, 0, 900)
+		}
+		c.oval(0xffe2a0, 860, 610, 80, 80, 0)
+		c.poly(0x241d33, 0, 700, 420, 680, 800, 712, 1400, 676, 1400, 900, 0, 900)
+		c.poly(0x18141f, 60, 260, 330, 260, 330, 900, 60, 900)
+		for y := range 9 {
+			for x := range 4 {
+				col := uint32(0x2a2433)
+				if (x*7+y*5)%6 == 0 {
+					col = 0xf6cf73
+				}
+				l, t := 85+float64(x)*60, 290+float64(y)*62
+				c.poly(col, l, t, l+36, t, l+36, t+34, l, t+34)
+			}
+		}
+	case "mountains":
+		c = newCanvas(1400, 860, 0xa9cbe4)
+		c.poly(0x8ba6bd, 0, 520, 230, 300, 420, 450, 700, 180, 960, 430, 1180, 290, 1400, 480, 1400, 860, 0, 860)
+		c.poly(0xf5f8fa, 700, 180, 610, 268, 660, 262, 700, 300, 745, 258, 792, 268)
+		c.poly(0x5d7a72, 0, 640, 300, 480, 620, 640, 900, 500, 1400, 680, 1400, 860, 0, 860)
+		c.poly(0x3f5a45, 0, 760, 500, 690, 900, 770, 1400, 720, 1400, 860, 0, 860)
+		for i := range 15 {
+			x, y := 40+float64(i)*95, 770-float64(i*37%50)
+			c.poly(0x274031, x, y-90, x+30, y, x-30, y)
+		}
+	}
+	return c.process()
+}
+
+func avatar(i int) (*media.Image, error) {
+	bg := []uint32{0x1d3557, 0x9b2226, 0xe9a03b, 0x555555, 0x5b8c5a, 0x7b5ea7}[i]
+	c := newCanvas(300, 300, bg)
+	c.oval(0xf4d9b8, 150, 160, 92, 100+float64(i)*3, 0)
+	look := float64(i%3-1) * 10
+	c.oval(0x1a1a1a, 115+look, 145, 11, 13, 0)
+	c.oval(0x1a1a1a, 185+look, 145, 11, 13, 0)
+	c.line(0x1a1a1a, 7, 112, 205, 150, 205+float64(i%3)*12, 188, 205-float64(i%2)*14)
+	if i%2 == 0 {
+		c.poly(0x30241c, 52, 120, 70, 50, 150, 26, 232, 52, 250, 120, 190, 92, 110, 96)
+	}
+	return c.process()
+}
