@@ -96,13 +96,16 @@ func (r *updateRig) sameBinary(t *testing.T) {
 	}
 }
 
+// The tests that install and start programs must not run side by side. A program
+// open for writing in one test is inherited by whatever another one is just
+// starting, and the kernel refuses to run it ("text file busy") until that child
+// gets to its exec. The real command does one update per process and starts
+// nothing during the download, so only parallel tests can get there.
 func TestUpdate(t *testing.T) {
-	t.Parallel()
 	ctx := context.Background()
 	v1, v2 := build(t, "1.0.0", ""), build(t, "1.1.0", "")
 
 	t.Run("good", func(t *testing.T) {
-		t.Parallel()
 		for _, running := range []bool{true, false} {
 			r := newRig(t, v1)
 			if running {
@@ -136,7 +139,6 @@ func TestUpdate(t *testing.T) {
 
 	for _, kind := range []string{"crash", "sick"} {
 		t.Run(kind, func(t *testing.T) {
-			t.Parallel()
 			r := newRig(t, v1)
 			want := notes(t, r.l.DataDir)
 			check(t, r.o.Service.Start(ctx))
@@ -160,7 +162,6 @@ func TestUpdate(t *testing.T) {
 	}
 
 	t.Run("interrupted", func(t *testing.T) {
-		t.Parallel()
 		r := newRig(t, v1)
 		check(t, r.o.Service.Start(ctx))
 		check(t, r.o.Health.wait(ctx, "1.0.0"))
@@ -179,7 +180,6 @@ func TestUpdate(t *testing.T) {
 	})
 
 	t.Run("refused", func(t *testing.T) {
-		t.Parallel()
 		badSum := publish(t, "1.1.0", v2)
 		badSum["kachana-"+runtime.GOOS+"-"+runtime.GOARCH] = append(slices.Clone(v2), 'x')
 		badVersion := publish(t, "1.1.0", v2)
@@ -219,8 +219,8 @@ func TestUpdate(t *testing.T) {
 }
 
 // A server that does not start with the restored data gets its old data back.
+// Not parallel for the same reason as TestUpdate.
 func TestRestoreWithService(t *testing.T) {
-	t.Parallel()
 	ctx := context.Background()
 	r := newRig(t, build(t, "1.0.0", ""))
 	check(t, r.o.Service.Start(ctx))
