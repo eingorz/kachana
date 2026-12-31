@@ -5,16 +5,7 @@
 // the first write, and all writes happen inside one Target.Update.
 // Passwords and e-mails are dropped while reading, see wanted in dump.go.
 //
-// To connect it, the core
-//
-//  1. adds the import_log table from sqlite_test.go as its next migration,
-//  2. implements Target in internal/store; sqlite_test.go has every query and
-//     only the files differ: decode them with media (Square for an avatar),
-//     return ErrBadFile when that fails, and delete the files already written
-//     when Update fails,
-//  3. moves threads over the board limit to the archive at the end of Update,
-//  4. calls Run, first with DryRun, and prints Summary.Text(lang) or
-//     Message(err, lang).
+// The real Target is in internal/store/import.go, the command in cmd/kachana.
 package bordimport
 
 import (

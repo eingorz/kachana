@@ -20,7 +20,6 @@ const (
 	minPassword = 8
 	maxPassword = 200
 	maxBio      = 500
-	avatarSide  = 192
 
 	loginsPerUserIP = 10
 	loginsPerUser   = 100
@@ -310,7 +309,7 @@ func (s *Server) saveSettings(q *request) error {
 		return q.settingsError(err)
 	}
 	if data != nil {
-		im, err := media.Square(data, avatarSide)
+		im, err := media.Square(data, store.AvatarSide)
 		if err != nil {
 			return q.settingsError(imageError(err))
 		}

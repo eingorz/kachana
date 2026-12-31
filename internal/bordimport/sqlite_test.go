@@ -14,12 +14,10 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// sqlTarget is the pattern for the real adapter in internal/store. Only the
-// file handling is simplified: the core has to decode files with media and
-// remove the ones already on disk when Update fails.
+// sqlTarget is internal/store/import.go with simplified files.
 type sqlTarget struct{ db *sql.DB }
 
-// importLog goes to the next migration of the core. Rows outlive the posts, so
+// importLog is the same as in the migrations of the core. Rows outlive the posts, so
 // that a repeated import does not bring a deleted post back.
 const importLog = `CREATE TABLE import_log (
     kind TEXT NOT NULL,
@@ -176,8 +174,7 @@ func (t *sqlTx) ReservePosts(ctx context.Context, next int64) error {
 	return err
 }
 
-// TestCoreSchema imports into the real schema of the core. Until both are in
-// one branch, KACHANA_MIGRATIONS has to point to the migrations folder.
+// TestCoreSchema imports into the real schema of the core.
 func TestCoreSchema(t *testing.T) {
 	dir := os.Getenv("KACHANA_MIGRATIONS")
 	if dir == "" {

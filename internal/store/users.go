@@ -39,7 +39,7 @@ type User struct {
 func (u *User) IsMod() bool   { return u != nil && (u.Role == RoleMod || u.Role == RoleAdmin) }
 func (u *User) IsAdmin() bool { return u != nil && u.Role == RoleAdmin }
 
-const userCols = `u.id, u.name, u.password_hash, u.role, u.bio, coalesce(f.key, ''), u.accent, u.theme, u.lang,
+const userCols = `u.id, u.name, u.password_hash, u.role, u.bio, CASE WHEN f.missing = 0 THEN f.key ELSE '' END, u.accent, u.theme, u.lang,
 	u.post_anon, u.created_at, u.banned, u.banned_until, u.ban_reason`
 const userFrom = ` FROM users u LEFT JOIN files f ON f.id = u.avatar_file_id `
 

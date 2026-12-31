@@ -34,6 +34,9 @@ var (
 	ErrTooNew    = errors.New("database was created by a newer version")
 )
 
+// DatabaseName is the file in the data directory.
+const DatabaseName = "kachana.db"
+
 type Store struct {
 	db      *sql.DB
 	uploads string
@@ -50,7 +53,7 @@ func Open(dir string) (*Store, error) {
 		"_pragma": {"busy_timeout(10000)", "journal_mode(WAL)", "synchronous(NORMAL)", "foreign_keys(ON)"},
 		"_txlock": {"immediate"},
 	}
-	path := filepath.Join(dir, "kachana.db")
+	path := filepath.Join(dir, DatabaseName)
 	// Created up front so that the file never exists with wider permissions.
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {

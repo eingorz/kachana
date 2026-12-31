@@ -175,7 +175,7 @@ type Post struct {
 	Deleted    bool
 }
 
-const postCols = `p.id, p.thread_id, coalesce(p.user_id, 0), coalesce(u.name, ''), coalesce(a.key, ''), coalesce(u.role, ''),
+const postCols = `p.id, p.thread_id, coalesce(p.user_id, 0), coalesce(u.name, ''), CASE WHEN a.missing = 0 THEN a.key ELSE '' END, coalesce(u.role, ''),
 	coalesce(p.anon_number, 0), p.body, p.created_at, p.deleted,
 	f.id, coalesce(f.key, ''), coalesce(f.mime, ''), coalesce(f.size, 0), coalesce(f.width, 0), coalesce(f.height, 0), coalesce(f.missing, 0)`
 const postJoins = ` LEFT JOIN users u ON u.id = p.user_id LEFT JOIN files a ON a.id = u.avatar_file_id LEFT JOIN files f ON f.id = p.file_id `
