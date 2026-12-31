@@ -70,6 +70,12 @@ Nový název, logo a ikona platí všude: hlavička, přihlášení, titulek str
 Jméno anonyma se mění zvlášť, takže z „Anonymní kachna“ může být cokoliv. Kachana zůstane jen v příkazech na serveru
 a v malém odkazu na projekt v nastavení. Už nainstalovaná ikona na ploše se může přejmenovat až po novém přidání.
 
+**Nahrané věci:** PNG, WebP a JPEG, vždy překódované, SVG ne. Leží v databázi (tabulka `brand`), takže jsou v záloze,
+a jsou vidět i bez přihlášení kvůli přihlašovací stránce a ikoně na ploše.
+
+**Vlastní CSS** je samostatný soubor a smí odkazovat jen na adresy téhož serveru. Stránka `/admin/instance` a přihlášení,
+které na ni vede, ho nikdy nenačtou. Na serveru ho vypne `kachana css off`.
+
 Jazyk rozhraní: čeština a angličtina.
 
 ## Vzhled
@@ -134,7 +140,9 @@ mobil / prohlížeč (PWA)
 ## Instalace a provoz
 
 - Instalační příkaz stáhne binárku, ověří checksum, založí systémového uživatele a systemd službu a zeptá se na doménu.
-- Průvodce v prohlížeči je chráněný jednorázovým kódem z terminálu: název, logo, barva, admin, boardy, volitelně import.
+- Průvodce v prohlížeči: účet admina chráněný jednorázovým kódem z terminálu, pak název a vzhled, maskot, boardy
+  a pozvánka. Kód přestane platit založením účtu, zbytek jde dokončit později po přihlášení. Import z BORDu se pouští
+  příkazem, průvodce ho ukáže.
 - `update` nejdřív udělá zálohu a při neúspěšném startu se vrátí k předchozí verzi.
 - Adresa, port, datová složka a veřejná URL jdou nastavit přepínačem, proměnnou prostředí i souborem v datové složce
   (v tomhle pořadí přednosti). Výchozí je naslouchání jen na localhostu.
