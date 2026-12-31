@@ -179,7 +179,7 @@
 
   // Moving by one post
 
-  let goal = null; // where a smooth move is heading
+  let goal = null, arrive = 0; // where a smooth move is heading
   function move(by) {
     const list = [...all()];
     if (goal && goal !== current) {
@@ -193,6 +193,10 @@
     if (!to || to === goal) return;
     goal = to;
     to.scrollIntoView({ behavior: calm ? "instant" : "smooth", block: "start" });
+    clearTimeout(arrive);
+    arrive = setTimeout(() => {
+      if (goal === to && to !== current) to.scrollIntoView({ behavior: "instant", block: "start" });
+    }, 700);
   }
   feed.addEventListener("touchstart", () => { goal = null; }, { passive: true });
 
