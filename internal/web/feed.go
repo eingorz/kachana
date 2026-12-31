@@ -20,7 +20,7 @@ const (
 
 	feedPage = 8
 	// Cursors are padded, so their length says little about what is inside.
-	cursorBlock = 256
+	cursorBlock = 512
 )
 
 // sealer encrypts feed cursors for one user. A cursor holds a counter shared by

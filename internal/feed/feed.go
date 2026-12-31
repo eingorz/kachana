@@ -1,8 +1,9 @@
 // Package feed decides the order of posts in the doomscroll.
 //
-// A pass shows every visible post exactly once: first what the user has not
-// seen (a mix of the newest posts, openings of active threads and random older
-// posts), then what they have. After that the next pass starts, so the feed
+// Which posts belong to the feed is up to the Source; the one for the database
+// has only those that open a thread. A pass shows each of them exactly once:
+// first what the user has not seen (a mix of the newest posts, openings of
+// active threads and random older posts), then what they have. After that the next pass starts, so the feed
 // never ends. The whole state travels in the cursor and is tied to a snapshot
 // taken when the feed was opened. Posts added later therefore cannot shift
 // anything; they join in the next pass, or when the feed is opened anew.
@@ -15,8 +16,10 @@ import (
 )
 
 const (
-	// Gap is how many other posts should separate two from one thread.
-	Gap = 6
+	// Gap is how many other posts should separate two from one thread. When
+	// every thread has a single post here, it only matters where one pass meets
+	// the next. With fewer threads they are as far apart as they can be.
+	Gap = 12
 	// MaxLimit is the longest page.
 	MaxLimit = 50
 
@@ -47,8 +50,8 @@ type Active struct {
 	Last int64
 }
 
-// Source supplies posts. All methods leave out deleted posts and posts above
-// v.Newest. "Seen" means seen at v.Seen; later marks do not count. SQL is the
+// Source supplies posts. All methods leave out posts above v.Newest and those
+// that do not belong to the feed, such as deleted ones and, for now, replies. "Seen" means seen at v.Seen; later marks do not count. SQL is the
 // implementation for the real database.
 type Source interface {
 	// Open takes a snapshot for a new feed.

@@ -33,7 +33,9 @@ Slogan: *Easy private social media for your friends.*
 
 ### Feed (doomscroll)
 - Jeden post na obrazovku, swipe nahoru na další. Na desktopu kolečko a šipky.
-- Míchá nové posty, aktivní thready a náhodné starší posty. Nejdřív to, co uživatel neviděl; pak staré, takže feed nikdy neskončí.
+- Zatím ukazuje jen první posty threadů, i těch z archivu. Odpovědi zůstávají v threadu, na obrazovce je jejich počet
+  a přechod do threadu. Filtr je na jednom místě (`shown` v `internal/feed/sql.go`), aby šly odpovědi později vrátit.
+- Míchá nové thready, aktivní thready a náhodné starší thready. Nejdřív to, co uživatel neviděl; pak staré, takže feed nikdy neskončí.
 - Obrázek, video (spouští se ztlumené) i samotný text velkým písmem. Reakce, odpověď a přechod do threadu přímo z feedu.
 
 ### Média

@@ -146,7 +146,7 @@ datová složka: kachana.db (SQLite), uploads/, kachana.conf
 - Autora anonymního postu zná jen `store`. Do šablony ho pustí jediné místo, `viewPost` v `internal/web/posts.go`,
   a to jen adminovi.
 - Kdo reagoval na post, se neukazuje nikomu, jen počet a vlastní reakce. Jinak by se dal odhadnout anonymní autor.
-- Feed (`internal/web/feed.go`, `static/feed.js`) řadí `internal/feed`: nejdřív neviděné posty, pak ostatní a pořád dokola.
+- Feed (`internal/web/feed.go`, `static/feed.js`) řadí `internal/feed`: jen první posty threadů, nejdřív neviděné, pak ostatní a pořád dokola.
   Za viděný se počítá post, který byl na obrazovce aspoň 0,8 sekundy. Kurzor je zašifrovaný, protože obsahuje počítadlo
   společné všem a prozradil by, kdy je na webu někdo další.
 - Otevřený thread se aktualizuje přes SSE (`internal/web/live.go`). Každé spojení si po změně samo vykreslí thread

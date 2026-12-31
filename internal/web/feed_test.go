@@ -46,12 +46,14 @@ func TestFeedGoesOnWithoutEarlyRepeats(t *testing.T) {
 	contains(t, admin.must(admin.get("/feed"), 200).body, "Zatím tu nejsou žádné posty")
 	admin.board("b", "3")
 	user := admin.member("pepa", store.RoleUser)
-	const n = 30
-	for i := range n / 5 { // half of the threads end up in the archive
+	const n = 12
+	threads := map[string]bool{}
+	for i := range n { // most of the threads end up in the archive
 		e.clock = e.clock.Add(1e9 * 60)
 		id := admin.thread("b", "subject", fmt.Sprint("t", i), "body", "x")
+		threads[id] = true
 		for range 4 {
-			admin.reply(id, "body", "y")
+			admin.reply(id, "body", "ODPOVED", "@image", picture(20, 20))
 		}
 	}
 	contains(t, user.must(user.get("/feed"), 200).body, "feed-post", `rel="next"`)
@@ -63,6 +65,15 @@ func TestFeedGoesOnWithoutEarlyRepeats(t *testing.T) {
 		if len(ids) == 0 {
 			t.Fatal("the feed ended")
 		}
+		if strings.Contains(html, "ODPOVED") || strings.Contains(html, "<img src") {
+			t.Fatal("a reply is in the feed")
+		}
+		for _, id := range ids {
+			if !threads[id] {
+				t.Fatalf("post %s does not open a thread", id)
+			}
+		}
+		contains(t, html, "4 odpovědi")
 		if strings.Contains(html, ` id="p`) {
 			t.Error("a repeated post would have a repeated id")
 		}
@@ -74,6 +85,10 @@ func TestFeedGoesOnWithoutEarlyRepeats(t *testing.T) {
 		if len(slices.Compact(part)) != n {
 			t.Errorf("pass %d repeats a post before showing all of them", pass)
 		}
+	}
+
+	if page := user.get("/feed").body; strings.Contains(page, "ODPOVED") {
+		t.Error("a reply is in the feed")
 	}
 
 	// Loading a page is not seeing it.
@@ -139,6 +154,33 @@ func TestFeedCursorIsOpaque(t *testing.T) {
 	admin.must(admin.get("/feed?cursor="+f.next), 303)
 	user.must(user.get("/feed/more?cursor="+f.next[1:]), 410)
 	user.must(user.get("/feed?cursor="+f.next), 200)
+}
+
+// Records about replies from before, when they were in the feed, stay and do no
+// harm. A thread whose first post is gone has nothing to show.
+func TestFeedWithOneThread(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	admin := e.setup()
+	admin.board("b", "10")
+	id := admin.thread("b", "body", "jediný")
+	reply := admin.reply(id, "body", "ODPOVED")
+	admin.must(admin.post("/feed/seen", "posts", reply), 204)
+	f := &feedReader{client: admin}
+	for range 5 {
+		if ids, _ := f.page(); !slices.Equal(ids, []string{id}) {
+			t.Fatalf("%v instead of %s", ids, id)
+		}
+	}
+	admin.must(admin.post("/feed/seen", "posts", id), 204)
+	if ids, _ := f.page(); !slices.Equal(ids, []string{id}) {
+		t.Fatalf("after seeing it: %v", ids)
+	}
+	admin.must(admin.post("/p/"+id+"/delete"), 303)
+	if ids, _ := f.page(); len(ids) != 0 {
+		t.Errorf("%v", ids)
+	}
+	contains(t, admin.must(admin.get("/feed"), 200).body, "Zatím tu nejsou žádné posty")
 }
 
 func TestFeedReplyAndVideo(t *testing.T) {
