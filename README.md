@@ -1,166 +1,99 @@
-# Kachana
+<h1><img src="docs/banner.png" alt="Kachana" width="100%"></h1>
 
-Soukromý imageboard pro partu kamarádů. Jedna instance je jedna parta a dovnitř se jde jen na pozvánku.
-Boardy, thready, `>>odkazy`, greentext, katalog, archiv a posty pod jménem i anonymně.
+Kachana is easy private social media for your friends: an imageboard that runs on your own server and lets people in
+only by invite.
 
-Je to jedna binárka v Go. Nepotřebuje databázový server, PHP ani Node.
+![The main page: boards on the left, active threads in the middle, a preview of the selected thread on the right](docs/screens/home.webp)
 
-## Spuštění
+## Features
 
-Potřebuješ Go 1.27.
+- **Boards and threads:** catalog, archive, `>>quotes`, greentext and replies that appear live
+- **Name or anonymous:** chosen for every post; anonymous authors get a number within the thread
+- **Feed:** one thread per screen, swipe for the next one, new ones first
+- **Photos and videos:** location and other metadata are removed, files are visible only after login
+- **Reactions:** your own images, also usable in posts as `:name:`
+- **On the phone:** can be added to the home screen and notifies about replies and mentions
+- **Keyboard:** `Ctrl K` searches threads and posts and runs commands, `?` lists the other keys
+- **Languages:** English and Czech
+
+The admin of an instance can see who wrote an anonymous post. Moderators and everyone else cannot, and the rules page of
+every instance says so.
+
+![A thread: the first post with its photo stays on the left, replies with quotes and reactions are on the right](docs/screens/thread.webp)
+
+<p>
+<img src="docs/screens/catalog.webp" alt="The catalog of a board: threads as square photos" width="69%">
+<img src="docs/screens/feed.webp" alt="The feed on a phone: one photo over the whole screen with its text and reactions" width="29%">
+</p>
+
+![Ctrl K: results for the word pigeon and commands](docs/screens/search.webp)
+
+## Install
+
+**Debian or Ubuntu**, on amd64 or arm64:
 
 ```sh
+curl -fsSL https://raw.githubusercontent.com/eingorz/kachana/main/install.sh | sudo sh
+```
+
+It asks how people will connect: over HTTPS with a certificate it gets by itself, behind your reverse proxy, or only in
+the local network. Then it starts a service and prints a link. Open it to create the admin account, choose the look and
+boards, and get the first invite.
+
+**Docker:**
+
+```sh
+git clone https://github.com/eingorz/kachana
+cd kachana
+docker build -t kachana .
+docker run -d --name kachana --restart unless-stopped -p 127.0.0.1:8080:8080 -v kachana-data:/data kachana
+docker logs kachana    # the link to the setup
+```
+
+**From source**, with Go 1.27:
+
+```sh
+git clone https://github.com/eingorz/kachana
+cd kachana
 go build ./cmd/kachana
 ./kachana
 ```
 
-Server vytvoří složku `kachana-data` a vypíše odkaz, kterým si založíš účet admina. Pak v menu vytvoř boardy
-a v části Pozvánky odkaz pro ostatní.
+To look around first, `./kachana demo --data demo` starts an instance full of made-up people and posts, in Czech. Keep that
+one on your computer: all its accounts share one password.
 
-Instance plná vymyšlených lidí a postů, v samostatné složce:
+HTTPS, ports, backups and updates are described in [Running Kachana](docs/running.md).
 
-```sh
-./kachana demo --data ukazka
+## Make it yours
+
+Kachana is only the default name. In *Instance*, the admin changes the name, logo, app icon, mascot, accent color, theme and
+the name of anonymous people, and can add custom CSS. The new name and icon are used everywhere, including notifications and the
+home screen of a phone. Everyone can pick an accent and a theme of their own.
+
+## Coming from BORD
+
+`kachana import dump.sql --uploads uploads` brings over users, boards and posts from a [BORD](docs/running.md#import-from-bord)
+database dump; passwords are not transferred.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    browser["Browser or phone"] -- "pages, live replies" --> web["Web server"]
+    web -- "Web Push" --> browser
+    web --> media["Photos and videos: check, remove metadata"]
+    web --> store["Store: the only access to data"]
+    media --> store
+    store --> data[("Data directory: SQLite, uploads, settings")]
+    cli["Commands: backup, restore, update, import"] --> data
 ```
 
-Účty vypíše do terminálu, heslo mají všechny `kachna123`. Nedávej ji na internet.
+It is one program in Go with everything inside: no database server, no Node. Pages are rendered on the server, with a little
+JavaScript for the feed, live replies and keys. All data is in one directory. More in
+[docs/architecture.md](docs/architecture.md), plans are in the [spec](SPEC.md) (in Czech).
 
-## Instalace na server
+## Licence
 
-Debian nebo Ubuntu, se systemd i v kontejneru bez něj:
-
-```sh
-sudo sh install.sh                 # zeptá se na režim, doménu a port
-sudo sh install.sh --help          # totéž jde zadat volbami
-```
-
-Skript stáhne binárku z vydání, ověří kontrolní součet, založí uživatele a službu `kachana` a data dá do
-`/var/lib/kachana`. Režimy jsou vlastní HTTPS, vlastní port za reverse proxy a jen lokální síť. Bez systemd vypíše
-příkaz, kterým se server spustí na popředí. Žádné vydání zatím není zveřejněné, zdroj jde změnit přes `--release-url`.
-
-### Vlastní HTTPS
-
-```ini
-url = https://kachny.example.com
-tls = auto
-addr = 0.0.0.0
-```
-
-Certifikát vystaví Let's Encrypt a leží v `certs` v datové složce. Doména musí vést na server a porty 80 a 443 musí být
-dostupné zvenku. Na portu 80 je jen ověření domény, `/healthz` a přesměrování. O certifikát se žádá výhradně pro doménu
-z `url`. Jinou autoritu s protokolem ACME nastaví `acme-url`.
-
-### Záloha, obnova a aktualizace
-
-```sh
-sudo kachana backup                # archiv do složky backups v datech, server může běžet
-sudo kachana verify ZÁLOHA.tar.gz
-sudo kachana restore ZÁLOHA.tar.gz # současná data odloží stranou
-sudo kachana update                # nejdřív zálohuje; když nová verze nenaběhne, vrátí starou i s daty
-```
-
-V záloze je databáze včetně klíče pro notifikace, všechny soubory včetně obrázků reakcí, certifikáty a `kachana.conf`.
-Bez systemd server před `restore` a `update` zastav.
-
-## Port a adresa
-
-Výchozí je `127.0.0.1:8080`, tedy jen tenhle počítač. Jiný port:
-
-```sh
-./kachana --port 9000            # přepínač
-KACHANA_PORT=9000 ./kachana      # proměnná prostředí
-```
-
-Natrvalo to patří do souboru `kachana.conf` v datové složce:
-
-```ini
-port = 9000
-addr = 0.0.0.0
-url = https://kachny.example.com
-trusted-proxy = 127.0.0.1
-```
-
-Přepínač má přednost před proměnnou a proměnná před souborem. Všechny volby vypíše `./kachana help`.
-
-Port a veřejnou adresu změní i příkaz. Ověří, že je port volný, a zbytek souboru nechá být. Platí po restartu.
-
-```sh
-kachana config                     # ukáže současné nastavení
-kachana config --port 9000 --url https://kachny.example.com
-```
-
-- `url` je adresa, kterou lidi otevírají. Řídí se jí odkazy na pozvánky a zabezpečení cookie, takže za HTTPS proxy ji nastav.
-- `trusted-proxy` je adresa reverse proxy. Bez ní Kachana hlavičkám `X-Forwarded-For` nevěří a limit pokusů
-  o přihlášení je společný pro všechny.
-
-## Import z BORDu
-
-Nejdřív spusť server a založ si účet admina. Pak:
-
-```sh
-./kachana import dump.sql --uploads uploads --dry-run   # jen vypíše, co by se stalo
-./kachana import dump.sql --uploads uploads
-```
-
-Dump se nikdy nespouští, jen čte, a zapíše se buď celý, nebo vůbec. Opakované spuštění nic nezdvojí a doplní
-obrázky, které minule chyběly. Když jméno z dumpu už na instanci je, import skončí a chce rozhodnutí:
-`--rename staré=nové` založí účet pod jiným jménem, `--link staré=účet` připíše staré posty účtu, který tu už je.
-Převedou se obrázky i videa MP4 a WebM, video ale nebude mít náhled.
-Hesla se nepřenášejí, každému pošli odkaz na nové heslo z části Lidé. Velký import pusť se zastaveným serverem,
-databázi si po dobu zápisu drží pro sebe. Na serveru z `install.sh` ho spusť pod uživatelem služby:
-`sudo -u kachana kachana import dump.sql --uploads uploads`.
-
-## Lokální test v Dockeru
-
-```sh
-docker compose up -d --build     # ukázková data na http://localhost:8420
-docker compose stop              # zastavit
-docker compose down -v           # smazat i s daty
-```
-
-## Architektura
-
-```
-prohlížeč
-    │  HTML ze serveru, trocha JS
-    ▼
-cmd/kachana ──── internal/config   přepínače, proměnné, soubor
-    │
-    ▼
-internal/web                       stránky, přihlášení, oprávnění
-    ├── internal/markup            >>odkazy, @zmínky, :reakce: a greentext na bezpečné HTML
-    ├── internal/push              notifikace a instalace na plochu, viz internal/push/README.md
-    ├── internal/media             kontrola a překódování obrázků
-    ├── internal/video             kontrola videí a odstranění metadat, bez převodu
-    ├── internal/auth              hesla, tokeny, limit pokusů
-    ├── internal/i18n              všechny texty, cs.json a en.json
-    ▼
-internal/store                     jediný přístup k datům
-    ├── internal/feed              pořadí postů ve feedu
-    ├── internal/bordimport        čtení dumpu z BORDu
-    │
-    ▼
-datová složka: kachana.db (SQLite), uploads/, kachana.conf
-```
-
-- Autora anonymního postu zná jen `store`. Do šablony ho pustí jediné místo, `viewPost` v `internal/web/posts.go`,
-  a to jen adminovi.
-- Kdo reagoval na post, se neukazuje nikomu, jen počet a vlastní reakce. Jinak by se dal odhadnout anonymní autor.
-- Feed (`internal/web/feed.go`, `static/feed.js`) řadí `internal/feed`: jen první posty threadů, nejdřív neviděné, pak ostatní a pořád dokola.
-  Za viděný se počítá post, který byl na obrazovce aspoň 0,8 sekundy. Kurzor je zašifrovaný, protože obsahuje počítadlo
-  společné všem a prozradil by, kdy je na webu někdo další.
-- Otevřený thread se aktualizuje přes SSE (`internal/web/live.go`). Každé spojení si po změně samo vykreslí thread
-  stejně jako stránka pro daného člověka a pošle jen rozdíly. Konec přihlášení spojení ukončí.
-- Výchozí reakce jsou v `internal/store/reactions`. Do instance se nahrají jednou, dál je spravuje admin.
-- Nahraný obrázek se vždy překóduje, takže v něm nezůstane EXIF ani GPS. Soubory se vydávají jen přihlášeným.
-- Video MP4 a WebM se nepřevádí, jen zkontroluje a zbaví metadat. Originál leží jen v dočasném souboru beze jména,
-  takže zmizí i při pádu. Náhled vyrobí prohlížeč při nahrávání. Limit velikosti nastaví admin v části Instance.
-- Migrace databáze jsou v `internal/store/migrations` a běží při startu.
-- Zálohu, obnovu a update dělá `internal/ops`, který o zbytku Kachany nic neví. Smlouvu mezi nimi popisuje jeho `doc.go`.
-- Instalaci zkouší v jednorázových kontejnerech `scripts/test-install.sh` (logika skriptu, čtyři distribuce) a
-  `scripts/test-install-real.sh` (skutečná Kachana, záloha, vadný update a certifikát od testovací autority Pebble).
-- Maskot je jeden soubor, `internal/web/static/mascot.svg`. Stačí obrys na průhledném pozadí (SVG nebo PNG),
-  obarví se podle motivu.
-
-Co je v plánu, popisuje [SPEC.md](SPEC.md). Font [Geist](https://github.com/vercel/geist-font) je pod licencí SIL OFL,
-její text je v `internal/web/static/Geist-OFL.txt`.
+<!-- licence of Kachana: one line goes here -->
+The fonts [Geist Mono](internal/web/static/Geist-OFL.txt) and [Syne](internal/web/static/Syne-OFL.txt) are under the OFL 1.1.
+Photos in the screenshots are [CC0 or public domain](docs/photos.md).
