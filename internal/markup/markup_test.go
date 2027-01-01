@@ -60,7 +60,7 @@ func TestMentions(t *testing.T) {
 		">citace @pepa":             `<span class="green">&gt;citace ` + pepa + `</span>`,
 		"@jan. a @nikdo":            `<a class="mention" href="/u/Jan.">@Jan.</a> a @nikdo`,
 		"@řízek":                    `<a class="mention" href="/u/%C5%98%C3%ADzek">@Řízek</a>`,
-		"mail@pepa.cz x@pepa":       "mail@pepa.cz x@pepa",
+		"mail@example.com x@pepa":   "mail@example.com x@pepa",
 		"http://x.cz/?a=,@pepa ano": `<a href="http://x.cz/?a=,@pepa" target="_blank" rel="noopener noreferrer nofollow">http://x.cz/?a=,@pepa</a> ano`,
 	} {
 		if got := string(r.Render(in)); got != want {
