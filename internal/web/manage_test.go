@@ -141,7 +141,7 @@ func TestReportToDeletion(t *testing.T) {
 	code := 0
 	for i := range reportsPerHour + 1 {
 		if i%10 == 9 {
-			e.clock = e.clock.Add(2 * time.Minute) // posts have a limit too
+			e.setClock(e.clock.Add(2 * time.Minute)) // posts have a limit too
 		}
 		code = b.post("/p/"+a.reply(flood, "body", "x")+"/report", "reason", "x").code
 	}
@@ -162,7 +162,7 @@ func TestReportsHidePeople(t *testing.T) {
 	now := time.Now()
 	for _, c := range []struct{ author, reporter string }{{"alice", "alice"}, {"bob", "alice"}, {"alice", "bob"}, {"moda", "bob"}, {"sef", "moda"}} {
 		e := newEnv(t)
-		e.clock = now // the statistics would differ when the hour strikes in between
+		e.setClock(now) // the statistics would differ when the hour strikes in between
 		admin := e.setup()
 		admin.board("b", "10")
 		mod := admin.member("moda", store.RoleMod)

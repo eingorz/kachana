@@ -191,6 +191,9 @@
 {{range $c := presets}}<button type="button" class="swatch" data-color="{{$c}}" title="{{$c}}" aria-label="{{$c}}"></button>{{end}}
 </div>{{end}}
 
+{{/* .V is a list of person, for mention.js */}}
+{{define "people"}}{{$p := .P}}<div aria-label="{{$p.T "people.title"}}" data-people="{{if .V}}{{$p.N "count.people" (len .V)}}{{else}}{{$p.T "people.none"}}{{end}}">{{range $i, $x := .V}}<button type="button" class="found" role="option" tabindex="-1" id="person{{$i}}" data-name="{{.Name}}">{{template "avatar" pair $p .AvatarKey}}<b>{{.Name}}</b></button>{{end}}</div>{{end}}
+
 {{/* .V is a statTable */}}
 {{define "stat-rows"}}{{$p := .P}}{{with .V}}<table class="stat"><thead><tr><th scope="col">{{if .Threads}}<span class="sr">{{$p.T "stats.what"}}</span>{{else}}{{$p.T "stats.when"}}{{end}}</th><th scope="col" class="n">{{$p.T "overview.posts"}}</th>{{if .Threads}}<th scope="col" class="n">{{$p.T "overview.threads"}}</th>{{end}}<td></td></tr></thead>
 <tbody>{{$threads := .Threads}}{{range .Rows}}<tr><th scope="row">{{.Label}}</th><td class="n">{{.Posts}}</td>{{if $threads}}<td class="n">{{.Threads}}</td>{{end}}<td>{{bar .Strokes}}</td></tr>{{end}}</tbody></table>{{end}}{{end}}

@@ -308,6 +308,13 @@ button.reply-to { justify-self: start; color: var(--accent); text-decoration: un
 #thread-form .file span { background: none; padding-left: 0; padding-right: 0; color: var(--muted); text-transform: lowercase; }
 #thread-form .file:hover span { color: var(--strong); }
 
+/* People offered after @ */
+.people { position: fixed; z-index: 25; width: max-content; min-width: 180px; max-width: min(320px, 100vw - 16px); overflow-y: auto; scrollbar-width: thin; background: var(--bg); border: 1px solid var(--edge); }
+.people button.found { gap: 9px; min-height: 32px; padding: 4px 12px; }
+.people button.found:hover { background: var(--surface); }
+.people button.found[aria-selected=true] { background: var(--strong); color: var(--bg); }
+.people .found b { max-width: none; }
+
 /* Search and commands */
 dialog { color: var(--fg); background: var(--bg); border: 0; padding: 0; }
 .bar { display: flex; justify-content: space-between; padding: 1px 14px; background: var(--strong); color: var(--bg); text-transform: lowercase; }
@@ -548,6 +555,7 @@ textarea.code { font-size: 13px; white-space: pre; overflow-x: auto; }
   .segmented label span { padding: 7px 9px; max-width: 120px; }
   .palette { width: 100vw; max-width: none; height: calc(100dvh - 24px); max-height: none; margin: 24px 0 0; }
   .found, button.found { padding: 7px 16px; }
+  .people button.found { min-height: 44px; }
   .palette form label, .group h2 { padding-left: 16px; }
   .field { grid-template-columns: minmax(0, 1fr); gap: 5px; }
   .field > span:empty { display: none; }

@@ -14,7 +14,8 @@
 <link rel="stylesheet" href="/brand.css?v={{.BrandVersion}}">
 {{with .CustomCSS}}<link rel="stylesheet" href="{{.}}">
 {{end}}{{.Head}}<script src="/static/app.js?v={{.Version}}" defer></script>
-{{if .Member}}<script src="/static/keys.js?v={{.Version}}" defer></script>
+{{if .Member}}<script src="/static/mention.js?v={{.Version}}" defer></script>
+<script src="/static/keys.js?v={{.Version}}" defer></script>
 {{end}}</head>
 <body class="page-{{.Name}}{{if .Member}} member{{end}}" data-board="{{.Board}}">
 <header class="top">

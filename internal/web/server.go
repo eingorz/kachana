@@ -279,6 +279,7 @@ func (s *Server) Handler() http.Handler {
 	on("GET /{$}", member, s.home)
 	on("GET /rules", member, s.rules)
 	on("GET /search", member, s.search)
+	on("GET /people", member, s.people)
 	on("GET /new", member, s.newThreadPage)
 	on("POST /new", member, s.newThread)
 	on("GET /b/{board}", member, s.board)

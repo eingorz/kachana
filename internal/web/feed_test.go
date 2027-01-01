@@ -49,7 +49,7 @@ func TestFeedGoesOnWithoutEarlyRepeats(t *testing.T) {
 	const n = 12
 	threads := map[string]bool{}
 	for i := range n { // most of the threads end up in the archive
-		e.clock = e.clock.Add(1e9 * 60)
+		e.setClock(e.clock.Add(1e9 * 60))
 		id := admin.thread("b", "subject", fmt.Sprint("t", i), "body", "x")
 		threads[id] = true
 		for range 4 {

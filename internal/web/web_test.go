@@ -21,6 +21,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -35,7 +36,8 @@ type env struct {
 	st    *store.Store
 	app   *Server
 	srv   *httptest.Server
-	clock time.Time
+	clock time.Time // only read, see setClock
+	tick  sync.Mutex
 	dir   string
 }
 
@@ -49,7 +51,11 @@ func newEnvWith(t *testing.T, pushClient *http.Client) *env {
 		t.Fatal(err)
 	}
 	e := &env{t: t, st: st, clock: time.Now(), dir: dir}
-	st.Now = func() time.Time { return e.clock }
+	st.Now = func() time.Time {
+		e.tick.Lock()
+		defer e.tick.Unlock()
+		return e.clock
+	}
 	cfg := &config.Config{Port: 8080, PublicURL: &url.URL{Scheme: "http", Host: "kachna.test:9000"}}
 	if e.app, err = newServer(st, cfg, log.New(io.Discard, "", 0), pushClient); err != nil {
 		t.Fatal(err)
@@ -57,6 +63,13 @@ func newEnvWith(t *testing.T, pushClient *http.Client) *env {
 	e.srv = httptest.NewServer(e.app.Handler())
 	t.Cleanup(func() { e.srv.Close(); e.app.Close(); st.Close() })
 	return e
+}
+
+// setClock moves the time. Notifications look at it in the background.
+func (e *env) setClock(t time.Time) {
+	e.tick.Lock()
+	defer e.tick.Unlock()
+	e.clock = t
 }
 
 type client struct {
@@ -279,7 +292,7 @@ func TestSetupInviteRegister(t *testing.T) {
 
 	// Expired and revoked invites do not work either.
 	link = admin.invite()
-	e.clock = e.clock.AddDate(0, 0, 8)
+	e.setClock(e.clock.AddDate(0, 0, 8))
 	other.must(other.get(link), 404)
 	link = admin.invite()
 	other.must(other.get(link), 200)
@@ -347,11 +360,11 @@ func TestThreadsQuotesCatalogArchive(t *testing.T) {
 	user.must(user.post("/b/neni", "body", "x"), 404)
 
 	// The third and fourth thread push out the least recently bumped ones.
-	e.clock = e.clock.Add(time.Minute)
+	e.setClock(e.clock.Add(time.Minute))
 	second := user.thread("b", "body", "druhý")
-	e.clock = e.clock.Add(time.Minute)
+	e.setClock(e.clock.Add(time.Minute))
 	user.reply(op, "body", "bump")
-	e.clock = e.clock.Add(time.Minute)
+	e.setClock(e.clock.Add(time.Minute))
 	third := user.thread("b", "body", "třetí")
 	contains(t, user.get("/b/b/archive").body, `href="/t/`+second+`"`)
 	contains(t, user.get("/b/b").body, `href="/t/`+op+`"`, `href="/t/`+third+`"`)
@@ -418,7 +431,7 @@ func TestModeration(t *testing.T) {
 		t.Errorf("banned user still has a session (%q)", l)
 	}
 	contains(t, a.must(a.post("/login", "name", "pepa", "password", pw), 403).body, "řízek")
-	e.clock = e.clock.AddDate(0, 0, 8)
+	e.setClock(e.clock.AddDate(0, 0, 8))
 	a.must(a.post("/login", "name", "pepa", "password", pw), 303)
 	mod.must(mod.post(ban("pepa"), "days", "0"), 303)
 	mod.must(mod.post(strings.Replace(ban("pepa"), "ban", "unban", 1)), 303)
@@ -439,7 +452,7 @@ func TestAnonymousAuthorIsHidden(t *testing.T) {
 	now := time.Now()
 	build := func(secretive string) world {
 		e := newEnv(t)
-		e.clock = now // the statistics would differ when the hour strikes in between
+		e.setClock(now) // the statistics would differ when the hour strikes in between
 		w := world{env: e, admin: e.setup()}
 		w.admin.board("b", "10")
 		w.mod = w.admin.member("moda", store.RoleMod)
@@ -490,7 +503,7 @@ func TestAnonymousAuthorIsHidden(t *testing.T) {
 	paths := []string{"/", "/b/b", "/b/b/catalog", "/b/b/archive", "/u/alice", "/u/bob", "/u/divak", "/rules",
 		"/t/" + wa.first, "/t/" + wa.second, "/p/" + wa.first + "/preview", "/p/" + wa.reply + "/preview", "/p/" + wa.reply,
 		"/p/" + wa.reply + "/react", "/p/" + wa.first + "/react", "/new?board=b", "/search", "/search?q=anonymni", "/search?q=alice", "/search?q=bob",
-		"/feed", "/feed/more", "/p/" + wa.reply + "/reply", "/p/" + wa.reply + "/report"}
+		"/feed", "/feed/more", "/p/" + wa.reply + "/reply", "/p/" + wa.reply + "/report", "/people?q=", "/people?q=b"}
 	modPaths := append([]string{"/mod/users", "/mod/invites", "/mod", "/mod/reports",
 		"/mod/stats", "/mod/stats?period=7", "/mod/stats?period=365", "/mod/stats?period=all"}, paths...)
 	for _, role := range []struct {
@@ -672,7 +685,7 @@ func TestRequestProtection(t *testing.T) {
 	}
 	guest.must(r, 429)
 	guest.must(guest.post("/login", "name", "sef", "password", pw), 429)
-	e.clock = e.clock.Add(16 * time.Minute)
+	e.setClock(e.clock.Add(16 * time.Minute))
 	if l := guest.must(guest.post("/login", "name", "sef", "password", pw, "next", "//evil.example"), 303).location; l != "/" {
 		t.Errorf("open redirect to %q", l)
 	}

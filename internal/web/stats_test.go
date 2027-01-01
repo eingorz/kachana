@@ -43,12 +43,12 @@ func TestStatistics(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	noon := time.Date(2026, 6, 17, 12, 0, 0, 0, time.Local) // a Wednesday
-	e.clock = noon
+	e.setClock(noon)
 	admin := e.setup()
 	admin.board("b", "50")
 	admin.must(admin.post("/admin/boards", "slug", "hry", "name", "Hry", "category", "1", "position", "1", "thread_limit", "50"), 303)
 	mod, a, b := admin.member("moda", store.RoleMod), admin.member("pepa", store.RoleUser), admin.member("jana", store.RoleUser)
-	at := func(t time.Time) { e.clock = t; a.login(); b.login(); mod.login(); admin.login() }
+	at := func(t time.Time) { e.setClock(t); a.login(); b.login(); mod.login(); admin.login() }
 
 	check := func(c *client, period string, want map[string]string) string {
 		t.Helper()

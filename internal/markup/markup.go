@@ -64,6 +64,11 @@ func Mentions(body string) []string {
 	return out
 }
 
+var mentionable = regexp.MustCompile(`^[\p{Latin}0-9][\p{Latin}0-9_.-]{1,23}$`)
+
+// CanMention reports whether @name leads to the person of that name.
+func CanMention(name string) bool { return mentionable.MatchString(name) }
+
 // mentioned returns what the text after @ can stand for, longest first.
 func mentioned(s string) []string {
 	out := []string{s}
