@@ -28,6 +28,7 @@ import (
 	"github.com/eingorz/kachana/internal/auth"
 	"github.com/eingorz/kachana/internal/config"
 	"github.com/eingorz/kachana/internal/i18n"
+	"github.com/eingorz/kachana/internal/markup"
 	"github.com/eingorz/kachana/internal/push"
 	"github.com/eingorz/kachana/internal/store"
 )
@@ -760,6 +761,7 @@ func (s *Server) parseTemplates() error {
 		},
 		"oneach":   func(s ...string) []string { return s },
 		"wordmark": wordmark,
+		"preview":  func(s string) template.HTML { return markup.Preview(s, 160) },
 		"unquoted": func(s string) string { return leadingQuotes.ReplaceAllString(s, "") },
 		"ticks":    ticks,
 		"mmss": func(d time.Duration) string {

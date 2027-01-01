@@ -106,13 +106,40 @@ func (r Resolver) Render(body string) template.HTML {
 		if i > 0 {
 			b.WriteString("<br>")
 		}
-		green := strings.HasPrefix(strings.TrimLeft(line, " \t\u00a0"), ">") && !quoteAt.MatchString(line)
+		green := isGreen(line)
 		if green {
 			b.WriteString(`<span class="green">`)
 		}
 		r.line(&b, line)
 		if green {
 			b.WriteString(`</span>`)
+		}
+	}
+	return template.HTML(b.String())
+}
+
+func isGreen(line string) bool {
+	return strings.HasPrefix(strings.TrimLeft(line, " \t\u00a0"), ">") && !quoteAt.MatchString(line)
+}
+
+// Preview is a shortened version that keeps lines and greentext, without links.
+func Preview(body string, max int) template.HTML {
+	var b strings.Builder
+	for line := range strings.Lines(body) {
+		text := Excerpt(line, max)
+		if text == "" {
+			continue
+		}
+		if b.Len() > 0 {
+			b.WriteString("<br>")
+		}
+		if isGreen(text) {
+			b.WriteString(`<span class="green">` + html.EscapeString(text) + `</span>`)
+		} else {
+			b.WriteString(html.EscapeString(text))
+		}
+		if max -= utf8.RuneCountInString(text); max <= 0 {
+			break
 		}
 	}
 	return template.HTML(b.String())

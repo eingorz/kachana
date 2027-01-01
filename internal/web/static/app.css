@@ -172,7 +172,8 @@ section > .empty { padding: 10px 18px; }
 .avatar.none.big { width: 80px; height: 80px; }
 .thumb { flex: none; display: block; background: var(--surface); overflow: hidden; }
 [data-video] { position: relative; }
-[data-video]::after { content: attr(data-video); position: absolute; left: 0; bottom: 0; padding: 0 5px; background: var(--bg); color: var(--strong); font-size: 12px; line-height: 1.5; }
+[data-video]::after { content: attr(data-video); position: absolute; left: 0; bottom: 0; padding: 0 5px; background: var(--bg); color: var(--strong); font-size: 12px; line-height: 1.5; white-space: nowrap; }
+:is(.thread-rows, .found) .thumb::after { content: none; } /* it would cover most of such a small picture */
 .thumb img { width: 100%; height: 100%; object-fit: scale-down; } /* pictures are never cut off */
 .toast { position: fixed; z-index: 30; left: 50%; bottom: calc(var(--keys) + 20px); padding: 8px 16px; background: var(--strong); color: var(--bg); transform: translateX(-50%); }
 
@@ -214,6 +215,8 @@ section > .empty { padding: 10px 18px; }
 .row-text > span, .ago { color: var(--muted); }
 .thread-rows .n, .thread-rows .ago { text-align: right; }
 .preview { padding: 18px 18px 0; }
+.preview [data-video] { display: block; width: fit-content; }
+.preview [data-video] img { display: block; }
 .preview img { max-width: 100%; height: auto; margin-bottom: 11px; }
 .preview h3 { margin: 3px 0 6px; font-size: 23px; line-height: 1.2; }
 .said { margin: 0 -18px; padding: 9px 18px; border-top: 1px solid var(--row); }

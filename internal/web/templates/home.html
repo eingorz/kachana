@@ -19,9 +19,9 @@
 {{range $i, $t := $d.Active}}<div class="preview" id="preview{{.ID}}"{{if $i}} hidden{{end}}>
 {{with .OP.File}}{{if not .Missing}}<a href="/t/{{$t.ID}}"{{template "video-length" .}} tabindex="-1" aria-hidden="true">{{$box := within . 336 420}}<img src="/file/{{.Key}}?thumb" alt="" width="{{$box.Width}}" height="{{$box.Height}}" loading="lazy"></a>{{end}}{{end}}
 <p class="muted"><span class="slug">/{{.Board}}/</span> {{.ID}}</p>
-<h3>{{template "title" pair $p .}}</h3>
-{{if .Subject}}<p>{{.OP.Excerpt}}</p>{{end}}
-{{range .Posts}}<p class="said"><b>{{template "plain-author" pair $p .}}</b> {{with unquoted .Excerpt}}{{.}}{{else}}{{$p.T "post.image"}}{{end}}</p>{{end}}
+<h3>{{if .Subject}}{{preview .Subject}}{{else if .OP.Preview}}{{.OP.Preview}}{{else}}{{template "title" pair $p .}}{{end}}</h3>
+{{if .Subject}}<p>{{.OP.Preview}}</p>{{end}}
+{{range .Posts}}<p class="said"><b>{{template "plain-author" pair $p .}}</b> {{with .Preview}}{{.}}{{else}}{{$p.T "post.image"}}{{end}}</p>{{end}}
 </div>{{end}}
 </section>
 </div>{{end}}

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The admin can write any text in place of the name on the main page, without changing the name of the instance
+- The preview on the main page shows greentext and lines, and the length of a video in one row; small pictures in lists have no length
 - Invites, password links and the link of the first setup also come with an address for people in the same network as a server
   behind a router; the server finds it, or it is set with `local-url`
 - The login page has a place for an invite, whole or just its code; an invite that does not work offers it too, and somebody who is

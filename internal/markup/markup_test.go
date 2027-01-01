@@ -71,3 +71,17 @@ func TestMentions(t *testing.T) {
 		t.Error("a link counts as a mention:", got)
 	}
 }
+
+func TestPreview(t *testing.T) {
+	for in, want := range map[string]string{
+		"a  b\n\n>c <i>\nd":       `a b<br><span class="green">&gt;c &lt;i&gt;</span><br>d`,
+		"text >ne":                `text &gt;ne`,
+		">>12 ne":                 `&gt;&gt;12 ne`,
+		" \n ":                    "",
+		"12345\n>6789 abc\nkonec": `12345<br><span class="green">&gt;6789 a…</span>`,
+	} {
+		if got := string(Preview(in, 12)); got != want {
+			t.Errorf("%q: %s", in, got)
+		}
+	}
+}

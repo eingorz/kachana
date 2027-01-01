@@ -58,6 +58,11 @@ func (v postView) HTML() template.HTML {
 
 func (v postView) Excerpt() string { return markup.Excerpt(v.body, 160) }
 
+// Preview has no numbers at the start of a reply, they say nothing here.
+func (v postView) Preview() template.HTML {
+	return markup.Preview(leadingQuotes.ReplaceAllString(v.body, ""), 160)
+}
+
 // print is the same as long as the post looks the same, without rendering it:
 // everything in the view and all that the text refers to.
 func (v postView) print() [32]byte {
