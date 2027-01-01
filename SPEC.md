@@ -107,7 +107,9 @@ Jazyk rozhraní: čeština a angličtina.
 - **Pozadí** tmavého motivu je čistě černé `#000`, světlého skoro bílé `#fafaf6`. Tmavý je výchozí pro nové instance.
 - **Písmo** je všude Geist Mono. Syne ExtraBold má jen název instance: velký na hlavní stránce, malý v liště.
   Obě písma jsou přibalená v binárce i s licencemi.
-- **Tvary:** ostré rohy, linky 1 px jen mezi oblastmi. Žádná záře, stíny, gradienty ani rámečky v rámečcích.
+- **Tvary:** ostré rohy. Linky 1 px tvoří mřížku: `--line` mezi oblastmi, slabší `--row` mezi řádky a položkami uvnitř oblasti.
+  Vedou od kraje ke kraji svého sloupce, navazují na sebe a nikdy nejsou dvě vedle sebe. Žádná záře, stíny, gradienty ani
+  rámečky v rámečcích.
 - **Vybraná nebo aktuální věc** je plný blok v obrácených barvách. Aktivita se kreslí jako svislé čárky.
 - **Accent** nese odkazy, zkratky boardů, hlavní tlačítko a chocholku kachny. Zvolené barvě se upraví světlost, aby text
   měl v obou motivech kontrast aspoň 4,5:1. Greentext je vždy zelený.

@@ -14,6 +14,7 @@
 - Avatars and reactions can be cropped before they are uploaded; an animated GIF stays animated
 - Reactions can be animated WebP files
 - All reactions can be downloaded as a [package](docs/emotes.md) and imported to another instance
+- Thin lines divide all pages into a visible grid
 
 ## 0.1.0
 
