@@ -124,6 +124,37 @@ func picture(name string) (*media.Image, error) {
 			tx, ty := at(-30, 0)
 			c.poly(col, px, py, qx, qy, rx, ry, tx, ty)
 		}
+	case "clock":
+		c = newCanvas(900, 900, 0x24303c)
+		c.oval(0x10161c, 450, 458, 352, 352, 0)
+		c.oval(0xf4f1e6, 450, 450, 340, 340, 0)
+		for i := range 12 {
+			s, k := math.Sincos(float64(i) / 6 * math.Pi)
+			c.line(0x1a1a1a, 14, 450+s*300, 450-k*300, 450+s*260, 450-k*260)
+		}
+		c.line(0x1a1a1a, 26, 450, 450, 345, 632)
+		c.line(0x1a1a1a, 16, 450, 450, 450, 190)
+		c.oval(0xc0392b, 450, 450, 24, 24, 0)
+	case "milk": // the one that stayed in the shop
+		c = newCanvas(800, 1000, 0xb7d3c6)
+		c.poly(0x8fb3a4, 0, 820, 800, 820, 800, 1000, 0, 1000)
+		c.poly(0xf7f7f2, 250, 360, 550, 360, 550, 860, 250, 860)
+		c.poly(0xdcdcd2, 250, 360, 550, 360, 480, 210, 320, 210)
+		c.poly(0xf7f7f2, 320, 150, 480, 150, 480, 212, 320, 212)
+		c.poly(0x2f6fb5, 250, 520, 550, 520, 550, 680, 250, 680)
+		c.oval(0xf7f7f2, 400, 600, 50, 58, 0)
+	case "kettle":
+		c = newCanvas(1000, 800, 0xe2d3bd)
+		c.poly(0xc4ae8f, 0, 660, 1000, 660, 1000, 800, 0, 800)
+		c.line(0x2b2b2b, 34, 640, 250, 760, 280, 750, 520, 660, 560)
+		c.poly(0xb9c0c4, 340, 220, 640, 220, 700, 660, 290, 660)
+		c.poly(0xb9c0c4, 350, 260, 250, 230, 320, 380)
+		c.oval(0x2b2b2b, 490, 215, 150, 26, 0)
+		c.oval(0x2b2b2b, 490, 180, 26, 22, 0)
+		for i := range 16 {
+			a := float64(i) * 2.4
+			c.oval(0xfaf7ee, 490+math.Cos(a)*float64(i)*13, 715+math.Sin(a)*26, 17, 8, a)
+		}
 	case "grid": // noughts and crosses, plus triangles
 		c = newCanvas(900, 900, 0xf7f6f0)
 		for i := 0.0; i <= 900; i += 100 {
@@ -192,6 +223,18 @@ func picture(name string) (*media.Image, error) {
 			x, y := 40+float64(i)*95, 770-float64(i*37%50)
 			c.poly(0x274031, x, y-90, x+30, y, x-30, y)
 		}
+	}
+	return c.process()
+}
+
+// egg is for the old threads.
+func egg(i int) (*media.Image, error) {
+	c := newCanvas(700, 700, []uint32{0x31445a, 0x5a3340, 0x36553f, 0x5b5030, 0x443a5e}[i%5])
+	c.oval(0xefe3cc, 350, 390, 165, 205, 0)
+	c.oval(0xefe3cc, 350, 320, 130, 170, 0)
+	for k := range 9 {
+		a := float64(k)*2.4 + float64(i)
+		c.oval(0xb59a72, 350+math.Cos(a)*float64(k)*13, 390+math.Sin(a)*float64(k)*16, 9, 7, a)
 	}
 	return c.process()
 }

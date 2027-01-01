@@ -61,7 +61,7 @@
 {{/* .V is a postView; no link, no avatar */}}
 {{define "plain-author"}}{{if .V.AnonNumber}}{{.P.Settings.AnonName}} {{.V.AnonNumber}}{{else if .V.Name}}{{.V.Name}}{{else}}{{.P.T "post.unknown_author"}}{{end}}{{end}}
 
-{{define "picture"}}{{$p := .P}}{{with .V}}{{if .Missing}}<p class="missing">{{$p.T "post.missing_file"}}</p>{{else if .IsVideo}}<video class="video" src="/file/{{.Key}}" data-full="/file/{{.Key}}" poster="/file/{{.Key}}?thumb" width="{{.Width}}" height="{{.Height}}" controls playsinline preload="none" aria-label="{{$p.T "post.video"}} {{mmss .Duration}}"></video>{{else}}<a class="image" href="/file/{{.Key}}" target="_blank" rel="noopener"><img src="/file/{{.Key}}?thumb" data-full="/file/{{.Key}}" alt="{{$p.T "post.image"}} {{.Width}}×{{.Height}}" width="{{.Width}}" height="{{.Height}}" loading="lazy"></a>{{end}}{{end}}{{end}}
+{{define "picture"}}{{$p := .P}}{{with .V}}{{if .Missing}}<p class="missing">{{$p.T "post.missing_file"}}</p>{{else if .IsVideo}}{{$box := within . 380 420}}<video class="video" src="/file/{{.Key}}" data-full="/file/{{.Key}}" poster="/file/{{.Key}}?thumb" width="{{$box.Width}}" height="{{$box.Height}}" controls playsinline preload="none" aria-label="{{$p.T "post.video"}} {{mmss .Duration}}"></video>{{else}}{{$box := within . 360 360}}<a class="image" href="/file/{{.Key}}" target="_blank" rel="noopener"><img src="/file/{{.Key}}?thumb" data-full="/file/{{.Key}}" alt="{{$p.T "post.image"}} {{.Width}}×{{.Height}}" width="{{$box.Width}}" height="{{$box.Height}}" loading="lazy"></a>{{end}}{{end}}{{end}}
 
 {{define "post-text"}}<div class="text">{{if .V.Deleted}}<p class="muted">{{.P.T "post.deleted"}}</p>{{else}}{{.V.HTML}}{{end}}</div>
 {{template "reactions" .}}{{end}}
@@ -90,8 +90,8 @@
 </article>{{end}}{{end}}
 
 {{/* the first post on the page of its thread; .V is a threadView */}}
-{{define "op"}}{{$p := .P}}{{$t := .V}}{{with .V.OP}}<article class="first{{if not $t.Subject}} untitled{{end}}" id="p{{.ID}}">
-{{if $t.HasPicture}}{{if .File.IsVideo}}{{template "picture" pair $p .File}}{{else}}{{with .File}}<a class="image" href="/file/{{.Key}}" target="_blank" rel="noopener"><img src="/file/{{.Key}}" data-full="/file/{{.Key}}" alt="{{$p.T "post.image"}} {{.Width}}×{{.Height}}" width="{{.Width}}" height="{{.Height}}"></a>{{end}}{{end}}{{else}}{{template "picture" pair $p .File}}{{end}}
+{{define "op"}}{{$p := .P}}{{$t := .V}}{{with .V.OP}}<article class="first{{if not $t.Subject}} untitled{{end}}{{if $t.HasPicture}}{{if tall .File}} tall{{end}}{{end}}" id="p{{.ID}}">
+{{if $t.HasPicture}}{{with .File}}{{if .IsVideo}}<video class="video" src="/file/{{.Key}}" data-full="/file/{{.Key}}" poster="/file/{{.Key}}?thumb" width="{{.Width}}" height="{{.Height}}" controls playsinline preload="none" aria-label="{{$p.T "post.video"}} {{mmss .Duration}}"></video>{{else}}<a class="image" href="/file/{{.Key}}" target="_blank" rel="noopener"><img src="/file/{{.Key}}" data-full="/file/{{.Key}}" alt="{{$p.T "post.image"}} {{.Width}}×{{.Height}}" width="{{.Width}}" height="{{.Height}}"></a>{{end}}{{end}}{{else}}{{template "picture" pair $p .File}}{{end}}
 <div class="first-text">
 <p class="muted"><a class="slug" href="/b/{{$t.Board}}/catalog" title="{{$p.T "nav.back" $t.BoardName}}">/{{$t.Board}}/</a> {{template "post-number" pair $p .}}{{with .File}}{{if not .Missing}} {{.Width}}×{{.Height}} {{kb .Size}}{{end}}{{end}}</p>
 <h1{{if not $t.Subject}} class="sr"{{end}}>{{if $t.Subject}}{{$t.Subject}}{{else}}{{$p.T "thread.untitled" $t.ID}}{{end}}</h1>
@@ -110,7 +110,7 @@
 {{/* .V is a postView */}}
 {{define "reactions"}}{{$p := .P}}{{with .V}}{{if not .Deleted}}<form class="reactions" method="post" action="/p/{{.ID}}/react">{{template "csrf" $p}}
 {{range .Reactions}}<button class="small reaction" name="{{if .Mine}}remove{{else}}add{{end}}" value="{{.ID}}" aria-pressed="{{.Mine}}" title=":{{.Name}}:"{{if and .Retired (not .Mine)}} disabled{{end}}>{{template "emote" pair $p .Reaction}}<span>{{.Count}}</span></button>
-{{end}}<a class="react-add" href="/p/{{.ID}}/react" title="{{$p.T "react.title"}}" aria-label="{{$p.T "react.title"}}">+</a></form>{{end}}{{end}}{{end}}
+{{end}}<a class="react-add" href="/p/{{.ID}}/react" title="{{$p.T "react.title"}}" aria-label="{{$p.T "react.title"}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0v10M0 5h10"/></svg></a></form>{{end}}{{end}}{{end}}
 
 {{/* .V is a postForm */}}
 {{define "post-form"}}{{$p := .P}}{{with .V}}<form class="compose" id="reply" method="post" action="{{.Action}}" enctype="multipart/form-data">
@@ -118,6 +118,7 @@
 {{template "error" $p}}
 {{if .Thread}}<label class="pick-board">{{$p.T "form.board"}} <select name="board">{{range $p.Boards}}<option value="{{.Slug}}"{{if eq .Slug $p.Board}} selected{{end}}>/{{.Slug}}/ {{.Name}}</option>{{end}}</select></label>
 <input name="subject" maxlength="100" value="{{.Subject}}" placeholder="{{$p.T "form.subject"}}" aria-label="{{$p.T "form.subject"}}" autocomplete="off">{{end}}
+{{if .Thread}}<p class="muted">{{$p.T "form.thread_file"}}</p>{{end}}
 <button class="plain reply-to" type="button" hidden data-label="{{$p.T "form.reply_to" "%s"}}"></button>
 <textarea name="body" rows="{{if .Thread}}6{{else}}1{{end}}" maxlength="10000" placeholder="{{if .Thread}}{{$p.T "form.body_thread"}}{{else}}{{$p.T "form.body_reply"}}{{end}}" aria-label="{{$p.T "form.body"}}">{{.Body}}</textarea>
 <div class="compose-row">
@@ -125,7 +126,7 @@
 <label><input type="radio" name="as" value="name"{{if not .Anon}} checked{{end}}><span>{{$p.User.Name}}</span></label>
 <label><input type="radio" name="as" value="anon"{{if .Anon}} checked{{end}}><span>{{$p.T "form.anon"}}</span></label>
 </fieldset>
-<label class="file"><input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" data-max="{{$p.Settings.VideoBytes}}" data-too-big="{{$p.T "error.video_bytes" $p.VideoMB}}"><span data-empty="{{$p.T "form.image"}}">{{$p.T "form.image"}}</span></label>
+<label class="file"><input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" data-max="{{$p.Settings.VideoBytes}}" data-too-big="{{$p.T "error.video_bytes" $p.VideoMB}}"{{if .Thread}} required{{end}}><span data-empty="{{$p.T "form.image"}}">{{$p.T "form.image"}}</span></label>
 <input type="file" name="poster" hidden tabindex="-1">
 <button class="primary">{{if .Thread}}{{$p.T "form.create_thread"}}{{else}}{{$p.T "form.send_reply"}}{{end}}</button>
 </div>

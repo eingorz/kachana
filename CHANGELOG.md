@@ -7,6 +7,9 @@
 - Statistics for moderators and the admin, counted from what the database already has
 - Posts can be reported to the moderators; only the admin sees who reported
 - Log of what moderators and the admin did, for the admin only
+- A new thread needs an image or a video; replies do not, and threads from before stay as they are
+- Pictures are shown whole everywhere; the one that starts a thread in its full size
+- The button for adding a reaction is always under the text
 - Avatars and reactions can be cropped before they are uploaded; an animated GIF stays animated
 - Reactions can be animated WebP files
 - All reactions can be downloaded as a [package](docs/emotes.md) and imported to another instance

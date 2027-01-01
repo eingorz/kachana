@@ -34,6 +34,8 @@ Slogan: *Easy private social media for your friends.*
   ani autor smazaného postu. Příkazy na serveru se nezapisují.
 
 ### Boardy a thready
+- Thread vždy začíná obrázkem nebo videem, hlídá to server. Odpovědi být bez souboru můžou. Staré a naimportované thready bez
+  obrázku fungují dál.
 - Boardy v kategoriích, katalog, thready s bumpem, `>>odkazy` s náhledem, greentext.
 - Board má limit živých threadů. Přebytečné spadnou do archivu: jdou číst a objevují se ve feedu, ale nejde do nich psát. Nic se samo nemaže.
 - Autor může smazat vlastní post. Nové odpovědi v otevřeném threadu naskakují živě.
@@ -54,7 +56,7 @@ Slogan: *Easy private social media for your friends.*
 - Obrázek, video (spouští se ztlumené) i samotný text velkým písmem. Reakce, odpověď a přechod do threadu přímo z feedu.
 
 ### Média
-- Obrázky JPEG, PNG, WebP, GIF. Zmenší se a odstraní se z nich EXIF včetně GPS.
+- Obrázky JPEG, PNG, WebP, GIF. Zmenší se na nejvýš 2560 px a odstraní se z nich EXIF včetně GPS.
 - Video MP4 a WebM bez převodu, s limitem velikosti. Formát, který prohlížeč nepřehraje, se odmítne s vysvětlením.
 - Soubory jsou dostupné jen přihlášeným.
 
@@ -108,7 +110,8 @@ Jazyk rozhraní: čeština a angličtina.
 - **Vybraná nebo aktuální věc** je plný blok v obrácených barvách. Aktivita se kreslí jako svislé čárky.
 - **Accent** nese odkazy, zkratky boardů, hlavní tlačítko a chocholku kachny. Zvolené barvě se upraví světlost, aby text
   měl v obou motivech kontrast aspoň 4,5:1. Greentext je vždy zelený.
-- **Fotky** se nijak neupravují. Rozpad na pixely existuje jen na pozadí za otevřeným Ctrl K.
+- **Fotky** se nikde neořezávají, jen zmenší, a malé se nezvětšují. První obrázek threadu je ve své velikosti, menší je jen tehdy,
+  když by se nevešel do sloupce. Hodně vysoký stojí až pod textem. Jinak se fotky nijak neupravují. Rozpad na pixely existuje jen na pozadí za otevřeným Ctrl K.
 
 **Hlavní stránka:** pták a název, pod nimi boardy, aktivní thready a náhled vybraného threadu.
 **Board:** katalog velkých čtverců, vedle něj výpis threadů a archiv.

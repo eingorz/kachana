@@ -150,7 +150,8 @@ document.addEventListener("click", (e) => {
 
   // Images open in place
   const image = t.closest("a.image");
-  if (image && !image.closest(".pop") && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+  // The picture of a thread is there in full size, its link leads to the file.
+  if (image && !image.closest(".pop, .first") && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
     e.preventDefault();
     const img = image.querySelector("img");
     const open = image.parentElement.classList.toggle("open");
@@ -323,6 +324,22 @@ document.addEventListener("paste", (e) => {
   form.elements.image.files = e.clipboardData.files;
   showPicked(form.elements.image);
 });
+
+// The first post stays in sight while the replies scroll. One that is higher
+// than the window first scrolls to its end.
+
+const side = document.querySelector(".side");
+if (side) {
+  const settle = () => {
+    const css = getComputedStyle(document.body), px = (name) => parseFloat(css.getPropertyValue(name)) || 0;
+    const form = document.getElementById("thread-form");
+    const room = innerHeight - px("--keys") - (form ? form.offsetHeight : 0);
+    side.style.top = `${Math.min(px("--bar"), room - side.offsetHeight)}px`;
+  };
+  new ResizeObserver(settle).observe(side);
+  addEventListener("resize", settle);
+  settle();
+}
 
 // Live thread: the server sends posts as it would render them for this user.
 

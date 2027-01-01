@@ -743,7 +743,9 @@ func (s *Server) parseTemplates() error {
 			s := int(max(d, time.Second).Round(time.Second) / time.Second)
 			return fmt.Sprintf("%d:%02d", s/60, s%60)
 		},
-		"iso": func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
+		"within": within,
+		"tall":   tall,
+		"iso":    func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
 		"kb": func(n int64) string {
 			if n < 1<<20 {
 				return strconv.FormatInt(max(1, n>>10), 10) + " kB"

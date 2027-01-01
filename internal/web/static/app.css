@@ -144,7 +144,7 @@ section > .empty { padding: 4px 18px; }
 .thumb { flex: none; display: block; background: var(--surface); overflow: hidden; }
 [data-video] { position: relative; }
 [data-video]::after { content: attr(data-video); position: absolute; left: 0; bottom: 0; padding: 0 5px; background: var(--bg); color: var(--strong); font-size: 12px; line-height: 1.5; }
-.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.thumb img { width: 100%; height: 100%; object-fit: scale-down; } /* pictures are never cut off */
 .toast { position: fixed; z-index: 30; left: 50%; bottom: calc(var(--keys) + 20px); padding: 8px 16px; background: var(--strong); color: var(--bg); transform: translateX(-50%); }
 
 /* Main page */
@@ -177,7 +177,7 @@ section > .empty { padding: 4px 18px; }
 .row-text > span, .ago { color: var(--muted); }
 .thread-rows .n, .thread-rows .ago { text-align: right; }
 .preview { padding: 0 18px; }
-.preview img { width: 100%; aspect-ratio: 4 / 3; margin-bottom: 11px; object-fit: cover; }
+.preview img { max-width: 100%; height: auto; margin-bottom: 11px; }
 .preview h3 { margin: 3px 0 6px; font-size: 23px; line-height: 1.2; }
 .said { margin-top: 9px; }
 .muted + .said, h3 + .said, h3 + p + .said { margin-top: 16px; }
@@ -213,12 +213,20 @@ section > .empty { padding: 4px 18px; }
 
 /* A thread: the first post stays in sight, the replies scroll */
 .split { display: grid; grid-template-columns: minmax(0, 452fr) minmax(0, 588fr); border-top: 1px solid var(--line); }
-.side { position: sticky; top: var(--bar); align-self: start; max-height: calc(100vh - var(--bar) - var(--keys) - 56px); max-height: calc(100dvh - var(--bar) - var(--keys) - 56px); padding-bottom: 18px; overflow-y: auto; scrollbar-width: none; }
+/* app.js sets top so that one higher than the window goes along to its end */
+.side { position: sticky; top: var(--bar); align-self: start; padding-bottom: 18px; }
+.side:not([style]) { position: static; }
 .replies { min-height: 60vh; border-left: 1px solid var(--line); }
 .replies > header { padding: 13px var(--pad) 6px; }
-.first > .image img, .first > .video { width: 100%; height: min(480px, 54vh); max-width: none; max-height: none; object-fit: cover; }
-.first > .video { display: block; object-fit: contain; }
-.first.open > .image img { height: auto; }
+/* In its real size; only one wider than the column gets smaller. A small one is
+   in line with the text, the space before it gives way to a large one. */
+.first { display: flex; flex-direction: column; }
+.first > .image, .first > .video { align-self: flex-start; max-width: 100%; }
+.first > .image { display: flex; }
+.first > .image::before { content: ""; flex: 0 1 auto; width: var(--pad); min-width: 0; }
+.first > .image img { flex: none; max-width: 100%; height: auto; max-height: none; cursor: pointer; }
+.first > .video { width: auto; height: auto; max-height: none; }
+.first.tall > .first-text { order: -1; margin-bottom: 16px; }
 .first-text { padding: 9px var(--pad) 0; }
 .first h1:not(.sr) { margin: 4px 0 12px; font-size: 36px; line-height: 1.12; }
 .first .post-head { padding: 0; }
@@ -226,7 +234,7 @@ section > .empty { padding: 4px 18px; }
 .first.untitled .text { font-size: 20px; line-height: 1.45; }
 .side header { padding: 20px var(--pad) 8px; }
 .gallery { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 var(--pad); }
-.gallery img { width: 80px; height: 80px; object-fit: cover; }
+.gallery img { width: 80px; height: 80px; object-fit: scale-down; background: var(--surface); }
 .mod-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 20px var(--pad) 0; }
 .post { position: relative; padding: 0 calc(var(--pad) - 7px) 14px; }
 .post-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; padding: 3px 7px; margin-bottom: 3px; }
@@ -241,11 +249,11 @@ section > .empty { padding: 4px 18px; }
 .post-col { flex: 1; min-width: 0; }
 .image, .video { flex: none; align-self: flex-start; }
 .image { display: block; }
-.image img { width: 264px; height: 176px; object-fit: cover; background: var(--surface); cursor: zoom-in; }
+.image img { max-width: 100%; height: auto; cursor: zoom-in; }
 .post-main.open { flex-direction: column; gap: 8px; }
 .open > .image img { cursor: zoom-out; }
 .post-main.open .image img { width: auto; height: auto; max-width: 100%; max-height: 90vh; object-fit: contain; }
-.video { width: 380px; height: auto; max-width: 100%; max-height: 420px; background: #000; }
+.video { max-width: 100%; height: auto; background: #000; }
 .post-main:has(.video) { flex-wrap: wrap; }
 .post-main:has(.video) .post-col { flex-basis: 200px; }
 .missing { flex: none; width: 200px; padding: 30px 12px; background: var(--surface); color: var(--muted); text-align: center; }
@@ -266,9 +274,9 @@ button.reaction:disabled { cursor: default; }
 .narrow > .post { padding: 0; margin-left: -7px; margin-right: -7px; }
 .picker button.reaction { min-height: 40px; padding: 4px 8px; }
 .picker button.reaction .emote { height: 28px; }
-.react-add { display: inline-block; min-width: 24px; line-height: 26px; text-align: center; color: var(--muted); }
+.react-add { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; color: var(--muted); }
+.react-add svg { display: block; stroke: currentColor; stroke-width: 1.3; }
 .react-add:hover { background: var(--surface); color: var(--strong); text-decoration: none; }
-.react-add:only-of-type:not(.reaction ~ *) { min-width: 0; padding: 0 7px 0 0; }
 button.delete, .report { color: var(--muted); text-transform: lowercase; }
 .failed { outline: 1px solid var(--danger); }
 .pop { position: absolute; z-index: 20; width: max-content; max-width: min(560px, calc(100vw - 24px)); max-height: 60vh; overflow: auto; padding: 8px 0 0; background: var(--bg); border: 1px solid var(--edge); }
@@ -467,8 +475,6 @@ textarea.code { font-size: 13px; white-space: pre; overflow-x: auto; }
 @media (hover: hover) {
   :is(.post, .first) :is(.delete, .report) { opacity: 0; }
   :is(.post, .first):is(:hover, :focus-within, .sel) :is(.delete, .report) { opacity: 1; }
-  .post .reactions:not(:has(.reaction)) { position: absolute; top: 1px; right: 150px; margin: 0; background: var(--bg); opacity: 0; }
-  .post:is(:hover, :focus-within) .reactions:not(:has(.reaction)) { opacity: 1; }
 }
 
 @media (max-width: 1100px) {
@@ -519,9 +525,7 @@ textarea.code { font-size: 13px; white-space: pre; overflow-x: auto; }
   .catalog { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 8px; padding: 0 12px 20px; }
   .thread-posts, .split { grid-template-columns: minmax(0, 1fr); }
   .split { border: 0; }
-  .side { position: static; max-height: none; padding-bottom: 12px; overflow: visible; }
-  .first > .image img, .first > .video { height: 320px; }
-  .first.open > .image img { height: auto; }
+  .side { position: static !important; padding-bottom: 12px; }
   .first-text { padding-top: 4px; }
   .first h1:not(.sr) { margin: 3px 0 8px; font-size: 26px; }
   .first.untitled .text { font-size: 17px; }
@@ -529,11 +533,9 @@ textarea.code { font-size: 13px; white-space: pre; overflow-x: auto; }
   #gallery { display: none; }
   .post { padding: 0 9px 12px; }
   .post-main, .post-main.open { flex-direction: column; gap: 8px; }
-  .post-main > .image, .post-main > .video { width: 100%; }
-  .image img { width: 100%; height: auto; max-height: 260px; }
-  .video { max-height: 70vh; }
+  .post-main > .image, .post-main > .video { max-width: 100%; }
   .num, .when, .post-head .plain { padding: 5px 0; margin-top: -5px; margin-bottom: -5px; }
-  .react-add { min-width: 32px; }
+  .react-add { width: 44px; height: 44px; margin: -9px 0; }
   #thread-form { position: static; }
   #thread-form .compose { display: grid; padding: 14px 16px 20px; }
   #thread-form textarea { width: 100%; min-height: 64px; padding: 8px 11px; border: 1px solid var(--edge); }
@@ -576,7 +578,7 @@ textarea.code { font-size: 13px; white-space: pre; overflow-x: auto; }
 .feed-more a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .feed-post { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 640fr) minmax(0, 400fr); height: 100%; border-top: 1px solid var(--line); scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; }
 .feed-media { grid-row: 1 / 3; min-height: 0; border-right: 1px solid var(--line); }
-.feed-media > img, .feed-media > video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.feed-media > img, .feed-media > video { display: block; width: 100%; height: 100%; object-fit: scale-down; }
 .feed-media .missing { display: grid; place-items: center; width: 100%; height: 100%; }
 .feed-body { min-height: 0; padding: 22px var(--pad) 0; overflow-y: auto; scrollbar-width: none; }
 .feed-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
@@ -598,7 +600,6 @@ textarea.code { font-size: 13px; white-space: pre; overflow-x: auto; }
 @media (max-width: 760px) {
   .feed-post { grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr); border: 0; }
   .feed-media { grid-row: auto; border: 0; }
-  .feed-media > img { object-fit: cover; }
   .feed-body { max-height: 38vh; padding-top: 9px; }
   .feed-title { margin: 3px 0 6px; font-size: 26px; }
   .feed-text { font-size: 14.5px; }

@@ -15,11 +15,12 @@ func TestTwoUploadsAtOnce(t *testing.T) {
 	admin := e.setup()
 	admin.board("b", "10")
 	a, b := admin.member("alice", store.RoleUser), admin.member("bob", store.RoleUser)
+	op := admin.thread("b", "body", "x")
 	one, two := *a, *a
 	first := one.late("/b/b", "body", "x", "@image", picture(20, 20))
 	second := two.late("/settings", "accent_default", "1", "@avatar", picture(20, 20))
 	a.must(a.post("/b/b", "body", "třetí", "@image", picture(20, 20)), 429)
-	a.must(a.post("/b/b", "body", "text projde"), 303)
+	a.must(a.post("/t/"+op, "body", "text projde"), 303)
 	b.must(b.post("/b/b", "body", "jiný člověk", "@image", picture(20, 20)), 303)
 	a.must(first(), 303)
 	a.must(a.post("/b/b", "body", "třetí", "@image", picture(20, 20)), 303)
@@ -67,13 +68,14 @@ func TestFullDisk(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	op := admin.thread("b", "body", "x")
 	free := int64(200<<20 + 100)
 	e.st.Free = func() (int64, error) { return free, nil }
 	before := files()
 	r := admin.must(admin.post("/b/b", "body", "x", "@image", picture(20, 20)), 507)
 	contains(t, r.body, "dochází místo")
 	admin.must(admin.post("/settings", "accent_default", "1", "@avatar", picture(20, 20)), 507)
-	admin.thread("b", "body", "text projde")
+	admin.reply(op, "body", "text projde")
 
 	// There is room for the upload, but not for the cleaned copy of it.
 	looks := 0

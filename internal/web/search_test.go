@@ -137,7 +137,7 @@ func TestNewThreadPage(t *testing.T) {
 	contains(t, admin.get("/new?board=c").body, `value="c" selected`)
 	r := admin.must(admin.post("/new", "board", "c", "subject", "nadpis", "body", " "), 422)
 	contains(t, r.body, `value="c" selected`, `value="nadpis"`)
-	id := strings.TrimPrefix(admin.must(admin.post("/new", "board", "c", "body", "text"), 303).location, "/t/")
+	id := strings.TrimPrefix(admin.must(admin.post("/new", "board", "c", "body", "text", "@image", small), 303).location, "/t/")
 	contains(t, admin.get("/b/c").body, `href="/t/`+id+`"`)
 	admin.must(admin.post("/new", "board", "neni", "body", "text"), 404)
 }

@@ -113,5 +113,6 @@ never run, and it is imported whole or not at all. Running the import again dupl
 missing.
 
 When a name from the dump is already taken, the import stops. `--rename old=new` gives the person another name,
-`--link old=account` adds the old posts to an account that exists. Passwords are not transferred: send everyone a link for a new one
-from *Administration*, *People*. Stop the server for a large import.
+`--link old=account` adds the old posts to an account that exists. Threads without a picture are imported too, although a new one needs a
+picture or a video. Passwords are not transferred: send everyone a link for a new one from *Administration*, *People*. Stop the server for a
+large import.

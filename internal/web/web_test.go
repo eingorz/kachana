@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -190,8 +191,12 @@ func (admin *client) board(slug, limit string) {
 	admin.must(admin.post("/admin/boards", "slug", slug, "name", "Board "+slug, "category", "1", "position", "0", "thread_limit", limit), 303)
 }
 
+// thread starts one, with a small picture unless the test brings a file.
 func (c *client) thread(board string, kv ...string) string {
 	c.t.Helper()
+	if !slices.Contains(kv, "@image") {
+		kv = append(slices.Clone(kv), "@image", small)
+	}
 	return strings.TrimPrefix(c.must(c.post("/b/"+board, kv...), 303).location, "/t/")
 }
 
@@ -200,6 +205,8 @@ func (c *client) reply(thread string, kv ...string) string {
 	_, id, _ := strings.Cut(c.must(c.post("/t/"+thread, kv...), 303).location, "#p")
 	return id
 }
+
+var small = picture(8, 8)
 
 func picture(w, h int) string {
 	img := image.NewRGBA(image.Rect(0, 0, w, h))

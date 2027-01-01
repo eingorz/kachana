@@ -156,7 +156,7 @@ func TestReportToDeletion(t *testing.T) {
 // must get the same answers.
 func TestReportsHidePeople(t *testing.T) {
 	t.Parallel()
-	mask := regexp.MustCompile(`value="[\w-]{32}"|<time.*?</time>|/invite/[\w-]+|data-csrf="[\w-]{32}"|data-key="[\w-]{87}"`)
+	mask := regexp.MustCompile(`/file/[\w-]{32}|value="[\w-]{32}"|<time.*?</time>|/invite/[\w-]+|data-csrf="[\w-]{32}"|data-key="[\w-]{87}"`)
 	blank := regexp.MustCompile(`\s*\n\s*`)
 	var want []string
 	now := time.Now()

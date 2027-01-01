@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"io"
 	"runtime/debug"
+	"runtime/metrics"
 )
 
 // maxDecoded is how many bytes the decoder may need for one image. A 48 Mpx
@@ -35,9 +36,21 @@ func inTurn[T any](src Source, limit int64, fn func([]byte) (T, error)) (T, erro
 		return none, err
 	}
 	// The next image must not wait for the garbage collector to notice that
-	// this one is gone.
-	defer debug.FreeOSMemory()
+	// this one is gone. It stops the whole program, so not for small ones.
+	before := allocatedBytes()
+	defer func() {
+		if allocatedBytes()-before > 32<<20 {
+			debug.FreeOSMemory()
+		}
+	}()
 	return fn(data)
+}
+
+// allocatedBytes is everything allocated since the start.
+func allocatedBytes() uint64 {
+	s := []metrics.Sample{{Name: "/gc/heap/allocs:bytes"}}
+	metrics.Read(s)
+	return s[0].Value.Uint64()
 }
 
 // decodedBytes estimates what the decoder allocates, including what it only

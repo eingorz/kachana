@@ -65,14 +65,14 @@ var threads = []thread{
 		{"?franta", ">4 hodiny", ""},
 	}},
 	{"b", "sraz v pátek", []post{
-		{"bara", "V sedm u nádraží. Kdo přijde pozdě, platí první rundu.", ""},
+		{"bara", "V sedm u nádraží. Kdo přijde pozdě, platí první rundu.", "clock"},
 		{"franta", "přijdu v 8", ""},
 		{"moderka", ">>{1}\nděkujeme za rundu", ""},
 		{"Žofie", "Já můžu až v půl osmé, počítá se to?", ""},
 		{"bara", ">>{3}\nPočítá.", ""},
 	}},
 	{"b", "", []post{
-		{"?Žofie", ">být mnou\n>jít do obchodu pro mlíko\n>vrátit se s vrtačkou\n>pořád nemít mlíko", ""},
+		{"?Žofie", ">být mnou\n>jít do obchodu pro mlíko\n>vrátit se s vrtačkou\n>pořád nemít mlíko", "milk"},
 		{"franta", ">>{0}\njakou vrtačku", ""},
 		{"?Žofie", ">>{1}\nmodrou", "drill"},
 	}},
@@ -93,7 +93,7 @@ var threads = []thread{
 		{"Žofie", ">>{2}\nNe.", ""},
 	}},
 	{"jidlo", "", []post{
-		{"franta", "dá se rýže uvařit v rychlovarné konvici, ptám se pro sebe", ""},
+		{"franta", "dá se rýže uvařit v rychlovarné konvici, ptám se pro sebe", "kettle"},
 		{"moderka", ">>{0}\nBan.", ""},
 		{"?bara", "dá, ale konvice pak umí jenom rýži", ""},
 	}},
@@ -204,6 +204,9 @@ func Fill(ctx context.Context, st *store.Store) error {
 		clock = clock.Add(5 * time.Hour)
 		np := author([]string{"franta", "?bara", "rohlik42"}[i%3])
 		np.Body = body
+		if np.Image, err = egg(i); err != nil {
+			return err
+		}
 		if _, err := st.CreateThread(ctx, boards["b"], "", np); err != nil {
 			return err
 		}

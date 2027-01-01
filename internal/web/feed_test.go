@@ -65,7 +65,7 @@ func TestFeedGoesOnWithoutEarlyRepeats(t *testing.T) {
 		if len(ids) == 0 {
 			t.Fatal("the feed ended")
 		}
-		if strings.Contains(html, "ODPOVED") || strings.Contains(html, "<img src") {
+		if strings.Contains(html, "ODPOVED") || strings.Contains(html, `width="20"`) {
 			t.Fatal("a reply is in the feed")
 		}
 		for _, id := range ids {

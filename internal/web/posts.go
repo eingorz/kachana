@@ -107,6 +107,26 @@ func (t threadView) Gallery() []postView {
 	return out
 }
 
+// box is the size a picture is shown in.
+type box struct{ Width, Height int }
+
+// within shrinks a picture into w×h, whole and in its own shape; a small one
+// stays as it is. The page knows the size before the file arrives, so nothing
+// jumps.
+func within(f *store.File, w, h int) box {
+	b := box{f.Width, f.Height}
+	if b.Width > w {
+		b = box{w, max(1, (f.Height*w+f.Width/2)/f.Width)}
+	}
+	if b.Height > h {
+		b = box{max(1, (f.Width*h+f.Height/2)/f.Height), h}
+	}
+	return b
+}
+
+// tall pictures of a thread go under its text, or nobody would get to it.
+func tall(f *store.File) bool { return f.Height > 600 && 10*f.Height > 14*f.Width }
+
 // known is what the texts of some posts refer to.
 type known struct {
 	here    int64             // the thread the page shows, 0 = posts of several
@@ -259,6 +279,9 @@ func (q *request) readPost(f postForm) (postForm, store.NewPost, error) {
 	}
 	if err := q.attachment(&np); err != nil {
 		return f, np, err
+	}
+	if f.Thread && np.Image == nil && np.Video == nil {
+		return f, np, invalid("error.thread_file")
 	}
 	if f.Body == "" && np.Image == nil && np.Video == nil {
 		return f, np, invalid("error.empty_post")

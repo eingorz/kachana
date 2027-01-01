@@ -141,7 +141,7 @@ func TestRefusedPackages(t *testing.T) {
 		"twice":            {pack(t, good, image, image), "error.pack_double"},
 		"differs in case":  {pack(t, good, image, part{name: "images/KVAK.png"}), "error.pack_double"},
 		"too large":        {make([]byte, MaxZip+1), "error.pack_big"},
-		"header lies":       {lie(t, pack(t, good, part{name: "images/kvak.png", data: big})), "error.pack_zip"},
+		"header lies":      {lie(t, pack(t, good, part{name: "images/kvak.png", data: big})), "error.pack_zip"},
 		"damaged contents": {damage(pack(t, good, part{name: "images/kvak.png", data: strings.Repeat("abcdefgh", 500)})), "error.pack_zip"},
 	} {
 		got, err := read(c.data)
