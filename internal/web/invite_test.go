@@ -3,12 +3,10 @@ package web
 import (
 	"fmt"
 	"net/http"
-	"net/url"
 	"regexp"
 	"strings"
 	"testing"
 
-	"github.com/eingorz/kachana/internal/config"
 	"github.com/eingorz/kachana/internal/store"
 )
 
@@ -28,13 +26,8 @@ func TestInviteCode(t *testing.T) {
 	}
 }
 
-// twoAddresses is an instance that people open at a public and a local one.
-func twoAddresses(t *testing.T) (e *env, admin *client, hosts [2]string) {
-	e = newEnv(t)
-	admin = e.setup()
-	e.app.cfg.LocalURL = &url.URL{Scheme: "http", Host: "192.168.1.20:6000"}
-	return e, admin, [2]string{"kachna.test:9000", "192.168.1.20:6000"}
-}
+// Nothing is configured about the second address, people only come through it.
+var hosts = [2]string{"kachna.test:9000", "192.168.1.20:6000"}
 
 // at makes a client that comes through the address.
 func (e *env) at(host string) *client {
@@ -58,12 +51,16 @@ func (h through) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func TestInviteAtBothAddresses(t *testing.T) {
 	t.Parallel()
-	e, admin, hosts := twoAddresses(t)
+	e := newEnv(t)
+	admin := e.setup()
 	admin.board("b", "10")
 	admin.must(admin.post("/mod/invites", "uses", "5", "days", "7"), 303)
 	page := admin.must(admin.get("/mod/invites"), 200).body
 	code := regexp.MustCompile(`http://kachna\.test:9000/invite/([\w-]{32})"`).FindStringSubmatch(page)[1]
-	contains(t, page, `value="http://192.168.1.20:6000/invite/`+code+`"`, "odkudkoliv", "ve stejné síti jako server", "0 / 5")
+	contains(t, page, "0 / 5")
+	if n := strings.Count(page, "data-copy "); n != 1 {
+		t.Errorf("%d links to one invite", n)
+	}
 
 	for i, host := range hosts {
 		for _, path := range []string{"/invite/" + code, "/invite/" + code + "/", "/invite/" + code + ".", "/invite/" + code + "%20", "/invite/%20" + code + "%29,", "/invite/" + code + "%3E"} {
@@ -118,7 +115,8 @@ func TestInviteAtBothAddresses(t *testing.T) {
 
 func TestInviteLimit(t *testing.T) {
 	t.Parallel()
-	e, admin, hosts := twoAddresses(t)
+	e := newEnv(t)
+	admin := e.setup()
 	link := admin.invite()
 	guest := e.at(hosts[1])
 	for range loginsPerIP + 5 { // what works does not count
@@ -135,7 +133,8 @@ func TestInviteLimit(t *testing.T) {
 // A link is never made of what a request says.
 func TestForgedHost(t *testing.T) {
 	t.Parallel()
-	e, admin, hosts := twoAddresses(t)
+	e := newEnv(t)
+	admin := e.setup()
 	uid := admin.userIDof("pepa")
 	c := *admin
 	c.http = &http.Client{Jar: admin.http.Jar, CheckRedirect: admin.http.CheckRedirect, Transport: forged{}}
@@ -145,7 +144,9 @@ func TestForgedHost(t *testing.T) {
 	} {
 		lacks(t, r.body+r.location, "zly.example")
 		if strings.Contains(r.body, "/password/") {
-			contains(t, r.body, "http://"+hosts[0]+"/password/", "http://"+hosts[1]+"/password/")
+			if n := strings.Count(r.body, "/password/"); n != 1 || !strings.Contains(r.body, "http://"+hosts[0]+"/password/") {
+				t.Errorf("%d password links", n)
+			}
 		}
 	}
 	guest := e.client()
@@ -169,21 +170,4 @@ func (forged) RoundTrip(r *http.Request) (*http.Response, error) {
 func (admin *client) userIDof(name string) int64 {
 	admin.member(name, store.RoleUser)
 	return admin.userID(name)
-}
-
-func TestLocalSetupLink(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	if e.app.LocalSetupURL() != "" {
-		t.Error("a local link out of nothing")
-	}
-	e.app.cfg = &config.Config{PublicURL: e.app.cfg.PublicURL, LocalURL: &url.URL{Scheme: "http", Host: "10.0.0.5:9000"}}
-	public, local := e.app.SetupURL(), e.app.LocalSetupURL()
-	if _, code, _ := strings.Cut(public, "/setup?"); local != "http://10.0.0.5:9000/setup?"+code {
-		t.Error(public, local)
-	}
-	e.setup()
-	if e.app.LocalSetupURL() != "" {
-		t.Error("the setup is over")
-	}
 }

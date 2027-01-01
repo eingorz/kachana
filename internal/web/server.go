@@ -157,27 +157,6 @@ func (s *Server) SetupURL() string {
 	return s.cfg.Link("/setup?code=" + s.setupCode)
 }
 
-// LocalSetupURL is the same link for people in the network of the server.
-func (s *Server) LocalSetupURL() string {
-	if s.ready.Load() {
-		return ""
-	}
-	return s.cfg.LocalLink("/setup?code=" + s.setupCode)
-}
-
-// siteLink is a link to pass on. Local is empty when one address is enough.
-type siteLink struct{ Public, Local string }
-
-// As gives the link a name for readers of the screen.
-func (l siteLink) As(name string) namedLink { return namedLink{l, name} }
-
-type namedLink struct {
-	siteLink
-	Name string
-}
-
-func (s *Server) link(path string) siteLink { return siteLink{s.cfg.Link(path), s.cfg.LocalLink(path)} }
-
 type level int
 
 const (
@@ -368,12 +347,6 @@ func (s *Server) Handler() http.Handler {
 	cross := http.NewCrossOriginProtection()
 	if err := cross.AddTrustedOrigin(s.cfg.PublicURL.String()); err != nil {
 		s.log.Print(err)
-	}
-	// A proxy can change the host, then only the origin tells where a form is from.
-	if u := s.cfg.LocalURL; u != nil {
-		if err := cross.AddTrustedOrigin(u.String()); err != nil {
-			s.log.Print(err)
-		}
 	}
 	guarded := cross.Handler(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

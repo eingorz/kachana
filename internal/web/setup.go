@@ -142,7 +142,7 @@ func (s *Server) setupStep(q *request) error {
 	}
 	var v inviteView
 	if len(list) > 0 {
-		v = inviteView{list[0], s.link("/invite/" + list[0].Token)}
+		v = inviteView{list[0], s.cfg.Link("/invite/" + list[0].Token)}
 	}
 	return q.showStep("invite", v, nil)
 }

@@ -109,32 +109,27 @@ same 'the public URL followed' "$(conf port) $(conf url | sed 's/.*://')" '8091 
 same 'the config still belongs to the service' "$(stat -c '%a %U' $DATA/kachana.conf)" '600 kachana'
 same 'the data on the new port' "$(content)" "$before"
 
-# Behind a router: the service has to find its private address with the few
-# rights it has, without anybody changing the settings.
+# Settings left by 0.3.0
+old_setting() { echo "local-url = $1" >>$DATA/kachana.conf; }
 restart() { if [ $kind = systemd ]; then systemctl restart kachana; else down; fi; up $health; }
-far=http://198.51.100.7:8091 near=http://$(hostname -I | awk '{ print $1 }'):8091
-good 'config changes the public URL' kachana config --url $far
+old_setting off
+old_setting http://192.168.1.20:8091
 restart
-! log | tail -n 5 | grep -q 'same network' || fail 'an address of a container was offered'
-ok 'no local address inside a container'
-rm -f /.dockerenv # from here on it looks like an ordinary machine
-restart
-log | tail -n 5 | grep -q 'In the same network as the server: http://[0-9.]*:8091$' || { log | tail -n 5; fail 'no local address'; }
-ok 'the running service found its private address'
-login
-send /mod/invites -F uses=1 -F days=1
-links=$(web -H 'X-Forwarded-Host: evil.test' $BASE/mod/invites | grep -o 'value="http[^"]*/invite/[^"]*"' | head -n 2)
-same 'an invite has both links' "$(echo "$links" | sed 's/.*invite//' | sort -u | wc -l) $(echo "$links" | grep -c "$far")" '1 1'
-local=$(echo "$links" | sed -n 's/value="\(.*\)"/\1/; 2p')
-good 'the local one opens the registration' sh -c "curl -fsS $local | grep -q 'name=\"password2\"'"
-[ $kind = systemd ] || down
-good 'install.sh sets the local address' inst --mode lan --port 8091 --url $far
-same 'the settings' "$(conf url) $(conf local-url)" "$far $near"
-[ $kind = systemd ] || { up $health; down; }
-good 'and leaves it out when there is no router' inst --mode lan --port 8091
-same 'the settings' "$(conf url) $(conf local-url)" "$near "
-up $health
+ok 'the server starts with a setting that is gone'
+pause
+good 'update with it' kachana update --force --release-url $REL/1.1.0 --allow-http
+good 'backup with it' kachana backup --output /tmp/old.tar.gz
+good 'restore with it' kachana restore /tmp/old.tar.gz
+resume $health
 same 'the data is the same' "$(content)" "$before"
+same 'the setting is still there' "$(conf local-url | wc -l)" 2
+good 'config shows the settings' kachana config
+same 'and removes the one that is gone' "$(conf local-url) $(conf port) $(stat -c '%a %U' $DATA/kachana.conf)" ' 8091 600 kachana'
+old_setting off
+[ $kind = systemd ] || down
+good 'install.sh without options' inst
+same 'removes it too' "$(conf local-url) $(conf port)" ' 8091'
+up $health
 
 # HTTPS with a certificate from the test authority. acme-url is in the config
 # before the switch, so nothing ever talks to Let's Encrypt.

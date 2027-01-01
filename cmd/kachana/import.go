@@ -68,7 +68,7 @@ func parseImport(args []string, t func(string, ...any) string) (importArgs, erro
 			m[from] = to
 		default:
 			a.rest = append(a.rest, args[i])
-			if !has && slices.ContainsFunc(config.Keys, func(k struct{ Name, Env string }) bool { return k.Name == name }) {
+			if !has && config.IsOption(name) {
 				if err := next(); err != nil {
 					return a, err
 				}

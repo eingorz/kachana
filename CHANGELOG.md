@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Invites, password links and the link of the first setup have one address again, the public one. The setting `local-url` from 0.3.0 is
+  gone; it does no harm in `kachana.conf` and the next `kachana config` or run of the installer removes it
+
 ## 0.3.0
 
 - The admin can write any text in place of the name on the main page, without changing the name of the instance

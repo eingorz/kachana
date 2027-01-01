@@ -212,11 +212,6 @@
 {{/* .V is a part of the longest line in percent */}}
 {{define "line"}}<svg class="line" aria-hidden="true"><rect width="{{pct .V}}" height="100%"/></svg>{{end}}
 
-{{/* .V is a siteLink with the name of what it opens */}}
-{{define "links"}}{{$p := .P}}{{with .V}}{{if .Local}}<div class="links"><label class="copy"><span class="muted">{{$p.T "link.public"}}</span><input readonly value="{{.Public}}" aria-label="{{.Name}}, {{$p.T "link.public"}}">{{template "copy" $p}}</label>
-<label class="copy"><span class="muted">{{$p.T "link.local"}}</span><input readonly value="{{.Local}}" aria-label="{{.Name}}, {{$p.T "link.local"}}">{{template "copy" $p}}</label></div>{{else}}<div class="copy"><input readonly value="{{.Public}}" aria-label="{{.Name}}">{{template "copy" $p}}</div>{{end}}{{end}}{{end}}
-{{define "copy"}}<button type="button" class="small" data-copy data-done="{{.T "action.copied"}}">{{.T "action.copy"}}</button>{{end}}
-
 {{/* a place for an invite; .V is what was written */}}
 {{define "invite-form"}}{{$p := .P}}<form method="post" action="/invite" class="stack">
 <label>{{$p.T "invite.paste"}}<input name="link" value="{{.V}}" maxlength="2000" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" placeholder="{{$p.T "invite.example"}}" required></label>

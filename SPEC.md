@@ -19,8 +19,6 @@ Slogan: *Easy private social media for your friends.*
 - Pozvánka odkazem: platnost a počet použití nastaví admin nebo moderátor. Bez pozvánky je vidět jen přihlášení.
 - Na přihlášení jde vložit odkaz na pozvánku s jakoukoliv adresou, nebo jen kód. Registrace se otevře na adrese, kde člověk
   právě je. Neplatná pozvánka to řekne a nabídne totéž, přihlášenému člověku se pozvánka nespotřebuje.
-- Server za routerem dává u pozvánky, nového hesla a průvodce dva odkazy: odkudkoliv a ve stejné síti jako server. Adresy jsou
-  jen z nastavení nebo z vlastního rozhraní serveru, nikdy z požadavku. S HTTPS se místní HTTP adresa nenabízí.
 - Účet: jméno, heslo, profilovka (čtvercový výřez si vybere v prohlížeči), bio. E-mail se nesbírá. Zapomenuté heslo řeší admin jednorázovým odkazem.
 - Role: admin (vše), moderátor (mazání, zamykání, bany, pozvánky, nahlášené posty), uživatel.
 

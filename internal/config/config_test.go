@@ -91,3 +91,17 @@ func TestTLS(t *testing.T) {
 		}
 	}
 }
+
+// 0.3.0 had one more option. Servers that were set up with it have to start.
+func TestRetiredOption(t *testing.T) {
+	dir := t.TempDir()
+	for _, line := range []string{"local-url = http://192.168.1.20:9000", "local-url = off", "local-url=", "local-url = nonsense"} {
+		os.WriteFile(filepath.Join(dir, FileName), []byte("url = http://ducks.test\n"+line+"\nport = 9000\n"), 0o600)
+		c, rest, err := Load([]string{"--data", dir, "--local-url", "off", "file"}, func(k string) string {
+			return map[string]string{"KACHANA_LOCAL_URL": "x"}[k]
+		}, io.Discard)
+		if err != nil || c.Port != 9000 || c.Link("/x") != "http://ducks.test/x" || len(rest) != 1 {
+			t.Errorf("%s: %+v %v %v", line, c, rest, err)
+		}
+	}
+}

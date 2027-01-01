@@ -99,6 +99,14 @@ func TestConfigCommand(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "reverse proxy") || !strings.Contains(out, "KACHANA_PORT") || !strings.Contains(read(), "url = https://ducks.test\n") {
 		t.Errorf("%d %s\n%s", code, out, read())
 	}
+	// An option that is gone disappears with the next use, whatever it is.
+	const clean = "# mine\nurl = https://ducks.test\n"
+	for _, args := range [][]string{{}, {"--url", "https://ducks.test"}, {"--local-url", "off"}} {
+		write("# mine\nlocal-url = http://192.168.1.5:8080\nurl = https://ducks.test\n local-url=off\n")
+		if code, out := command(t, noEnv, append([]string{"config", "--data", dir}, args...)...); code != 0 || read() != clean || strings.Contains(out, "192.168") {
+			t.Errorf("%v: %d %s\n%s", args, code, out, read())
+		}
+	}
 	write("tls = auto\nurl = https://ducks.test\n")
 	if code, _ := command(t, noEnv, "config", "--data", dir, "--url", "http://ducks.test"); code == 0 {
 		t.Error("tls = auto accepted a public URL without HTTPS")

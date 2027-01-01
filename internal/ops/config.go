@@ -41,8 +41,9 @@ func ConfigText(l Layout) (string, error) {
 // Setting is one line of the config file.
 type Setting struct{ Key, Value string }
 
-// EditConfig changes the given keys and keeps every other line as it is.
-func EditConfig(text string, set []Setting) string {
+// EditConfig changes the given keys, drops the lines of one and keeps every
+// other line as it is.
+func EditConfig(text string, set []Setting, drop string) string {
 	var out strings.Builder
 	done := map[string]bool{}
 	value := func(key string) (string, bool) {
@@ -56,6 +57,9 @@ func EditConfig(text string, set []Setting) string {
 	for line := range strings.Lines(text) {
 		k, _, ok := strings.Cut(line, "=")
 		k = strings.TrimSpace(k)
+		if ok && k == drop {
+			continue
+		}
 		v, change := value(k)
 		if !ok || !change || strings.HasPrefix(k, "#") {
 			out.WriteString(strings.TrimSuffix(line, "\n") + "\n")
