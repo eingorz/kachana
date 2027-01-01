@@ -341,6 +341,23 @@ if (side) {
   settle();
 }
 
+// Charts: one stop for the Tab key, arrows go from column to column.
+
+document.querySelectorAll(".plot").forEach((plot) => {
+  const cols = [...plot.querySelectorAll(".col")];
+  const stop = (i) => cols.forEach((c, k) => c.setAttribute("tabindex", k === i ? 0 : -1));
+  stop(cols.length - 1);
+  plot.addEventListener("focusin", (e) => stop(cols.indexOf(e.target.closest(".col"))));
+  plot.addEventListener("keydown", (e) => {
+    const now = cols.indexOf(e.target.closest(".col"));
+    const to = { ArrowLeft: now - 1, ArrowRight: now + 1, Home: 0, End: cols.length - 1 }[e.key];
+    if (to === undefined || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    cols[Math.min(Math.max(to, 0), cols.length - 1)].focus();
+  });
+});
+
 // Live thread: the server sends posts as it would render them for this user.
 
 const posts = document.querySelector("#posts[data-live]");

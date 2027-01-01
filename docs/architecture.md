@@ -30,6 +30,7 @@ data directory: kachana.db (SQLite), uploads/, kachana.conf
 - **Reports:** who reported a post is passed on in one place too, `viewReport` in `internal/web/moderation.go`, and only for an admin.
   Reporting one's own post behaves like any other report.
 - **Statistics:** `internal/store/stats.go` returns numbers connected with people only when asked for an admin, so a moderator's page never has them.
+  Charts are SVG made on the server in `internal/web/chart.go`; each comes with a hidden table for screen readers.
 - **Log of moderation:** `store` writes it in the same transaction as the change, when the context says who is behind it (`store.By`,
   set for every request in `internal/web/server.go`). A new kind of change needs a call of `record` and a text `log.*`.
 - **Feed:** first posts of threads, unseen ones first, then the others without an end. A post counts as seen after 0.8 seconds on the

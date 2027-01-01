@@ -26,7 +26,8 @@ Slogan: *Easy private social media for your friends.*
 - **Přehled** jsou počty lidí, postů, threadů a otevřených nahlášení. Admin navíc vidí místo na disku, verzi a poslední zálohu
   v datové složce. Zálohy uložené jinam appka nezná a říká to. Záloha, obnova a aktualizace se spouští jen v terminálu.
 - **Statistiky** za 7 dní, 30 dní, rok a vše: posty a thready v čase, podle boardů, dnů a hodin, nejživější thready, reakce, soubory
-  a nahlášení. Počítají se jen z toho, co už v databázi je, v časovém pásmu serveru a bez smazaných postů. Nejaktivnější lidi,
+  a nahlášení. Počítají se jen z toho, co už v databázi je, v časovém pásmu serveru a bez smazaných postů. Časové údaje jsou sloupcové
+  grafy po dnech, týdnech, měsících nebo letech, kreslené na serveru v SVG; přesnou hodnotu ukáže najetí, klepnutí i klávesy. Nejaktivnější lidi,
   podíl anonymních postů a přírůstek souborů vidí jen admin. Počet píšících lidí u moderátora je jen z podepsaných postů.
 - **Nahlášení:** kdokoliv přihlášený nahlásí post s krátkým důvodem, každý post jednou, nejvýš 20 za hodinu. Moderátor post smaže,
   nebo nahlášení zavře. Smazání postu jakoukoliv cestou nahlášení vyřídí a smaže jeho důvod.

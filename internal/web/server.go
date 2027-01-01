@@ -738,8 +738,6 @@ func (s *Server) parseTemplates() error {
 		"wordmark": wordmark,
 		"unquoted": func(s string) string { return leadingQuotes.ReplaceAllString(s, "") },
 		"ticks":    ticks,
-		"bar":      bar,
-		"stat":     func(rows []statRow, threads bool) statTable { return statTable{rows, threads} },
 		"mmss": func(d time.Duration) string {
 			s := int(max(d, time.Second).Round(time.Second) / time.Second)
 			return fmt.Sprintf("%d:%02d", s/60, s%60)
@@ -749,15 +747,8 @@ func (s *Server) parseTemplates() error {
 		"high":   high,
 		"inPost": func(f *store.File) box { return within(f, f.Width, postHeight) },
 		"iso":    func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
-		"kb": func(n int64) string {
-			if n < 1<<20 {
-				return strconv.FormatInt(max(1, n>>10), 10) + " kB"
-			}
-			if n < 1<<30 {
-				return strconv.FormatFloat(float64(n)/(1<<20), 'f', 1, 64) + " MB"
-			}
-			return strconv.FormatFloat(float64(n)/(1<<30), 'f', 1, 64) + " GB"
-		},
+		"kb":     size,
+		"pct":    func(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) + "%" },
 	}
 	base, err := template.New("").Funcs(funcs).ParseFS(assets, "templates/layout.html", "templates/parts.html")
 	if err != nil {
