@@ -110,8 +110,12 @@ func wordmark(name string) template.HTML {
 // ticks draws activity as thin vertical lines, at most 18 of them.
 func ticks(n int) template.HTML {
 	c := int(math.Round(float64(n) / 2.6))
-	c = min(max(c, min(n, 1)), 18)
-	if c == 0 {
+	return bar(min(max(c, min(n, 1)), 18))
+}
+
+// bar draws c strokes.
+func bar(c int) template.HTML {
+	if c <= 0 {
 		return `<span class="tk"></span>`
 	}
 	return template.HTML(fmt.Sprintf(`<svg class="tk" width="%d" height="9" aria-hidden="true"><path d="M.5 0%s"/></svg>`,

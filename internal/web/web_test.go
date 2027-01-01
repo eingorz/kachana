@@ -482,7 +482,8 @@ func TestAnonymousAuthorIsHidden(t *testing.T) {
 		"/t/" + wa.first, "/t/" + wa.second, "/p/" + wa.first + "/preview", "/p/" + wa.reply + "/preview", "/p/" + wa.reply,
 		"/p/" + wa.reply + "/react", "/p/" + wa.first + "/react", "/new?board=b", "/search", "/search?q=anonymni", "/search?q=alice", "/search?q=bob",
 		"/feed", "/feed/more", "/p/" + wa.reply + "/reply", "/p/" + wa.reply + "/report"}
-	modPaths := append([]string{"/mod/users", "/mod/invites", "/mod", "/mod/reports"}, paths...)
+	modPaths := append([]string{"/mod/users", "/mod/invites", "/mod", "/mod/reports",
+		"/mod/stats", "/mod/stats?period=7", "/mod/stats?period=365", "/mod/stats?period=all"}, paths...)
 	for _, role := range []struct {
 		name  string
 		a, b  *client

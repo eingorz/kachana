@@ -9,5 +9,6 @@
 <dt>{{$.T "overview.version"}}</dt><dd>{{or .Release ($.T "overview.unknown")}}</dd>
 <dt>{{$.T "overview.backup"}}</dt><dd>{{if .BackupFailed}}{{$.T "overview.unknown"}}{{else if .Backup.IsZero}}{{$.T "overview.no_backup"}}{{else}}{{template "time" pair $ .Backup}}, {{kb .BackupSize}}{{end}}</dd>
 {{end}}</dl>
+<p><a href="/mod/stats">{{.T "overview.more"}}</a></p>
 {{if .Data.Server}}<p class="muted">{{.T "overview.backup_note"}} <code>kachana backup</code>, <code>restore</code>, <code>update</code>.</p>{{end}}
 </div>{{end}}

@@ -21,7 +21,7 @@ func TestManageByRole(t *testing.T) {
 	e.app.Release = "9.8.7"
 	e.app.LastBackup = func() (time.Time, int64, error) { return time.Date(2026, 2, 3, 4, 5, 6, 0, time.UTC), 5 << 20, nil }
 
-	shared := []string{"/mod", "/mod/reports", "/mod/users", "/mod/invites"}
+	shared := []string{"/mod", "/mod/stats", "/mod/reports", "/mod/users", "/mod/invites"}
 	only := []string{"/admin/boards", "/admin/reactions", "/admin/instance", "/admin/log"}
 	posts := []string{"/admin/boards", "/admin/categories", "/admin/reactions", "/admin/instance", "/admin/instance/css",
 		"/admin/boards/1/delete", "/admin/categories/1/delete", fmt.Sprintf("/admin/users/%d/role", e.userID("pepa")),
@@ -178,7 +178,7 @@ func TestReportsHidePeople(t *testing.T) {
 		if r := by.must(by.post("/p/"+post+"/report", "reason", "důvod"), 422); !strings.Contains(r.body, "už máš nahlášený") {
 			t.Error("a second report was taken")
 		}
-		for _, p := range []string{"/mod", "/mod/reports", "/mod/users", "/mod/invites", "/t/" + op, "/p/" + post + "/report", "/u/alice", "/u/bob"} {
+		for _, p := range []string{"/mod", "/mod/stats", "/mod/reports", "/mod/users", "/mod/invites", "/t/" + op, "/p/" + post + "/report", "/u/alice", "/u/bob"} {
 			add(p, mod.get(p))
 		}
 		reports := mod.get("/mod/reports").body

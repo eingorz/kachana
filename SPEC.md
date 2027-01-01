@@ -21,10 +21,13 @@ Slogan: *Easy private social media for your friends.*
 - Role: admin (vše), moderátor (mazání, zamykání, bany, pozvánky, nahlášené posty), uživatel.
 
 ### Správa
-- Jedno místo se záložkami: Přehled, Nahlášené, Uživatelé, Pozvánky, Boardy, Reakce, Instance, Záznam. V menu je jeden odkaz.
-  Moderátor vidí první čtyři, ostatní mu server odmítne.
+- Jedno místo se záložkami: Přehled, Statistiky, Nahlášené, Uživatelé, Pozvánky, Boardy, Reakce, Instance, Záznam. V menu je jeden odkaz.
+  Moderátor vidí prvních pět, ostatní mu server odmítne.
 - **Přehled** jsou počty lidí, postů, threadů a otevřených nahlášení. Admin navíc vidí místo na disku, verzi a poslední zálohu
   v datové složce. Zálohy uložené jinam appka nezná a říká to. Záloha, obnova a aktualizace se spouští jen v terminálu.
+- **Statistiky** za 7 dní, 30 dní, rok a vše: posty a thready v čase, podle boardů, dnů a hodin, nejživější thready, reakce, soubory
+  a nahlášení. Počítají se jen z toho, co už v databázi je, v časovém pásmu serveru a bez smazaných postů. Nejaktivnější lidi,
+  podíl anonymních postů a přírůstek souborů vidí jen admin. Počet píšících lidí u moderátora je jen z podepsaných postů.
 - **Nahlášení:** kdokoliv přihlášený nahlásí post s krátkým důvodem, každý post jednou, nejvýš 20 za hodinu. Moderátor post smaže,
   nebo nahlášení zavře. Smazání postu jakoukoliv cestou nahlášení vyřídí a smaže jeho důvod.
 - **Záznam zásahů** vidí jen admin: kdo co smazal, zamkl, zabanoval nebo změnil ve správě. Není v něm heslo, token, text postu

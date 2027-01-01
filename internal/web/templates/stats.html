@@ -1,0 +1,36 @@
+{{define "content"}}{{$p := .}}{{with .Data}}<div class="narrow wide">{{template "manage" $p}}
+<nav class="tabs periods" aria-label="{{$p.T "stats.period"}}">{{range .Periods}}<a href="/mod/stats?period={{.}}"{{if eq . $p.Data.Period}} aria-current="true"{{end}}>{{$p.T (printf "stats.period_%s" .)}}</a>{{end}}</nav>
+<dl class="facts">
+<dt>{{$p.T "overview.posts"}}</dt><dd>{{.Posts}}</dd>
+<dt>{{$p.T "overview.threads"}}</dt><dd>{{.Threads}}</dd>
+<dt>{{$p.T "stats.signed"}}</dt><dd>{{.Signed}}</dd>
+{{with .Admin}}<dt>{{$p.T "stats.writers"}}</dt><dd>{{.Writers}}</dd>
+<dt>{{$p.T "stats.anon"}}</dt><dd>{{.Anon}} <span class="muted">({{$p.Data.AnonShare}})</span></dd>{{end}}
+<dt>{{$p.T "stats.images"}}</dt><dd>{{.Images}}</dd>
+<dt>{{$p.T "stats.animations"}}</dt><dd>{{.Animations}}</dd>
+<dt>{{$p.T "stats.videos"}}</dt><dd>{{.Videos}}</dd>
+<dt>{{$p.T "stats.open"}}</dt><dd>{{.Open}}</dd>
+<dt>{{$p.T "stats.closed"}}</dt><dd>{{.Closed}}</dd>
+</dl>
+<p class="muted">{{$p.T "stats.note" .Zone}}</p>
+{{if not .Stats.Posts}}{{if not .Stats.Threads}}<p class="empty">{{$p.T "stats.empty"}}</p>{{end}}{{end}}
+{{if .Slots}}
+<h2>{{$p.T "stats.time"}}</h2>{{template "stat-rows" pair $p (stat .Time true)}}
+<h2>{{$p.T "stats.boards"}}</h2>{{template "stat-rows" pair $p (stat .Boards true)}}
+<div class="stat-pair"><section><h2>{{$p.T "stats.days"}}</h2>{{template "stat-rows" pair $p (stat .Days false)}}</section>
+<section><h2>{{$p.T "stats.hours"}}</h2>{{template "stat-rows" pair $p (stat .Hours false)}}</section></div>
+<h2>{{$p.T "stats.live"}}</h2>
+<table class="stat"><thead><tr><th scope="col">{{$p.T "stats.thread"}}</th><th scope="col" class="n">{{$p.T "overview.posts"}}</th><td></td></tr></thead>
+<tbody>{{range .Live}}<tr><th scope="row"><a href="/t/{{.ID}}">{{.Title}}</a> <span class="muted">/{{.Board}}/</span></th><td class="n">{{.Posts}}</td><td>{{bar .Strokes}}</td></tr>{{end}}</tbody></table>
+{{if .Used}}<h2>{{$p.T "stats.reactions"}}</h2>
+<table class="stat"><thead><tr><th scope="col">{{$p.T "reactions.name"}}</th><th scope="col" class="n">{{$p.T "stats.count"}}</th><td></td></tr></thead>
+<tbody>{{range .Used}}<tr><th scope="row">{{template "emote" pair $p .Reaction}} {{.Name}}</th><td class="n">{{.Count}}</td><td>{{bar .Strokes}}</td></tr>{{end}}</tbody></table>{{end}}
+{{if .Admin}}<h2>{{$p.T "stats.people"}}</h2>
+<p class="muted">{{$p.T "stats.people_note"}}</p>
+<table class="stat"><thead><tr><th scope="col">{{$p.T "field.name"}}</th><th scope="col" class="n">{{$p.T "overview.posts"}}</th><th scope="col" class="n">{{$p.T "stats.of_anon"}}</th><td></td></tr></thead>
+<tbody>{{range .People}}<tr><th scope="row"><a href="/u/{{.Name}}">{{.Name}}</a></th><td class="n">{{.Posts}}</td><td class="n">{{.Anon}}</td><td>{{bar .Strokes}}</td></tr>{{end}}</tbody></table>
+<h2>{{$p.T "stats.files"}}</h2>
+<p class="muted">{{$p.T "stats.files_note"}}</p>
+<table class="stat"><thead><tr><th scope="col">{{$p.T "stats.when"}}</th><th scope="col" class="n">{{$p.T "stats.bytes"}}</th><td></td></tr></thead>
+<tbody>{{range .Files}}<tr><th scope="row">{{.Label}}</th><td class="n">{{if .Bytes}}{{kb .Bytes}}{{else}}0{{end}}</td><td>{{bar .Strokes}}</td></tr>{{end}}</tbody></table>{{end}}
+{{end}}</div>{{end}}{{end}}

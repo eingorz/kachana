@@ -26,7 +26,7 @@ type section struct {
 }
 
 var sections = []section{
-	{"overview", "/mod", mod}, {"reports", "/mod/reports", mod}, {"users", "/mod/users", mod}, {"invites", "/mod/invites", mod},
+	{"overview", "/mod", mod}, {"stats", "/mod/stats", mod}, {"reports", "/mod/reports", mod}, {"users", "/mod/users", mod}, {"invites", "/mod/invites", mod},
 	{"boards", "/admin/boards", admin}, {"reactions", "/admin/reactions", admin}, {"instance", "/admin/instance", admin}, {"log", "/admin/log", admin},
 }
 

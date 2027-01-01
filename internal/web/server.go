@@ -313,6 +313,7 @@ func (s *Server) Handler() http.Handler {
 	on("POST /t/{id}/lock", mod, s.lockThread)
 	on("POST /t/{id}/delete", mod, s.deleteThread)
 	on("GET /mod", mod, s.overview)
+	on("GET /mod/stats", mod, s.stats)
 	on("GET /mod/reports", mod, s.reports)
 	on("POST /mod/reports/{id}/close", mod, s.closeReports)
 	on("GET /mod/invites", mod, s.invites)
@@ -730,6 +731,8 @@ func (s *Server) parseTemplates() error {
 		"wordmark": wordmark,
 		"unquoted": func(s string) string { return leadingQuotes.ReplaceAllString(s, "") },
 		"ticks":    ticks,
+		"bar":      bar,
+		"stat":     func(rows []statRow, threads bool) statTable { return statTable{rows, threads} },
 		"mmss": func(d time.Duration) string {
 			s := int(max(d, time.Second).Round(time.Second) / time.Second)
 			return fmt.Sprintf("%d:%02d", s/60, s%60)

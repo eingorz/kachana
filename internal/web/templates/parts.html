@@ -190,6 +190,10 @@
 {{range $c := presets}}<button type="button" class="swatch" data-color="{{$c}}" title="{{$c}}" aria-label="{{$c}}"></button>{{end}}
 </div>{{end}}
 
+{{/* .V is a statTable */}}
+{{define "stat-rows"}}{{$p := .P}}{{with .V}}<table class="stat"><thead><tr><th scope="col">{{if .Threads}}<span class="sr">{{$p.T "stats.what"}}</span>{{else}}{{$p.T "stats.when"}}{{end}}</th><th scope="col" class="n">{{$p.T "overview.posts"}}</th>{{if .Threads}}<th scope="col" class="n">{{$p.T "overview.threads"}}</th>{{end}}<td></td></tr></thead>
+<tbody>{{$threads := .Threads}}{{range .Rows}}<tr><th scope="row">{{.Label}}</th><td class="n">{{.Posts}}</td>{{if $threads}}<td class="n">{{.Threads}}</td>{{end}}<td>{{bar .Strokes}}</td></tr>{{end}}</tbody></table>{{end}}{{end}}
+
 {{/* the cropper for inputs with data-crop, see crop.js */}}
 {{define "cropper"}}<dialog class="cropper" id="cropper" aria-label="{{.T "crop.title"}}">
 <div class="bar"><span>{{.T "crop.title"}}</span></div>
