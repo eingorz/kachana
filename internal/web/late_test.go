@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -18,15 +20,29 @@ import (
 	"github.com/eingorz/kachana/internal/store"
 )
 
+// uploading is how many uploads the server counts right now.
+func (e *env) uploading() (n int) {
+	e.app.uploads.mu.Lock()
+	defer e.app.uploads.mu.Unlock()
+	for _, k := range e.app.uploads.n {
+		n += k
+	}
+	return n
+}
+
 // late sends a form whose last bytes wait for finish. When late returns, the
-// server has already checked who is asking: it reads the body only then.
+// server has already checked who is asking: it reads the body only then. A file
+// is also counted as an upload by then. That the client has sent it is not
+// enough, on a slow machine the server may not have got to it yet.
 func (c *client) late(path string, kv ...string) (finish func() response) {
 	c.t.Helper()
 	var buf bytes.Buffer
+	before, file := c.uploading(), false
 	mw := multipart.NewWriter(&buf)
 	mw.WriteField("csrf", c.csrf)
 	for i := 0; i < len(kv); i += 2 {
 		if f, ok := strings.CutPrefix(kv[i], "@"); ok {
+			file = true
 			w, _ := mw.CreateFormFile(f, "x")
 			io.WriteString(w, kv[i+1])
 		} else {
@@ -56,6 +72,16 @@ func (c *client) late(path string, kv ...string) (finish func() response) {
 		}
 	case res := <-done:
 		c.t.Fatalf("answered before the end: %+v", res)
+	}
+	for wait := time.Now().Add(time.Minute); file && c.uploading() == before; time.Sleep(time.Millisecond) {
+		select {
+		case res := <-done:
+			c.t.Fatalf("answered before the end: %+v", res)
+		default:
+		}
+		if time.Now().After(wait) {
+			c.t.Fatal("the server does not count the upload")
+		}
 	}
 	return func() response {
 		c.t.Helper()
@@ -142,5 +168,25 @@ func TestBanCountsWhileAnImageWaits(t *testing.T) {
 		return 1, err
 	}); !errors.Is(err, errLoggedOut) {
 		t.Error(err)
+	}
+}
+
+// A failed test must end although a request it has started never will.
+func TestFailureDoesNotHang(t *testing.T) {
+	if os.Getenv("KACHANA_FAIL") != "" {
+		e := newEnv(t)
+		admin := e.setup()
+		admin.board("b", "10")
+		admin.late("/b/b", "body", "x", "@image", small)
+		t.Fatal("on purpose")
+	}
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestFailureDoesNotHang$")
+	cmd.Env = append(os.Environ(), "KACHANA_FAIL=1")
+	out, err := cmd.CombinedOutput()
+	if ctx.Err() != nil || err == nil || !strings.Contains(string(out), "on purpose") {
+		t.Errorf("%v\n%s", err, out)
 	}
 }

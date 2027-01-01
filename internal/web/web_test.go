@@ -61,7 +61,16 @@ func newEnvWith(t *testing.T, pushClient *http.Client) *env {
 		t.Fatal(err)
 	}
 	e.srv = httptest.NewServer(e.app.Handler())
-	t.Cleanup(func() { e.srv.Close(); e.app.Close(); st.Close() })
+	t.Cleanup(func() {
+		// Close waits for every request. After a failure some may never end, and
+		// the test would hang instead of saying what was wrong.
+		if t.Failed() {
+			e.srv.CloseClientConnections()
+		}
+		e.srv.Close()
+		e.app.Close()
+		st.Close()
+	})
 	return e
 }
 
