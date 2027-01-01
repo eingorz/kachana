@@ -6,6 +6,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -105,5 +107,35 @@ func TestDemo(t *testing.T) {
 		if code != 0 || !strings.Contains(out, "kachna123") || strings.Contains(out, "Filling") != filled {
 			t.Fatalf("code %d\n%s", code, out)
 		}
+	}
+}
+
+func TestStartCleansUploads(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	key := "ab" + strings.Repeat("x", 30)
+	lost := filepath.Join(dir, "uploads", "ab", key)
+	if err := os.MkdirAll(filepath.Dir(lost), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(lost, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-2 * time.Hour)
+	os.Chtimes(lost, old, old)
+	ctx, stop := context.WithCancel(t.Context())
+	var out output
+	done := make(chan int, 1)
+	go func() { done <- run(ctx, []string{"--port", freePort(t), "--data", dir}, noEnv, &out, &out) }()
+	for range 200 {
+		if strings.Contains(out.String(), "is running") {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	stop()
+	<-done
+	if _, err := os.Stat(lost); !os.IsNotExist(err) || !strings.Contains(out.String(), "now removed: 1") {
+		t.Errorf("%v\n%s", err, out.String())
 	}
 }

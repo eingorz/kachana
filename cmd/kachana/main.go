@@ -160,6 +160,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	defer st.Close()
 
 	lg := log.New(stdout, "", log.LstdFlags)
+	if n, err := st.CleanUploads(ctx); err != nil {
+		lg.Print(t("cli.clean_failed", err))
+	} else if n > 0 {
+		lg.Print(t("cli.cleaned", n))
+	}
 	if command == "demo" {
 		isDemo, err := st.IsDemo(ctx)
 		if err != nil {

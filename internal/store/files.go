@@ -4,7 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
+	"path"
 	"regexp"
 	"strings"
 	"syscall"
@@ -20,6 +23,9 @@ var ErrNoThumb = errors.New("no preview")
 
 // ErrNoSpace means that files have to wait until the admin makes room.
 var ErrNoSpace = errors.New("the disk is almost full")
+
+// ErrManyOrphans means that the uploads seem to belong to another database.
+var ErrManyOrphans = errors.New("too many files without a row, nothing was deleted")
 
 // reserve is the free space uploads never touch. The database needs it, and so
 // do texts, logins and a backup of a small instance.
@@ -202,4 +208,63 @@ func (s *Store) OpenFile(ctx context.Context, key string, thumb bool) (*os.File,
 		err = ErrNotFound
 	}
 	return f, mime, err
+}
+
+// orphanAge is how old a file without a row must be to go away.
+const orphanAge = time.Hour
+
+// CleanUploads removes files that no row names: a crash came between writing a
+// file and its row, or between deleting the row and the file. It is for the
+// start of the server, when nobody uploads. Everything that shows a file, be it
+// a post, an avatar or a reaction, goes through a row in files.
+//
+// The transaction keeps out an import, whose rows nobody else can see yet.
+func (s *Store) CleanUploads(ctx context.Context) (removed int, err error) {
+	err = s.tx(ctx, func(tx *sql.Tx) error {
+		used := map[string]bool{}
+		rows, err := tx.QueryContext(ctx, "SELECT key FROM files")
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var key string
+			if err := rows.Scan(&key); err != nil {
+				return err
+			}
+			used[key] = true
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		var orphans []string
+		limit := s.Now().Add(-orphanAge)
+		if err := fs.WalkDir(s.uploads.FS(), ".", func(p string, e fs.DirEntry, err error) error {
+			if err != nil || !e.Type().IsRegular() {
+				return err
+			}
+			key := strings.TrimSuffix(path.Base(p), thumbSuffix)
+			if name, err := fileName(key, p != strings.TrimSuffix(p, thumbSuffix)); err != nil || name != p || used[key] {
+				return nil // something else, or in use
+			}
+			fi, err := e.Info()
+			if err == nil && fi.ModTime().Before(limit) {
+				orphans = append(orphans, p)
+			}
+			return err
+		}); err != nil {
+			return err
+		}
+		if len(orphans) > 100 && len(orphans) > len(used) {
+			return fmt.Errorf("%w: %d of them, %d known", ErrManyOrphans, len(orphans), len(used))
+		}
+		for _, p := range orphans {
+			if err := s.uploads.Remove(p); err != nil {
+				return err
+			}
+			removed++
+		}
+		return nil
+	})
+	return removed, err
 }

@@ -51,6 +51,8 @@
   "brand.use": "Co použít",
   "cli.addr_missing": "Adresa %s na tomhle počítači není. Nastav ji přes --addr, KACHANA_ADDR nebo \"addr = ...\" v souboru %s.",
   "cli.bad_config": "Chyba v nastavení: %s = %q (%s): %s",
+  "cli.clean_failed": "Úklid souborů, na které nic neodkazuje, se nepovedl: %v",
+  "cli.cleaned": "Uklizeno souborů, na které nic neodkazuje: %d",
   "cli.config_env": "Pozor, proměnná %s má před souborem přednost.",
   "cli.config_help": "Použití: kachana config [--port ČÍSLO] [--url ADRESA] [--data SLOŽKA]\n\nZmění port nebo veřejnou adresu v souboru kachana.conf. Bez voleb je jen vypíše.\nZměna platí až po restartu serveru.",
   "cli.config_login": "Po změně veřejné URL se lidé musí znovu přihlásit a staré odkazy na pozvánky přestanou vést na server.",

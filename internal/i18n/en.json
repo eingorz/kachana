@@ -51,6 +51,8 @@
   "brand.use": "What to use",
   "cli.addr_missing": "This machine does not have the address %s. Set it with --addr, KACHANA_ADDR or \"addr = ...\" in %s.",
   "cli.bad_config": "Bad setting: %s = %q (%s): %s",
+  "cli.clean_failed": "Cleaning up files that nothing refers to failed: %v",
+  "cli.cleaned": "Files that nothing referred to, now removed: %d",
   "cli.config_env": "Note that the variable %s takes precedence over the file.",
   "cli.config_help": "Usage: kachana config [--port NUMBER] [--url ADDRESS] [--data DIR]\n\nChanges the port or the public address in kachana.conf. Without options it only shows them.\nThe change takes effect after the server restarts.",
   "cli.config_login": "After a change of the public URL people have to log in again and old invite links no longer lead to the server.",
