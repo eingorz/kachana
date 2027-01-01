@@ -1,9 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
 - Invites, password links and the link of the first setup have one address again, the public one. The setting `local-url` from 0.3.0 is
   gone; it does no harm in `kachana.conf` and the next `kachana config` or run of the installer removes it
+
+Known limits:
+
+- This is an early version.
+- The program runs only on Linux, on amd64 and arm64. The installer supports Debian and Ubuntu.
+- The feed and the first post of a thread load the picture in its full resolution, so large photos can use a lot of mobile data.
+- Pictures uploaded to 0.1.0 stay as they are, at most 2560 pixels; their originals were not kept.
+- A picture can have 20 MB and 50 megapixels. Processing the largest ones takes a few seconds and up to about 450 MB of memory, one at a time.
+- Animated WebP is accepted only for reactions and cannot be cropped.
+- Videos in HEVC (H.265), which some phones record by default, are not accepted. Videos are not converted.
+- Notifications need HTTPS, and on an iPhone also adding Kachana to the home screen first.
 
 ## 0.3.0
 
