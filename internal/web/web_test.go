@@ -589,6 +589,7 @@ func TestSettings(t *testing.T) {
 	admin.must(admin.post("/admin/instance", "name", "Kvákal", "anon_name", "Někdo", "accent", "#ff0000", "theme", "dark", "lang", "en", "rules", "pravidlo <b>"), 303)
 	page := admin.get("/").body
 	contains(t, page, "Kvákal</title>", `data-theme="dark"`, `lang="en"`, "/accent/ff0000")
+	lacks(t, page, `class="mark"`)
 	if strings.Contains(strings.ReplaceAll(page, "kachana", ""), "Kachana") {
 		t.Error("the old name is still on the page")
 	}

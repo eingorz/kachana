@@ -181,6 +181,7 @@ func TestBrandUploads(t *testing.T) {
 		admin.must(admin.post("/admin/instance/"+kind, "use", use, "@image", outline()), 303)
 	}
 	login := guest.must(guest.get("/login"), 200).body
+	lacks(t, login, `class="mark"`)
 	contains(t, login, "tint-logo", "tint-mascot", "/brand/icon-48", "/brand/touch-180")
 	st, _ := e.st.Settings(context.Background())
 	css := guest.must(guest.get("/brand.css?v="+e.app.brandVersion(st)), 200)
@@ -207,7 +208,7 @@ func TestBrandUploads(t *testing.T) {
 	for _, kind := range []string{"logo", "mascot", "icon"} {
 		admin.must(admin.post("/admin/instance/"+kind, "use", "default"), 303)
 	}
-	contains(t, guest.get("/login").body, `<svg`, "/static/icon.svg", ">Kachana</a>")
+	contains(t, guest.get("/login").body, `<svg`, "/static/icon.svg", `class="mark"`, "Kachana</a>")
 	guest.must(guest.get("/brand/mascot"), 404)
 	guest.must(guest.get("/brand/icon-192"), 404)
 	if after := manifest(); fmt.Sprint(after) != fmt.Sprint(before) {

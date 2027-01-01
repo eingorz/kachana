@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -137,5 +138,28 @@ func TestStartCleansUploads(t *testing.T) {
 	<-done
 	if _, err := os.Stat(lost); !os.IsNotExist(err) || !strings.Contains(out.String(), "now removed: 1") {
 		t.Errorf("%v\n%s", err, out.String())
+	}
+}
+
+// Run scripts/licenses.sh when this fails.
+func TestLicensesAreComplete(t *testing.T) {
+	t.Parallel()
+	var out bytes.Buffer
+	if code := run(t.Context(), []string{"licenses"}, noEnv, &out, io.Discard); code != 0 {
+		t.Fatalf("code %d", code)
+	}
+	info, ok := debug.ReadBuildInfo()
+	if !ok || len(info.Deps) < 5 {
+		t.Fatalf("dependencies are not known: %v", info)
+	}
+	for _, d := range info.Deps {
+		if !strings.Contains(out.String(), "\n"+d.Path+" "+d.Version+"\n") {
+			t.Errorf("no licence of %s %s", d.Path, d.Version)
+		}
+	}
+	for _, want := range []string{"MIT License", "SIL OPEN FONT LICENSE", "The Go Authors"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("%q is missing", want)
+		}
 	}
 }

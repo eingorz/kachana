@@ -95,6 +95,6 @@ JavaScript for the feed, live replies and keys. All data is in one directory. Mo
 
 ## Licence
 
-<!-- licence of Kachana: one line goes here -->
+[MIT](LICENSE). The licences of dependencies are printed by `kachana licenses`.
 The fonts [Geist Mono](internal/web/static/Geist-OFL.txt) and [Syne](internal/web/static/Syne-OFL.txt) are under the OFL 1.1.
 Photos in the screenshots are [CC0 or public domain](docs/photos.md).

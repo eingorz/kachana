@@ -196,6 +196,10 @@ func fromNull(n sql.NullInt64) time.Time {
 	return time.Unix(n.Int64, 0)
 }
 
+// DefaultName is the name of an instance that nobody has renamed; the first
+// migration sets it.
+const DefaultName = "Kachana"
+
 // Settings are the instance-wide options an admin can change.
 type Settings struct {
 	Name, AnonName, Accent, Theme, Lang, Rules string

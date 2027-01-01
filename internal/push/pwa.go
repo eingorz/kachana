@@ -14,14 +14,9 @@ import (
 	"time"
 )
 
-//go:generate rsvg-convert -w 192 -h 192 -o pwa/icons/icon-192.png pwa/icons/icon.svg
-//go:generate rsvg-convert -w 512 -h 512 -o pwa/icons/icon-512.png pwa/icons/icon.svg
-//go:generate rsvg-convert -w 192 -h 192 -o pwa/icons/maskable-192.png pwa/icons/maskable.svg
-//go:generate rsvg-convert -w 512 -h 512 -o pwa/icons/maskable-512.png pwa/icons/maskable.svg
-//go:generate rsvg-convert -w 180 -h 180 -o pwa/icons/apple-touch-icon.png pwa/icons/maskable.svg
-//go:generate rsvg-convert -w 96 -h 96 -o pwa/icons/badge-96.png pwa/icons/badge.svg
+//go:generate ../../scripts/logo.sh
 
-// The icons are temporary; replacing the files is enough.
+// The icons are drawn by scripts/logo.sh.
 //
 //go:embed pwa
 var files embed.FS

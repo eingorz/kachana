@@ -32,7 +32,7 @@ formuláře s `action="/logout"` zruší odběr i v prohlížeči.
 
 ## Ikony
 
-Dočasné. Stačí nahradit PNG v `pwa/icons/`, nebo upravit SVG a spustit `go generate ./internal/push` (potřebuje `rsvg-convert`).
+Kreslí je `scripts/logo.sh` z `internal/web/static/mark.svg`, viz [docs/architecture.md](../../docs/architecture.md#logo).
 
 ## Chování
 

@@ -18,7 +18,7 @@
 {{end}}</head>
 <body class="page-{{.Name}}{{if .Member}} member{{end}}" data-board="{{.Board}}">
 <header class="top">
-  <a class="brand" href="/">{{if .Settings.Brand.Logo.Set}}{{template "logo" .}}{{else}}{{.Settings.Name}}{{end}}</a>
+  <a class="brand" href="/">{{if .Settings.Brand.Logo.Set}}{{template "logo" .}}{{else}}{{with .Mark}}<span class="mark" aria-hidden="true">{{.}}</span>{{end}}{{.Settings.Name}}{{end}}</a>
   {{if .Member}}
   <nav class="quick" aria-label="{{.T "nav.boards"}}">{{range .Boards}}<a href="/b/{{.Slug}}/catalog" title="{{.Name}}"{{if eq .Slug $.Board}} aria-current="true"{{end}}>{{.Slug}}</a>{{end}}</nav>
   <a class="find" href="/search" data-open="palette">{{.T "nav.search"}} <kbd>[Ctrl K]</kbd></a>

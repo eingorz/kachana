@@ -47,6 +47,7 @@ type Server struct {
 	version   string             // hash of the static files, for cache busting
 	mascot    string             // path of the single mascot file, "" when there is none
 	drawing   template.HTML      // the mascot itself, when it colours its own parts
+	mark      template.HTML      // the logo of Kachana for the top bar
 	setupCode string
 	ready     atomic.Bool // an admin exists
 	logins    *auth.Limiter
@@ -108,6 +109,9 @@ func newServer(st *store.Store, cfg *config.Config, lg *log.Logger, pushClient *
 		// the accent (class="accent"). Any other file is painted as an outline.
 		if s.mascot == "/"+p && path.Ext(p) == ".svg" && bytes.Contains(b, []byte("currentColor")) {
 			s.drawing = template.HTML(b)
+		}
+		if p == "static/mark.svg" {
+			s.mark = template.HTML(b)
 		}
 		return err
 	})
@@ -542,6 +546,15 @@ func (p page) CSRF() string               { return p.csrf }
 func (p page) Settings() store.Settings   { return p.settings }
 func (p page) VideoMB() int64             { return p.settings.VideoBytes() >> 20 }
 func (p page) Path() string               { return p.URL.Path }
+
+// Mark is the logo of Kachana next to its name. An instance with a name, a logo
+// or an icon of its own does not get it.
+func (p page) Mark() template.HTML {
+	if b := p.settings.Brand; p.settings.Name != store.DefaultName || b.Logo.Set() || b.Icon.Set() {
+		return ""
+	}
+	return p.s.mark
+}
 
 // Member is true on the pages of the site itself. The setup has no menus.
 func (p page) Member() bool { return p.user != nil && !strings.HasPrefix(p.Name, "setup") }

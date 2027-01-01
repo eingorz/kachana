@@ -45,7 +45,16 @@ scripts/test-install.sh         # the installer, in disposable Docker containers
 scripts/test-install-real.sh    # installation, backup, update and certificate with the real program
 ```
 
-## Banner
+## Logo
 
-`docs/logo.svg` is the only source of `docs/banner.png` and `docs/social-preview.png`. After changing it, run
-`scripts/banner.sh` (needs `rsvg-convert` and ImageMagick).
+The logo is one file, `internal/web/static/mark.svg`. To change it, replace the file and run `scripts/logo.sh` (needs
+`rsvg-convert` and ImageMagick). It draws the icon of the browser tab, all icons of the app, `docs/logo.svg`, `docs/banner.png`
+and `docs/social-preview.png`. The drawing needs a `viewBox`, no `width` and `height`, and `currentColor` as its color.
+
+The top bar shows the logo only in an instance that has the default name and no logo or icon of its own. The bird on the main page is the
+mascot, a file of its own.
+
+## Licences of dependencies
+
+`kachana licenses` prints the licences of Kachana and of everything inside the program, so a release does not need any more files.
+After a change of dependencies, run `scripts/licenses.sh`; a test fails when a module is missing.

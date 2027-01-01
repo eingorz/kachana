@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"flag"
 	"fmt"
@@ -27,6 +28,12 @@ import (
 )
 
 var version = "dev"
+
+// The licences of Kachana and of everything in the binary, from
+// scripts/licenses.sh.
+//
+//go:embed licenses.txt
+var licenses string
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -100,6 +107,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return operations(lang, getenv, stdout, stderr).Run(ctx, command, args)
 	case "version":
 		fmt.Fprintln(stdout, version)
+		return 0
+	case "licenses":
+		fmt.Fprint(stdout, licenses)
 		return 0
 	case "help":
 		help(stdout)

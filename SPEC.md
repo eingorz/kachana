@@ -184,4 +184,3 @@ Po každém kroku je co spustit. Před nasazením proběhne kontrola bezpečnost
 
 - Záloha BORDu: kde leží a jestli obsahuje obrázky. Blokuje až krok 4.
 - VPS a doména. Blokuje až první nasazení.
-- Licence. Blokuje až zveřejnění.
