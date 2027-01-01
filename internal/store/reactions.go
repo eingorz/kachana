@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"image/png"
 	"io/fs"
-	"os"
 	"path"
 	"strings"
 
@@ -131,7 +130,11 @@ func (s *Store) seedReactions(ctx context.Context) error {
 				}
 				// Only an image nobody has touched. One that cannot be read is
 				// left alone too, it is no reason not to start.
-				if b, err := os.ReadFile(s.path(key, false)); err != nil || fmt.Sprintf("%x", sha256.Sum256(b)) != sum {
+				old, err := fileName(key, false)
+				if err != nil {
+					continue
+				}
+				if b, err := s.uploads.ReadFile(old); err != nil || fmt.Sprintf("%x", sha256.Sum256(b)) != sum {
 					continue
 				}
 				fresh, im, err := write(name)

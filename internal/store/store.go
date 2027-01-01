@@ -41,7 +41,8 @@ const DatabaseName = "kachana.db"
 
 type Store struct {
 	db      *sql.DB
-	uploads string
+	dir     string   // of the data
+	uploads *os.Root // nothing in it leads outside
 	Now     func() time.Time
 	Free    func() (int64, error) // space on the disk with the uploads
 }
@@ -68,13 +69,18 @@ func Open(dir string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(8)
-	s := &Store{db: db, uploads: uploads, Now: time.Now, Free: func() (int64, error) { return freeSpace(uploads) }}
+	root, err := os.OpenRoot(uploads)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	s := &Store{db: db, dir: dir, uploads: root, Now: time.Now, Free: func() (int64, error) { return freeSpace(uploads) }}
 	err = s.migrate()
 	if err == nil {
 		err = s.seedReactions(context.Background())
 	}
 	if err != nil {
-		db.Close()
+		s.Close()
 		return nil, err
 	}
 	return s, nil
@@ -100,7 +106,7 @@ func (s *Store) Ping(ctx context.Context) error {
 	return s.db.QueryRowContext(ctx, "SELECT count(*) FROM settings").Scan(&n)
 }
 
-func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Close() error { return errors.Join(s.db.Close(), s.uploads.Close()) }
 
 // Push is the part of the store that notifications need.
 func (s *Store) Push() push.Store {

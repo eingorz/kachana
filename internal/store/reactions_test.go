@@ -46,6 +46,12 @@ func (s *Store) reactionImages(t *testing.T) map[string][]byte {
 
 // An instance from before the new drawings gets them in place of the old ones,
 // but only where the admin has changed nothing.
+// path is the place of a file on the disk.
+func (s *Store) path(key string, thumb bool) string {
+	name, _ := fileName(key, thumb)
+	return filepath.Join(s.uploads.Name(), name)
+}
+
 func TestOldReactionsAreRedrawn(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
