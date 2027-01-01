@@ -248,19 +248,26 @@ func (s *Store) SetRole(ctx context.Context, id int64, role Role) error {
 	})
 }
 
-// Ban blocks the account, ends its sessions and revokes the invites it made.
-func (s *Store) Ban(ctx context.Context, id int64, until time.Time, reason string) error {
-	return s.tx(ctx, func(tx *sql.Tx) error {
+// Ban blocks the account, ends its sessions and revokes the invites it made,
+// and also the one it came with, or the person would be back in a minute. It
+// reports whether that one still worked, because others may be waiting for it.
+func (s *Store) Ban(ctx context.Context, id int64, until time.Time, reason string) (shared bool, err error) {
+	err = s.tx(ctx, func(tx *sql.Tx) error {
 		if err := must(tx.ExecContext(ctx, "UPDATE users SET banned = 1, banned_until = ?, ban_reason = ? WHERE id = ?",
 			nullTime(until), reason, id)); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE invites SET revoked = 1 WHERE created_by = ?", id); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM invites WHERE id = (SELECT invite_id FROM users WHERE id = ?) AND "+inviteValid+")",
+			id, s.now()).Scan(&shared); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE invites SET revoked = 1 WHERE created_by = ?1 OR id = (SELECT invite_id FROM users WHERE id = ?1)", id); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id = ?", id)
 		return err
 	})
+	return shared, err
 }
 
 func (s *Store) Unban(ctx context.Context, id int64) error {

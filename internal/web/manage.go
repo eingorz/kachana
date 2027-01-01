@@ -168,8 +168,12 @@ func (s *Server) ban(q *request) error {
 	if days > 0 {
 		until = s.store.Now().AddDate(0, 0, days)
 	}
-	if err := s.store.Ban(q.Context(), u.ID, until, reason); err != nil {
+	shared, err := s.store.Ban(q.Context(), u.ID, until, reason)
+	if err != nil {
 		return err
+	}
+	if shared {
+		return q.redirect("/mod/users?ok=banned_invite")
 	}
 	return q.redirect("/mod/users?ok=banned")
 }

@@ -182,6 +182,7 @@
   "field.password": "Password",
   "field.password_again": "Password again",
   "flash.banned": "The user is banned and logged out.",
+  "flash.banned_invite": "The user is banned and logged out. The invite they came with no longer works. Anyone who still waited to use it needs a new one.",
   "flash.deleted": "Deleted.",
   "flash.invite": "The invite is ready, send the link.",
   "flash.password": "The password is changed.",

@@ -182,6 +182,7 @@
   "field.password": "Heslo",
   "field.password_again": "Heslo znovu",
   "flash.banned": "Uživatel má ban a je odhlášený.",
+  "flash.banned_invite": "Uživatel má ban a je odhlášený. Pozvánka, přes kterou přišel, už neplatí. Kdo na ni ještě čekal, potřebuje novou.",
   "flash.deleted": "Smazáno.",
   "flash.invite": "Pozvánka je hotová, pošli odkaz.",
   "flash.password": "Heslo je změněné.",
