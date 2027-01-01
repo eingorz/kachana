@@ -332,6 +332,7 @@ func (s *Server) Handler() http.Handler {
 	on("GET /admin/reactions/import/{token}/{n}", admin, s.packImage)
 	on("GET /admin/instance", admin, s.instancePage)
 	on("POST /admin/instance", admin, s.saveInstance)
+	on("GET /admin/instance/wordmark", admin, s.wordmarkPart)
 	on("POST /admin/instance/{kind}", admin, s.saveBrand)
 
 	on("GET /admin/log", admin, s.moderationLog)
@@ -565,7 +566,7 @@ func (p page) Path() string               { return p.URL.Path }
 // Mark is the logo of Kachana next to its name. An instance with a name, a logo
 // or an icon of its own does not get it.
 func (p page) Mark() template.HTML {
-	if b := p.settings.Brand; p.settings.Name != store.DefaultName || b.Logo.Set() || b.Icon.Set() {
+	if b := p.settings.Brand; p.settings.Name != store.DefaultName || p.LogoText() != "" || b.Logo.Set() || b.Icon.Set() {
 		return ""
 	}
 	return p.s.mark

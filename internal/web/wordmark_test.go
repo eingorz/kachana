@@ -42,3 +42,13 @@ func TestTicks(t *testing.T) {
 		}
 	}
 }
+
+func TestCaronsGetRoom(t *testing.T) {
+	t.Parallel()
+	if got := spaced("Žluť <ťo ď"); got != `Žluť &lt;ť<tspan dx="16">o</tspan> ď` {
+		t.Error(got)
+	}
+	if wordWidth("ťo") != wordWidth("to")+caronSpace {
+		t.Error("the room is not counted")
+	}
+}

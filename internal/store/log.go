@@ -39,6 +39,8 @@ const (
 	ActBrandMascot    Action = "brand_mascot"
 	ActBrandIcon      Action = "brand_icon"
 	ActBrandCSS       Action = "brand_css"
+	ActLogoText       Action = "logo_text"
+	ActLogoTextOff    Action = "logo_text_off"
 	ActMascotOn       Action = "mascot_on"
 	ActMascotOff      Action = "mascot_off"
 	ActCSSOn          Action = "css_on"
@@ -49,7 +51,7 @@ const (
 var Actions = []Action{ActPostDelete, ActThreadDelete, ActThreadLock, ActThreadUnlock, ActReportClose, ActBan, ActUnban,
 	ActRoleUser, ActRoleMod, ActRoleAdmin, ActPasswordLink, ActInviteNew, ActInviteRevoke, ActCategoryNew, ActCategoryEdit,
 	ActCategoryDelete, ActBoardNew, ActBoardEdit, ActBoardDelete, ActReactionNew, ActReactionEdit, ActReactionImport, ActInstanceEdit, ActBrandLogo,
-	ActBrandMascot, ActBrandIcon, ActBrandCSS, ActMascotOn, ActMascotOff, ActCSSOn, ActCSSOff}
+	ActBrandMascot, ActBrandIcon, ActBrandCSS, ActLogoText, ActLogoTextOff, ActMascotOn, ActMascotOff, ActCSSOn, ActCSSOff}
 
 type actorKey struct{}
 

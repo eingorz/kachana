@@ -211,6 +211,8 @@ type Settings struct {
 	Brand     Brand
 	Setup     string // step of the first setup to continue with, "" = done
 	MascotOff bool
+	LogoText  string // shown instead of the name on the main page
+	LogoOn    bool   // LogoText is used; it stays written down when it is not
 	CSSOff    bool
 }
 
@@ -254,6 +256,10 @@ func (s *Store) Settings(ctx context.Context) (Settings, error) {
 			st.Setup = v
 		case "mascot_off":
 			st.MascotOff = v != ""
+		case "logo_text":
+			st.LogoText = v
+		case "logo_as_text":
+			st.LogoOn = v != ""
 		case "css_off":
 			st.CSSOff = v != ""
 		}

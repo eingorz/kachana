@@ -21,6 +21,13 @@ var (
 
 const wordmarkSpacing = -5 // as in app.css
 
+// The caron of these letters stands behind them and would run into the next one,
+// which made a b of an o after ť.
+const (
+	sideCarons = "ďťľĽ"
+	caronSpace = 16
+)
+
 func wordWidth(s string) int {
 	w := 0
 	for _, r := range s {
@@ -39,6 +46,9 @@ func wordWidth(s string) int {
 			n = 120 // from a system font
 		}
 		w += n + wordmarkSpacing
+		if strings.ContainsRune(sideCarons, r) {
+			w += caronSpace
+		}
 	}
 	return w
 }
@@ -76,6 +86,21 @@ func breakName(words []string, n int) ([]string, int) {
 	return best, width
 }
 
+// spaced is the text as HTML with room behind the letters that need it.
+func spaced(s string) string {
+	var b strings.Builder
+	wide := false
+	for _, r := range s {
+		if wide && r != ' ' {
+			fmt.Fprintf(&b, `<tspan dx="%d">%s</tspan>`, caronSpace, html.EscapeString(string(r)))
+		} else {
+			b.WriteString(html.EscapeString(string(r)))
+		}
+		wide = strings.ContainsRune(sideCarons, r)
+	}
+	return b.String()
+}
+
 // wordmark draws the instance name as large as it fits, at most as large as in
 // the design. It is an SVG, so it scales down on a phone like a picture.
 func wordmark(name string) template.HTML {
@@ -101,7 +126,7 @@ func wordmark(name string) template.HTML {
 	fmt.Fprintf(&b, `<svg class="wordmark" viewBox="0 0 %d %d" width="%d" height="%d" aria-hidden="true">`,
 		width, height, px(width), px(height))
 	for i, l := range lines {
-		fmt.Fprintf(&b, `<text x="0" y="%d">%s</text>`, pitch*i+82, html.EscapeString(l))
+		fmt.Fprintf(&b, `<text x="0" y="%d">%s</text>`, pitch*i+82, spaced(l))
 	}
 	b.WriteString("</svg>")
 	return template.HTML(b.String())

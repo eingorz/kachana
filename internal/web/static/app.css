@@ -446,6 +446,8 @@ dialog { color: var(--fg); background: var(--bg); border: 0; padding: 0; }
 .brand-form { display: grid; }
 .brand-form > :not(h2), .push > :not(h2, form) { margin: 14px var(--pad) 0; }
 .brand-form > textarea { width: auto; }
+.uses .logo-text { max-width: 420px; margin-left: 25px; width: calc(100% - 25px) !important; }
+.show .wordmark { max-height: 100%; }
 .brand-form > :last-child { margin-bottom: 18px; }
 .avatar-field, .accent-field { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .accent-field + .check { margin-top: 12px; }

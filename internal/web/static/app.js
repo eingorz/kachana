@@ -358,6 +358,32 @@ document.querySelectorAll(".plot").forEach((plot) => {
   });
 });
 
+// The text in place of the logo, drawn by the server as it will look.
+
+document.querySelectorAll("[data-wordmark]").forEach((shows) => {
+  const form = shows.closest("form"), { use, logo_text: text } = form.elements;
+  const panes = [...shows.children], saved = panes.map((p) => [...p.childNodes]), was = use.value;
+  let wait = 0, asked = 0;
+  const show = async () => {
+    const n = ++asked;
+    if (use.value !== "text" && use.value !== "default" || use.value === was && text.value === text.defaultValue) {
+      panes.forEach((p, i) => p.replaceChildren(...saved[i]));
+      return;
+    }
+    const written = use.value === "text" ? text.value : "";
+    const r = await fetch(`${shows.dataset.wordmark}?text=${encodeURIComponent(written)}`).catch(() => null);
+    if (!r || !r.ok || r.redirected || n !== asked) return;
+    const html = await r.text();
+    if (n === asked) panes.forEach((p) => p.replaceChildren(fragment(html)));
+  };
+  text.addEventListener("input", () => {
+    use.value = "text";
+    clearTimeout(wait);
+    wait = setTimeout(show, 150);
+  });
+  form.addEventListener("change", (e) => { if (e.target.name === "use") show(); });
+});
+
 // Live thread: the server sends posts as it would render them for this user.
 
 const posts = document.querySelector("#posts[data-live]");

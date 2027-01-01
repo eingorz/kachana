@@ -124,6 +124,9 @@ Jazyk rozhraní: čeština a angličtina.
 **Thread:** první post zůstává vlevo na očích, odpovědi se posouvají vpravo, psaní je dole.
 **Mobil:** místo horní lišty je spodní: feed, boardy, hledat, nový, já.
 
+**Nápis:** velký nápis na hlavní stránce je název instance, vlastní text, nebo nahraný obrázek. Vlastní text mění jen hlavní stránku a lištu,
+titulek, notifikace a ikona na ploše se řídí názvem. Nahraný obrázek se při přepnutí na text neztratí.
+
 **Název** se vejde i dlouhý: rozdělí se až na tři řádky a zmenší. Šířky znaků jsou v `internal/web/wordmark.go`.
 
 **Maskot:** vedle názvu stojí jako výchozí logo Kachany, stejné jako v liště a v ikoně appky. Tvar má jediný zdroj,

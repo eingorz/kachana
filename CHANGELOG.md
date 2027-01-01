@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The admin can write any text in place of the name on the main page, without changing the name of the instance
+
 ## 0.2.0
 
 - Administration in one place, with tabs and a single link in the menu; the addresses of its pages stay

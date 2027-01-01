@@ -301,3 +301,86 @@ func TestDefaultMascotIsTheLogo(t *testing.T) {
 	admin.must(admin.post("/admin/instance/mascot", "use", "default"), 303)
 	shows("back to the default", admin.get("/").body, 1)
 }
+
+func TestOwnTextInPlaceOfTheLogo(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	admin := e.setup()
+	mod, user := admin.member("moda", store.RoleMod), admin.member("pepa", store.RoleUser)
+	guest := e.client()
+	const logo = "/admin/instance/logo"
+	hero := func() string {
+		_, h, _ := strings.Cut(admin.get("/").body, `<div class="hero">`)
+		h, _, _ = strings.Cut(h, "</h1>")
+		return h
+	}
+	contains(t, hero(), ">Kachana</text>")
+
+	admin.must(admin.post(logo, "use", "text", "logo_text", "  Řízek \n tým  "), 303)
+	contains(t, hero(), ">Řízek tým</text>", `<span class="sr">Řízek tým</span>`)
+	// The name of the instance is as it was everywhere else.
+	page := admin.get("/").body
+	contains(t, page, "<title>Kachana</title>", `<a class="brand" href="/">Řízek tým</a>`)
+	contains(t, guest.get("/login").body, "Přihlášení · Kachana</title>", ">Řízek tým</a>")
+	contains(t, guest.get("/manifest.webmanifest").body, `"Kachana"`)
+	lacks(t, guest.get("/manifest.webmanifest").body, "Řízek")
+	form := admin.get("/admin/instance").body
+	contains(t, form, `value="text" checked`, `name="logo_text" value="Řízek tým"`, `name="name" value="Kachana"`)
+	contains(t, admin.get("/admin/log").body, "Vlastní text místo loga", "Řízek tým")
+
+	// It is a text and nothing else.
+	admin.must(admin.post(logo, "use", "text", "logo_text", "<script>alert(1)</script>"), 303)
+	contains(t, hero(), "&lt;script&gt;")
+	lacks(t, admin.get("/").body, "<script>alert")
+	lacks(t, admin.get("/admin/instance").body, "<script>alert")
+	admin.must(admin.post(logo, "use", "text", "logo_text", "a\u202eb\x00c"), 303)
+	contains(t, hero(), ">abc</text>")
+	r := admin.must(admin.post(logo, "use", "text", "logo_text", strings.Repeat("ž", maxLogoText+1)), 422)
+	contains(t, r.body, "Limit je 40 znaků", strings.Repeat("ž", maxLogoText+1))
+	contains(t, hero(), ">abc</text>")
+
+	// An uploaded picture waits while the text is used, and so does the text.
+	admin.must(admin.post(logo, "use", "colour", "logo_text", "abc", "@image", picture(90, 30)), 303)
+	contains(t, hero(), `<img class="logo"`)
+	contains(t, admin.get("/admin/instance").body, `value="colour" data-own checked`, `name="logo_text" value="abc"`)
+	admin.must(admin.post(logo, "use", "text", "logo_text", "abc", "@image", picture(90, 30)), 422)
+	admin.must(admin.post(logo, "use", "text", "logo_text", "abc"), 303)
+	contains(t, hero(), ">abc</text>")
+	admin.must(admin.post(logo, "use", "colour", "logo_text", "abc"), 303) // without a new upload
+	contains(t, hero(), `<img class="logo"`)
+	for _, nothing := range []string{"", " \t ", "\u200b", "\u0301"} {
+		admin.must(admin.post(logo, "use", "text", "logo_text", "abc"), 303)
+		admin.must(admin.post(logo, "use", "text", "logo_text", nothing), 303)
+		contains(t, hero(), ">Kachana</text>")
+	}
+	admin.must(admin.post(logo, "use", "text", "logo_text", "abc"), 303)
+	admin.must(admin.post(logo, "use", "default", "logo_text", "abc"), 303)
+	contains(t, hero(), ">Kachana</text>")
+	contains(t, admin.get("/admin/log").body, "Vypnutí vlastního textu")
+
+	preview := admin.must(admin.get("/admin/instance/wordmark?text=%3Cb%3E+A"), 200).body
+	contains(t, preview, `<svg class="wordmark"`, "&lt;b&gt; A")
+	contains(t, admin.get("/admin/instance/wordmark?text=").body, ">Kachana<")
+	admin.must(admin.get("/admin/instance/wordmark?text="+strings.Repeat("x", 41)), 400)
+	for _, c := range []*client{mod, user} {
+		c.must(c.post(logo, "use", "text", "logo_text", "moje"), 403)
+		c.must(c.get("/admin/instance/wordmark?text=x"), 403)
+	}
+	contains(t, hero(), ">Kachana</text>")
+}
+
+func TestSetupOffersOwnText(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	admin := e.setup()
+	if err := e.st.SetSetup(t.Context(), "look"); err != nil {
+		t.Fatal(err)
+	}
+	contains(t, admin.get("/setup/look").body, `name="logo_text"`)
+	look := []string{"name", "Kvákal", "anon_name", "Někdo", "accent", "#e5b800", "theme", "dark", "lang", "cs", "logo_text"}
+	contains(t, admin.must(admin.post("/setup/look", append(look, strings.Repeat("x", 41))...), 422).body, "Limit je 40", "Kvákal")
+	admin.must(admin.post("/setup/look", append(look, "Rybník")...), 303)
+	contains(t, admin.get("/").body, "<title>Kvákal</title>", ">Rybník</text>")
+	admin.must(admin.post("/setup/look", append(look, " ")...), 303)
+	contains(t, admin.get("/").body, ">Kvákal</text>")
+}

@@ -77,9 +77,10 @@ HTTPS, ports, backups and updates are described in [Running Kachana](docs/runnin
 
 ## Make it yours
 
-Kachana is only the default name. In *Administration*, the admin changes the name, logo, app icon, mascot, accent color, theme and
-the name of anonymous people, and can add custom CSS. The new name and icon are used everywhere, including notifications and the
-home screen of a phone. Everyone can pick an accent and a theme of their own.
+Kachana is only the default name. In *Administration*, the admin changes the name, logo (a picture or a text), app icon,
+mascot, accent color, theme and the name of anonymous people, and can add custom CSS. The new name and icon are used
+everywhere, including notifications and the home screen of a phone. Everyone can pick an accent and a theme of their
+own.
 
 ## Coming from BORD
 

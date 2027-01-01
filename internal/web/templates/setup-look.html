@@ -4,6 +4,8 @@
 {{template "error" .}}
 <form method="post" action="/setup/look" class="fields" data-look>{{template "csrf" .}}
 {{template "look-fields" pair . .Data}}
+<div class="field"><span>{{.T "setup.logo_text"}}</span><div><input name="logo_text" value="{{.Data.LogoText}}" maxlength="40" autocomplete="off" aria-label="{{.T "setup.logo_text"}}">
+<p class="muted">{{.T "setup.logo_text_note"}}</p></div></div>
 <div class="field"><span></span><button class="primary">{{.T "setup.next"}}</button></div>
 </form>
 {{template "setup-later" .}}</div>{{end}}

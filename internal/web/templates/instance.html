@@ -10,8 +10,8 @@
 <p class="muted">{{.T "brand.note"}}</p>
 {{range oneach "logo" "mascot" "icon"}}<form method="post" action="/admin/instance/{{.}}" enctype="multipart/form-data" class="fields brand-form" id="{{.}}">{{template "csrf" $p}}
 <h2>{{if eq . "logo"}}{{$p.T "brand.logo"}}{{else if eq . "mascot"}}{{$p.T "brand.mascot"}}{{else}}{{$p.T "brand.icon"}}{{end}}</h2>
-<div class="shows">{{template "brand-preview" pair $p .}}</div>
-{{if eq . "icon"}}<p class="muted">{{$p.T "brand.icon_note"}}</p>{{end}}
+<div class="shows"{{if eq . "logo"}} data-wordmark="/admin/instance/wordmark"{{end}}>{{template "brand-preview" pair $p .}}</div>
+{{if eq . "icon"}}<p class="muted">{{$p.T "brand.icon_note"}}</p>{{else if eq . "logo"}}<p class="muted">{{$p.T "brand.text_note"}}</p>{{end}}
 {{template "brand-choice" pair $p .}}
 <button>{{$p.T "action.save"}}</button>
 </form>

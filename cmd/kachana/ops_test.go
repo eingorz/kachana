@@ -260,6 +260,9 @@ func TestCSSCommandAndBrandInBackup(t *testing.T) {
 		t.Error("an unknown word was accepted")
 	}
 
+	if err := st.SetLogoText(ctx, "Řízek <b>", true); err != nil {
+		t.Fatal(err)
+	}
 	archive, other := filepath.Join(t.TempDir(), "a.tar.gz"), t.TempDir()
 	if code, out := command(t, noEnv, "backup", "--data", dir, "--output", archive); code != 0 {
 		t.Fatal(out)
@@ -273,7 +276,7 @@ func TestCSSCommandAndBrandInBackup(t *testing.T) {
 	}
 	defer b.Close()
 	was, _ := st.Settings(ctx)
-	if now, err := b.Settings(ctx); err != nil || now != was || !now.Brand.Mascot.Outline || !now.Brand.Icon.Set() {
+	if now, err := b.Settings(ctx); err != nil || now != was || now.LogoText != "Řízek <b>" || !now.LogoOn || !now.Brand.Mascot.Outline || !now.Brand.Icon.Set() {
 		t.Errorf("%+v\n%+v %v", was, now, err)
 	}
 	if data, mime, _, err := b.BrandFile(ctx, "logo"); err != nil || string(data) != "data logo" || mime != "x/logo" {

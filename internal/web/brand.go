@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/eingorz/kachana/internal/css"
@@ -16,7 +18,51 @@ import (
 	"github.com/eingorz/kachana/internal/store"
 )
 
-const maxRules = 10000
+const (
+	maxRules    = 10000
+	maxLogoText = 40 // as long as the name
+)
+
+// logoText reads the text that stands for the logo: one line of what can be
+// seen. Empty means none.
+func (q *request) logoText() (string, error) {
+	text := strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) {
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(q.PostFormValue("logo_text"), ""))
+	text = strings.Join(strings.Fields(text), " ")
+	if !strings.ContainsFunc(text, func(r rune) bool { return unicode.IsGraphic(r) && !unicode.Is(unicode.M, r) && r != ' ' }) {
+		return "", nil
+	}
+	if utf8.RuneCountInString(text) > maxLogoText {
+		return text, invalid("error.too_long", maxLogoText)
+	}
+	return text, nil
+}
+
+// LogoText is the text in place of the logo and of the name, or "".
+func (p page) LogoText() string {
+	if p.settings.LogoOn {
+		return p.settings.LogoText
+	}
+	return ""
+}
+
+// wordmarkPart draws a text for the preview while it is being written.
+func (s *Server) wordmarkPart(q *request) error {
+	q.Form = nil
+	q.PostForm = url.Values{"logo_text": {q.URL.Query().Get("text")}}
+	text, err := q.logoText()
+	if err != nil {
+		return errBadInput
+	}
+	return q.renderPart(http.StatusOK, "wordmark", cmp.Or(text, q.settings.Name))
+}
 
 func brandURL(name, version string) string { return "/brand/" + name + "?v=" + version }
 
@@ -114,6 +160,8 @@ func (p page) BrandUse(kind string) string {
 	switch {
 	case kind == store.BrandMascot && p.settings.MascotOff:
 		return "off"
+	case kind == store.BrandLogo && p.LogoText() != "":
+		return "text"
 	case !a.Set():
 		return "default"
 	case a.Outline:
@@ -214,7 +262,11 @@ func (s *Server) saveBrand(q *request) error {
 		}
 	case store.BrandLogo, store.BrandMascot, store.BrandIcon:
 		if err = q.saveImage(kind); isFormError(err) {
-			return q.showInstance(q.settings, nil, err)
+			st := q.settings
+			if kind == store.BrandLogo {
+				st.LogoText = q.PostFormValue("logo_text") // what was typed stays
+			}
+			return q.showInstance(st, nil, err)
 		}
 	default:
 		return errNotFound
@@ -252,12 +304,36 @@ func (q *request) saveCSS(text string) error {
 
 // saveImage follows the choice in "use". An image that is already there can
 // change between an outline and a picture without a new upload.
-func (q *request) saveImage(kind string) error {
+func (q *request) saveImage(kind string) (failed error) {
 	ctx, st := q.Context(), q.s.store
 	use := q.PostFormValue("use")
 	data, err := q.upload("image")
 	if err != nil {
 		return err
+	}
+	if kind == store.BrandLogo {
+		text, err := q.logoText()
+		if use == "text" && err != nil {
+			return err
+		}
+		if err != nil || !q.PostForm.Has("logo_text") {
+			text = q.settings.LogoText
+		}
+		if use == "text" && text != "" {
+			if data != nil {
+				return invalid("error.brand_use")
+			}
+			return st.SetLogoText(ctx, text, true)
+		}
+		if use == "text" {
+			use = "default" // nothing was written
+		}
+		// Only once the rest is saved, so that a mistake changes nothing.
+		defer func() {
+			if failed == nil {
+				failed = st.SetLogoText(ctx, text, false)
+			}
+		}()
 	}
 	own := oneOf(use, "outline", "colour")
 	switch {

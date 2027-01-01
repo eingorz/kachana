@@ -129,6 +129,45 @@ func (s *Store) SetMascotOff(ctx context.Context, v bool) error {
 	return s.turnOff(ctx, "mascot_off", v, ActMascotOn, ActMascotOff)
 }
 
+// SetLogoText writes a text in place of the logo, or stops using it. An uploaded
+// logo and the text itself stay for the next time.
+func (s *Store) SetLogoText(ctx context.Context, text string, on bool) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		was := map[string]string{}
+		rows, err := tx.QueryContext(ctx, "SELECT key, value FROM settings WHERE key IN ('logo_text', 'logo_as_text')")
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var k, v string
+			if err := rows.Scan(&k, &v); err != nil {
+				return err
+			}
+			was[k] = v
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		use, act, note := "", ActLogoTextOff, ""
+		if on {
+			use, act, note = "1", ActLogoText, text
+		}
+		if was["logo_text"] == text && was["logo_as_text"] == use {
+			return nil
+		}
+		for k, v := range map[string]string{"logo_text": text, "logo_as_text": use} {
+			if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", k, v); err != nil {
+				return err
+			}
+		}
+		if !on && was["logo_as_text"] == "" {
+			return nil // nobody sees a difference
+		}
+		return s.record(ctx, tx, act, "", note, time.Time{})
+	})
+}
+
 // SetCSSOff turns the uploaded stylesheet off without deleting it.
 func (s *Store) SetCSSOff(ctx context.Context, v bool) error {
 	return s.turnOff(ctx, "css_off", v, ActCSSOn, ActCSSOff)

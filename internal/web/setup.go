@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"crypto/subtle"
 	"errors"
 	"net/http"
@@ -165,12 +166,17 @@ func (s *Server) saveSetupStep(q *request) error {
 	switch setupSteps[n] {
 	case "look":
 		st := q.settings
-		if err := q.readLook(&st); isFormError(err) {
+		text, textErr := q.logoText()
+		st.LogoText = text
+		if err := cmp.Or(q.readLook(&st), textErr); isFormError(err) {
 			return q.showStep("look", st, err)
 		} else if err != nil {
 			return err
 		}
 		if err := s.store.SaveSettings(q.Context(), st); err != nil {
+			return err
+		}
+		if err := s.store.SetLogoText(q.Context(), text, text != ""); err != nil {
 			return err
 		}
 	case "mascot":
