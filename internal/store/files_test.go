@@ -60,6 +60,9 @@ func TestKeysAreNotPaths(t *testing.T) {
 		if _, err := s.db.Exec("INSERT INTO files (key, mime, thumb_mime, size, width, height) VALUES (?, 'image/png', 'image/png', 1, 1, 1)", key); err != nil {
 			t.Fatal(err)
 		}
+		if name, err := fileName(key, false); err == nil && key != linked {
+			t.Errorf("%q became %q", key, name)
+		}
 		for _, thumb := range []bool{false, true} {
 			if f, _, err := s.OpenFile(t.Context(), key, thumb); err == nil {
 				f.Close()

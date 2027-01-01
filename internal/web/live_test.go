@@ -369,6 +369,7 @@ func TestLiveDoesNotRepeatItself(t *testing.T) {
 	s := a.watch(op)
 	for i := range 40 {
 		a.must(a.post("/p/"+last+"/react", []string{"remove", "add"}[i%2], "1"), 303)
+		time.Sleep(15 * time.Millisecond)
 	}
 	final, events := a.rev(op), 0
 	for {
@@ -377,7 +378,7 @@ func TestLiveDoesNotRepeatItself(t *testing.T) {
 			break
 		}
 	}
-	if events > 20 {
+	if events > 6 {
 		t.Errorf("%d updates for 40 quick changes", events)
 	}
 }
