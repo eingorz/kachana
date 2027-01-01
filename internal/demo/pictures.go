@@ -62,7 +62,7 @@ func (c canvas) process() (*media.Image, error) {
 	if err := png.Encode(&buf, c); err != nil {
 		return nil, err
 	}
-	return media.Process(buf.Bytes())
+	return media.Process(bytes.NewReader(buf.Bytes()))
 }
 
 func picture(name string) (*media.Image, error) {

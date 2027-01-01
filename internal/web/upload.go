@@ -100,16 +100,14 @@ func (q *request) file(field string) (*os.File, int64, error) {
 	return f, fi.Size(), nil
 }
 
-// upload reads an image field; nil means nothing was sent.
-func (q *request) upload(field string) ([]byte, error) {
+// upload returns an image field; nil means nothing was sent. It stays on disk
+// until its turn to be processed comes.
+func (q *request) upload(field string) (media.Source, error) {
 	f, size, err := q.file(field)
 	if f == nil || err != nil {
 		return nil, err
 	}
-	if size > media.MaxBytes {
-		return nil, imageError(media.ErrBytes)
-	}
-	return io.ReadAll(io.NewSectionReader(f, 0, size))
+	return io.NewSectionReader(f, 0, size), nil
 }
 
 // attachment reads the file of a post, an image or a video, into np.

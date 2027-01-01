@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"cmp"
 	"errors"
 	"fmt"
@@ -273,8 +274,10 @@ func (q *request) saveImage(kind string) error {
 	var files map[string]media.File
 	if own {
 		if data == nil && kind != store.BrandIcon {
-			data, _, _, err = st.BrandFile(ctx, kind)
-			if err != nil && !errors.Is(err, store.ErrNotFound) {
+			now, _, _, err := st.BrandFile(ctx, kind)
+			if err == nil {
+				data = bytes.NewReader(now)
+			} else if !errors.Is(err, store.ErrNotFound) {
 				return err
 			}
 		}

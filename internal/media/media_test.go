@@ -38,7 +38,7 @@ func jpegWithEXIF(orientation uint16) []byte {
 }
 
 func TestEXIFRemovedRotationKept(t *testing.T) {
-	im, err := Process(jpegWithEXIF(6)) // shot on its side: rotate 90° clockwise
+	im, err := Process(bytes.NewReader(jpegWithEXIF(6))) // shot on its side: rotate 90° clockwise
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestRefused(t *testing.T) {
 		"webp":    {append([]byte("RIFF\x00\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x02"), make([]byte, 30)...), ErrAnimated},
 		"nothing": {nil, ErrType},
 	} {
-		if _, err := Process(c.data); !errors.Is(err, c.want) {
+		if _, err := Process(bytes.NewReader(c.data)); !errors.Is(err, c.want) {
 			t.Errorf("%s: got %v, want %v", name, err, c.want)
 		}
 	}
@@ -107,7 +107,7 @@ func TestAnimatedGIFKeepsFrames(t *testing.T) {
 	}
 	var b bytes.Buffer
 	gif.EncodeAll(&b, g)
-	im, err := Process(b.Bytes())
+	im, err := Process(bytes.NewReader(b.Bytes()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestAnimatedGIFKeepsFrames(t *testing.T) {
 func TestLargeImageIsShrunk(t *testing.T) {
 	var b bytes.Buffer
 	png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 4000, 1000)))
-	im, err := Process(b.Bytes())
+	im, err := Process(bytes.NewReader(b.Bytes()))
 	if err != nil {
 		t.Fatal(err)
 	}

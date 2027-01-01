@@ -119,7 +119,7 @@ func (s *Server) saveReaction(q *request) error {
 	if r.ID != 0 {
 		err = s.store.SaveReaction(q.Context(), r)
 	} else {
-		var data []byte
+		var data media.Source
 		if data, err = q.upload("image"); err != nil {
 			return q.showReactions(err)
 		}

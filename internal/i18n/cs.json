@@ -138,7 +138,7 @@
   "error.image_bytes": "Obrázek je moc velký. Limit je 20 MB.",
   "error.image_empty": "Obrázek je celý průhledný.",
   "error.image_opaque": "Obrys potřebuje průhledné pozadí, tenhle obrázek žádné nemá. Ulož ho jako PNG s průhledností, nebo ho použij jako barevný.",
-  "error.image_pixels": "Obrázek má moc velké rozměry. Limit je 50 megapixelů, u animací celkem 150.",
+  "error.image_pixels": "Obrázek má moc velké rozměry. Limit je 50 megapixelů, u animací celkem 150. U 16bitových a některých dalších formátů je nižší, pomůže uložit obrázek jako běžný JPEG.",
   "error.image_type": "Tenhle typ souboru nejde nahrát. Povolené jsou JPEG, PNG, WebP a GIF.",
   "error.internal": "Něco se pokazilo na serveru. Zkus to znovu.",
   "error.invite": "Pozvánka neplatí. Vypršela, někdo ji už použil, nebo byla zrušená. Řekni si o novou.",

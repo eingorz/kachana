@@ -2,6 +2,7 @@ package store
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -210,9 +211,9 @@ func (t *importTx) file(f bordimport.File) (string, upload, error) {
 		return "", up, err
 	}
 	if f.Avatar {
-		up.image, err = media.Square(data, AvatarSide)
+		up.image, err = media.Square(bytes.NewReader(data), AvatarSide)
 	} else {
-		up.image, err = media.Process(data)
+		up.image, err = media.Process(bytes.NewReader(data))
 	}
 	if err != nil {
 		return "", up, fmt.Errorf("%w: %w", bordimport.ErrBadFile, err)

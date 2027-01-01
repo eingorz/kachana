@@ -138,7 +138,7 @@
   "error.image_bytes": "The image is too large. The limit is 20 MB.",
   "error.image_empty": "The picture is completely transparent.",
   "error.image_opaque": "An outline needs a transparent background and this picture has none. Save it as a PNG with transparency, or use it in its own colours.",
-  "error.image_pixels": "The image dimensions are too large. The limit is 50 megapixels, 150 in total for animations.",
+  "error.image_pixels": "The image dimensions are too large. The limit is 50 megapixels, 150 in total for animations. It is lower for 16-bit and some other formats; saving the picture as an ordinary JPEG helps.",
   "error.image_type": "This file type is not supported. Use JPEG, PNG, WebP or GIF.",
   "error.internal": "Something broke on the server. Try again.",
   "error.invite": "This invite does not work. It expired, was used up or was revoked. Ask for a new one.",

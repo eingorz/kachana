@@ -53,17 +53,10 @@ type File struct {
 
 type Image struct{ Full, Thumb File }
 
-// Decoding can take hundreds of MB, so only two uploads are processed at once.
-var slots = make(chan struct{}, 2)
-
 // Process validates and re-encodes an upload.
-func Process(data []byte) (*Image, error) {
-	if len(data) > MaxBytes {
-		return nil, ErrBytes
-	}
-	slots <- struct{}{}
-	defer func() { <-slots }()
+func Process(src Source) (*Image, error) { return inTurn(src, MaxBytes, process) }
 
+func process(data []byte) (*Image, error) {
 	kind := http.DetectContentType(data)
 	var cfg image.Config
 	var err error
@@ -85,7 +78,8 @@ func Process(data []byte) (*Image, error) {
 	if err != nil || cfg.Width < 1 || cfg.Height < 1 {
 		return nil, ErrBroken
 	}
-	if cfg.Width > maxSide || cfg.Height > maxSide || cfg.Width*cfg.Height > maxPixels {
+	if cfg.Width > maxSide || cfg.Height > maxSide || cfg.Width*cfg.Height > maxPixels ||
+		decodedBytes(kind, data, cfg) > maxDecoded {
 		return nil, ErrPixels
 	}
 
@@ -102,7 +96,7 @@ func Process(data []byte) (*Image, error) {
 		if !ok {
 			return nil, ErrBroken
 		}
-		if frames > maxGIFFrames || pixels > maxGIFPixels {
+		if frames > maxGIFFrames || pixels > maxGIFPixels || frames > 1 && pixels+4*cfg.Width*cfg.Height > maxDecoded {
 			return nil, ErrPixels
 		}
 		if frames > 1 {
@@ -147,8 +141,12 @@ func processAnimation(data []byte) (*Image, error) {
 }
 
 // Square crops an image to a centred square, used for avatars.
-func Square(data []byte, side int) (*Image, error) {
-	im, err := Process(data)
+func Square(src Source, side int) (*Image, error) {
+	return inTurn(src, MaxBytes, func(data []byte) (*Image, error) { return square(data, side) })
+}
+
+func square(data []byte, side int) (*Image, error) {
+	im, err := process(data)
 	if err != nil {
 		return nil, err
 	}
@@ -170,14 +168,13 @@ func Square(data []byte, side int) (*Image, error) {
 
 // Sticker prepares the image of a reaction: small, with transparency. An
 // animation keeps its size, so a large one is refused.
-func Sticker(data []byte) (*Image, error) {
-	if len(data) > maxStickerBytes {
-		return nil, ErrBytes
-	}
+func Sticker(src Source) (*Image, error) { return inTurn(src, maxStickerBytes, sticker) }
+
+func sticker(data []byte) (*Image, error) {
 	if http.DetectContentType(data) == "image/jpeg" {
 		return nil, ErrType
 	}
-	im, err := Process(data)
+	im, err := process(data)
 	if err != nil {
 		return nil, err
 	}
@@ -209,9 +206,7 @@ func fit(src image.Image, side int) image.Image {
 	} else {
 		w, h = max(1, w*side/h), side
 	}
-	dst := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.CatmullRom.Scale(dst, dst.Bounds(), src, b, draw.Src, nil)
-	return dst
+	return shrink(src, w, h)
 }
 
 func opaque(img image.Image) bool {

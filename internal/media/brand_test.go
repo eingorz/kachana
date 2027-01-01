@@ -24,17 +24,17 @@ func drawing(w, h int, box image.Rectangle, c color.Color) []byte {
 
 func TestBrand(t *testing.T) {
 	bird := drawing(400, 300, image.Rect(100, 50, 200, 250), color.Black)
-	f, err := Brand(bird, true)
+	f, err := Brand(bytes.NewReader(bird), true)
 	if err != nil || f.Width != 100 || f.Height != 200 || f.Mime != "image/png" {
 		t.Errorf("margins stayed: %dx%d %s %v", f.Width, f.Height, f.Mime, err)
 	}
 	// Only partly transparent, so that the crop is not opaque.
 	soft := drawing(60, 60, image.Rect(0, 0, 60, 60), color.NRGBA{0, 0, 0, 128})
-	if _, err := Brand(soft, true); err != nil {
+	if _, err := Brand(bytes.NewReader(soft), true); err != nil {
 		t.Error(err)
 	}
 	photo := jpegWithEXIF(6)
-	f, err = Brand(photo, false)
+	f, err = Brand(bytes.NewReader(photo), false)
 	if err != nil || bytes.Contains(f.Data, []byte("GPS-TAJNA")) || f.Width != 40 {
 		t.Errorf("photo: %d %v", f.Width, err)
 	}
@@ -59,15 +59,15 @@ func TestBrand(t *testing.T) {
 		"cut":            {bird[:len(bird)/2], false, ErrBroken},
 		"huge":           {huge.Bytes(), false, ErrPixels},
 	} {
-		if _, err := Brand(c.data, c.outline); !errors.Is(err, c.want) {
+		if _, err := Brand(bytes.NewReader(c.data), c.outline); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
 		}
-		if _, err := Icons(c.data); !c.outline && !errors.Is(err, c.want) {
+		if _, err := Icons(bytes.NewReader(c.data)); !c.outline && !errors.Is(err, c.want) {
 			t.Errorf("icon from %s: %v, want %v", name, err, c.want)
 		}
 	}
 	// Something after the end of a real image does not survive.
-	f, err = Brand(append(bytes.Clone(bird), "<script>"...), false)
+	f, err = Brand(bytes.NewReader(append(bytes.Clone(bird), "<script>"...)), false)
 	if err != nil || bytes.Contains(f.Data, []byte("<script>")) {
 		t.Errorf("appended data: %v", err)
 	}
@@ -94,7 +94,7 @@ func TestIcons(t *testing.T) {
 			png.Encode(&b, n)
 			c.data = b.Bytes()
 		}
-		files, err := Icons(c.data)
+		files, err := Icons(bytes.NewReader(c.data))
 		if err != nil {
 			t.Fatal(c.name, err)
 		}

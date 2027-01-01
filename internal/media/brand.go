@@ -20,7 +20,7 @@ func picture(data []byte) (img *image.NRGBA, solid bool, err error) {
 	default:
 		return nil, false, ErrType
 	}
-	im, err := Process(data)
+	im, err := process(data)
 	if err != nil {
 		return nil, false, err
 	}
@@ -48,7 +48,11 @@ func picture(data []byte) (img *image.NRGBA, solid bool, err error) {
 
 // Brand prepares a logo or a mascot. Of an outline only the transparency
 // matters, so an opaque image is refused.
-func Brand(data []byte, outline bool) (File, error) {
+func Brand(src Source, outline bool) (File, error) {
+	return inTurn(src, MaxBytes, func(data []byte) (File, error) { return brand(data, outline) })
+}
+
+func brand(data []byte, outline bool) (File, error) {
 	img, solid, err := picture(data)
 	if err != nil {
 		return File{}, err
@@ -67,7 +71,9 @@ var (
 // Icons makes all sizes of the app icon from one image. A drawing with a
 // transparent background gets a black or a light one, whichever it stands out
 // on, and also a badge for the status bar of Android. A picture fills the icon.
-func Icons(data []byte) (map[string]File, error) {
+func Icons(src Source) (map[string]File, error) { return inTurn(src, MaxBytes, icons) }
+
+func icons(data []byte) (map[string]File, error) {
 	img, _, err := picture(data)
 	if err != nil {
 		return nil, err
