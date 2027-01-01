@@ -35,14 +35,16 @@ data directory: kachana.db (SQLite), uploads/, kachana.conf
 - **Look of an instance:** the logo, icon, mascot and CSS are in the database, so they are in backups too. The default mascot is one
   file, `internal/web/static/mascot.svg`.
 - **Migrations** are in `internal/store/migrations` and run at start.
-- **Releases** are plain files: `VERSION`, `SHA256SUMS` and `kachana-linux-amd64` and `-arm64`. `internal/ops/doc.go` describes them.
+- **Releases** are plain files: `VERSION`, `SHA256SUMS` and `kachana-linux-amd64` and `-arm64`. `internal/ops/doc.go` describes them and
+  `scripts/release.sh VERSION DIRECTORY` builds them from the last commit.
 
 ## Tests
 
 ```sh
 go test ./...
 scripts/test-install.sh         # the installer, in disposable Docker containers
-scripts/test-install-real.sh    # installation, backup, update and certificate with the real program
+scripts/test-install-real.sh    # installation, backup, update and certificate with the real program;
+                                # RELEASE=DIRECTORY installs the files of a release
 ```
 
 ## Logo

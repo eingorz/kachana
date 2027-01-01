@@ -40,7 +40,7 @@ content() {
 
 good 'install.sh installs the real Kachana' inst --mode lan --port $PORT $R1
 sed -n 's/^  \(setpriv .*\)/\1/p' /tmp/out >/tmp/start
-same 'version' "$(version)" 1.0.0
+same 'version' "$(version)" "$(cat /media/first)"
 up $health
 ok '/healthz answers without a login'
 code=$(log | sed -n 's/.*\/setup?code=\([A-Za-z0-9_-]*\).*/\1/p' | tail -n 1)

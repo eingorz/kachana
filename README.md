@@ -1,7 +1,12 @@
 <h1><img src="docs/banner.png" alt="Kachana" width="100%"></h1>
 
+[![CI](https://github.com/eingorz/kachana/actions/workflows/ci.yml/badge.svg)](https://github.com/eingorz/kachana/actions/workflows/ci.yml)
+
 Kachana is easy private social media for your friends: an imageboard that runs on your own server and lets people in
 only by invite.
+
+> [!NOTE]
+> This is an early version, 0.1.0.
 
 ![The main page: boards on the left, active threads in the middle, a preview of the selected thread on the right](docs/screens/home.webp)
 

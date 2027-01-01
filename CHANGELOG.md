@@ -1,0 +1,26 @@
+# Changelog
+
+## 0.1.0
+
+First release.
+
+- Private instance for a group of friends, people join by an invite link
+- Boards with a catalog and an archive, `>>quotes`, greentext, replies that appear live
+- Each post under a name or anonymous; only the admin can see who wrote an anonymous post
+- Feed with one thread per screen
+- Photos in JPEG, PNG, WebP and GIF, videos in MP4 and WebM, without location and other metadata
+- Reactions with your own images
+- Can be added to the home screen of a phone, with notifications about replies and mentions
+- Search and commands with `Ctrl K`, control from the keyboard
+- Own name, logo, icon, mascot, colors and CSS for each instance
+- Installer with automatic HTTPS, for a reverse proxy or the local network; backup, restore and update that goes back when
+  it fails
+- Import from BORD
+- English and Czech
+
+Known limits:
+
+- This is an early version.
+- The program runs only on Linux, on amd64 and arm64. The installer supports Debian and Ubuntu.
+- Videos in HEVC (H.265), which some phones record by default, are not accepted. Videos are not converted.
+- Notifications need HTTPS, and on an iPhone also adding Kachana to the home screen first.

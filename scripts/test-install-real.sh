@@ -3,8 +3,11 @@
 # systemd and without, and tries backup, restore, update, a change of the port
 # and tls = auto against Pebble, the test server of Let's Encrypt. The logic of
 # the installer itself is covered by test-install.sh.
-# Usage: scripts/test-install-real.sh [image...]
+# Usage: [RELEASE=DIR] scripts/test-install-real.sh [image...]
+# With RELEASE, the files scripts/release.sh left in DIR are installed first;
+# otherwise a build of what is here. The updates are always built here.
 set -euo pipefail
+release=${RELEASE:+$(realpath "$RELEASE")}
 cd "$(dirname "$0")/.."
 exec 9<"$0" # two runs would clean up each other's containers
 flock -n 9 || { echo "another run is in progress" >&2; exit 1; }
@@ -34,13 +37,19 @@ build() { # build DIR VERSION PACKAGE [LDFLAGS]
 	(cd "$dir" && sha256sum VERSION kachana-linux-* >SHA256SUMS)
 }
 echo building
-build 1.0.0 1.0.0 ./cmd/kachana
+if [ -n "$release" ]; then
+	mkdir -p "$work/rel/1.0.0"
+	cp "$release"/{VERSION,SHA256SUMS,kachana-linux-amd64,kachana-linux-arm64} "$work/rel/1.0.0/"
+else
+	build 1.0.0 1.0.0 ./cmd/kachana
+fi
 build 1.1.0 1.1.0 ./cmd/kachana
 build crash 1.2.0 ./internal/ops/testapp '-X main.broken=crash' # wipes the uploads and dies
 mkdir -p "$work/src/scripts" "$work/media"
 cp install.sh "$work/src/"
 cp -r scripts/installtest "$work/src/scripts/"
 cp internal/video/testdata/*.{mp4,webm} "$work/media/"
+cp "$work/rel/1.0.0/VERSION" "$work/media/first"
 cp internal/push/pwa/icons/icon-512.png "$work/media/icon.png"
 CGO_ENABLED=0 go test -c -o "$work/media/ops.test" ./internal/ops
 
