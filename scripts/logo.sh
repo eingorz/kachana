@@ -4,7 +4,9 @@
 # and the social preview. To change the logo, replace that file and run this.
 #
 # The drawing is an SVG with a viewBox, without a width and a height, and uses
-# currentColor, because the same drawing is also in the top bar of the site.
+# currentColor, because the same drawing is also in the top bar of the site
+# and, large, the default mascot. Its feet stand 2.5 of 64 above the lower edge,
+# which app.css needs to know to put them on the line of the name.
 # The name next to it is docs/name.svg. Needs rsvg-convert and ImageMagick.
 set -eu
 cd "$(dirname "$0")/.."

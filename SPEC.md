@@ -68,7 +68,7 @@ Slogan: *Easy private social media for your friends.*
 - Reakce jsou jen vlastní obrázky instance. Admin je nahraje (PNG, WebP, GIF), pojmenuje, seřadí a může je vyřadit,
   aniž by zmizely staré reakce.
 - Stejnou sadu jde psát do postů jako `:nazev:`.
-- Nová instance dostane malou vlastní výchozí sadu ve stylu maskota: silný obrys, pár barev, žádné žluté obličeje.
+- Nová instance dostane malou vlastní výchozí sadu: silný obrys, pár barev, žádné žluté obličeje.
   Hlava ptáka ve čtyřech náladách, vejce, jednička a pětka červeně a řízek. Obrázky leží v datech instance, prohlížeč nic nenačítá z cizího API.
 - Obrázek se před nahráním ořízne stejně jako profilovka, nebo se vloží celý. Animovaný GIF se ořízne ve všech snímcích,
   animovaný WebP jde vložit jen celý.
@@ -126,9 +126,8 @@ Jazyk rozhraní: čeština a angličtina.
 
 **Název** se vejde i dlouhý: rozdělí se až na tři řádky a zmenší. Šířky znaků jsou v `internal/web/wordmark.go`.
 
-**Maskot:** vedle názvu stojí pták, jako kdysi holka na 4chanu. Finální kresbu dodá majitel, do té doby je tam dočasná.
-Je to jediný soubor `internal/web/static/mascot.*`. SVG nebo PNG s průhledným pozadím se celé obarví podle motivu.
-SVG, které používá `currentColor`, se vloží do stránky a část s `class="accent"` dostane barvu uživatele.
+**Maskot:** vedle názvu stojí jako výchozí logo Kachany, stejné jako v liště a v ikoně appky. Tvar má jediný zdroj,
+`internal/web/static/mark.svg`; vkládá se do stránky a obarví se podle motivu.
 Admin může na své instanci nahrát vlastního maskota (obrys k obarvení, nebo hotový barevný obrázek), nebo ho vypnout.
 
 ### Ctrl K

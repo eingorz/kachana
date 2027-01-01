@@ -52,8 +52,7 @@ func fitWidth(a store.Asset, w, h int) int {
 }
 
 // brandCSS paints outlines in the colour of the text and gives the logo its
-// size; the CSP allows no inline styles. The built-in mascot is an outline too,
-// unless it colours its own parts.
+// size; the CSP allows no inline styles.
 func (s *Server) brandCSS(w http.ResponseWriter, r *http.Request) {
 	st, err := s.store.Settings(r.Context())
 	if err != nil {
@@ -79,8 +78,6 @@ func (s *Server) brandCSS(w http.ResponseWriter, r *http.Request) {
 	}
 	if a := st.Brand.Mascot; a.Outline {
 		mask("mascot", brandURL("mascot", a.Version), "center bottom")
-	} else if !a.Set() && s.mascot != "" {
-		mask("mascot", s.mascot+"?v="+s.version, "center bottom")
 	}
 }
 

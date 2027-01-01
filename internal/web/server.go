@@ -45,9 +45,7 @@ type Server struct {
 	pages     map[string]*template.Template
 	parts     *template.Template // parts.html alone
 	version   string             // hash of the static files, for cache busting
-	mascot    string             // path of the single mascot file, "" when there is none
-	drawing   template.HTML      // the mascot itself, when it colours its own parts
-	mark      template.HTML      // the logo of Kachana for the top bar
+	mark      template.HTML      // the logo of Kachana, also the default mascot
 	setupCode string
 	ready     atomic.Bool // an admin exists
 	logins    *auth.Limiter
@@ -107,16 +105,9 @@ func newServer(st *store.Store, cfg *config.Config, lg *log.Logger, pushClient *
 		if err != nil || d.IsDir() {
 			return err
 		}
-		if strings.HasPrefix(path.Base(p), "mascot.") {
-			s.mascot = "/" + p
-		}
 		b, err := assets.ReadFile(p)
 		h.Write(b)
-		// An SVG that uses currentColor is put into the page, so it can also use
-		// the accent (class="accent"). Any other file is painted as an outline.
-		if s.mascot == "/"+p && path.Ext(p) == ".svg" && bytes.Contains(b, []byte("currentColor")) {
-			s.drawing = template.HTML(b)
-		}
+		// It uses currentColor, so it is put into the page to get the colour of the text.
 		if p == "static/mark.svg" {
 			s.mark = template.HTML(b)
 		}
@@ -553,9 +544,8 @@ type page struct {
 	Error      string
 	Notice     string
 	Version    string
-	Mascot     string
-	Drawing    template.HTML
-	Accent     string // without #
+	Drawing    template.HTML // the default mascot
+	Accent     string        // without #
 	Theme      string
 	ProjectURL string
 	Boards     []store.Board // links in the header
@@ -645,7 +635,7 @@ func (q *request) render(status int, name, title string, data any) error {
 
 // page fills in what every template can use.
 func (q *request) page(title string, data any) page {
-	p := page{request: q, Title: title, Data: data, Version: q.s.version, Mascot: q.s.mascot, Drawing: q.s.drawing, ProjectURL: ProjectURL,
+	p := page{request: q, Title: title, Data: data, Version: q.s.version, Drawing: q.s.mark, ProjectURL: ProjectURL,
 		Accent: q.settings.Accent, Theme: q.settings.Theme}
 	if q.user != nil {
 		if q.user.Accent != "" {

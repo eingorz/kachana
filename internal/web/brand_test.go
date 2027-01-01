@@ -9,6 +9,7 @@ import (
 	"image/color"
 	"image/png"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -257,4 +258,46 @@ func TestCustomCSS(t *testing.T) {
 	admin.must(admin.post("/admin/instance/logo", "use", "colour", "@image", outline()), 303)
 	admin.must(admin.post("/admin/instance", "name", "Rybník", "anon_name", "Kapr", "accent", "#112233", "theme", "dark", "lang", "cs"), 303)
 	contains(t, admin.get("/").body, `<img class="logo" src="/brand/logo`, `alt="Rybník"`)
+}
+
+// The logo in mark.svg is the only drawing of the bird.
+func TestDefaultMascotIsTheLogo(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	admin := e.setup()
+	guest := e.client()
+	mark, err := assets.ReadFile("static/mark.svg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, shape, _ := strings.Cut(string(mark), "<path ")
+	drawn := regexp.MustCompile(`(?s)<div class="mascot drawn"[^>]*>(.*?)</div>`)
+	shows := func(name, body string, n int) {
+		t.Helper()
+		all := drawn.FindAllStringSubmatch(body, -1)
+		if len(all) != n {
+			t.Errorf("%s: %d default mascots, want %d", name, len(all), n)
+		}
+		for _, m := range all {
+			contains(t, m[1], strings.TrimSpace(shape))
+		}
+	}
+	shows("main page", admin.get("/").body, 1)
+	shows("login", guest.get("/login").body, 1)
+	shows("error", admin.get("/neni").body, 1)
+	shows("instance", admin.get("/admin/instance").body, 2) // on black and on white
+	lacks(t, guest.get("/brand.css").body, "tint-mascot")
+	guest.must(guest.get("/static/mascot.svg"), 404)
+
+	admin.must(admin.post("/admin/instance/mascot", "use", "outline", "@image", outline()), 303)
+	shows("own outline", admin.get("/").body, 0)
+	contains(t, admin.get("/").body, `class="mascot tint tint-mascot"`)
+	contains(t, guest.get("/brand.css").body, ".tint-mascot{")
+	admin.must(admin.post("/admin/instance/mascot", "use", "colour", "@image", picture(40, 40)), 303)
+	shows("own picture", admin.get("/").body, 0)
+	contains(t, admin.get("/").body, `<img class="mascot" src="/brand/mascot`)
+	admin.must(admin.post("/admin/instance/mascot", "use", "off"), 303)
+	lacks(t, admin.get("/").body, `class="mascot`)
+	admin.must(admin.post("/admin/instance/mascot", "use", "default"), 303)
+	shows("back to the default", admin.get("/").body, 1)
 }

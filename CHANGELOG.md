@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The logo of Kachana is the default mascot, on the main page and everywhere else; an uploaded or turned off mascot stays
+
 ## 0.2.0
 
 - Administration in one place, with tabs and a single link in the menu; the addresses of its pages stay

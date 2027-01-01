@@ -1,6 +1,6 @@
 {{define "mascot"}}{{if not .Settings.MascotOff}}{{template "mascot-image" .}}{{end}}{{end}}
 
-{{define "mascot-image"}}{{$m := .Settings.Brand.Mascot}}{{if and $m.Set (not $m.Outline)}}<img class="mascot" src="/brand/mascot?v={{$m.Version}}" alt="{{.T "home.mascot"}}" width="{{$m.Width}}" height="{{$m.Height}}">{{else if or $m.Set (and .Mascot (not .Drawing))}}<div class="mascot tint tint-mascot" role="img" aria-label="{{.T "home.mascot"}}"></div>{{else if .Drawing}}<div class="mascot" role="img" aria-label="{{.T "home.mascot"}}">{{.Drawing}}</div>{{end}}{{end}}
+{{define "mascot-image"}}{{$m := .Settings.Brand.Mascot}}{{if and $m.Set (not $m.Outline)}}<img class="mascot" src="/brand/mascot?v={{$m.Version}}" alt="{{.T "home.mascot"}}" width="{{$m.Width}}" height="{{$m.Height}}">{{else if $m.Set}}<div class="mascot tint tint-mascot" role="img" aria-label="{{.T "home.mascot"}}"></div>{{else}}<div class="mascot drawn" role="img" aria-label="{{.T "home.mascot"}}">{{.Drawing}}</div>{{end}}{{end}}
 
 {{define "logo"}}{{with .Settings.Brand.Logo}}{{if .Outline}}<span class="logo tint tint-logo" role="img" aria-label="{{$.Settings.Name}}"></span>{{else}}<img class="logo" src="/brand/logo?v={{.Version}}" alt="{{$.Settings.Name}}" width="{{.Width}}" height="{{.Height}}">{{end}}{{end}}{{end}}
 

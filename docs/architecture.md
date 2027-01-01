@@ -42,8 +42,8 @@ data directory: kachana.db (SQLite), uploads/, kachana.conf
   removed; the browser makes the preview while uploading.
   Crops of avatars and reactions are chosen in `static/crop.js`; the browser sends the original and five numbers, `internal/media/crop.go`
   checks them and does the cropping. Animated WebP has no encoder in Go, so its frames are decoded as a check and copied.
-- **Look of an instance:** the logo, icon, mascot and CSS are in the database, so they are in backups too. The default mascot is one
-  file, `internal/web/static/mascot.svg`.
+- **Look of an instance:** the logo, icon, mascot and CSS are in the database, so they are in backups too. The default mascot is the
+  logo of Kachana.
 - **Migrations** are in `internal/store/migrations` and run at start.
 - **Releases** are plain files: `VERSION`, `SHA256SUMS` and `kachana-linux-amd64` and `-arm64`. `internal/ops/doc.go` describes them and
   `scripts/release.sh VERSION DIRECTORY` builds them from the last commit.
@@ -63,8 +63,8 @@ The logo is one file, `internal/web/static/mark.svg`. To change it, replace the 
 `rsvg-convert` and ImageMagick). It draws the icon of the browser tab, all icons of the app, `docs/logo.svg`, `docs/banner.png`
 and `docs/social-preview.png`. The drawing needs a `viewBox`, no `width` and `height`, and `currentColor` as its color.
 
-The top bar shows the logo only in an instance that has the default name and no logo or icon of its own. The bird on the main page is the
-mascot, a file of its own.
+The top bar shows the logo only in an instance that has the default name and no logo or icon of its own. The same drawing is the default
+mascot, large on the main page, until the admin uploads another one or turns it off.
 
 ## Licences of dependencies
 
