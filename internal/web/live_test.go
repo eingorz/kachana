@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"regexp"
 	"strings"
 	"testing"
@@ -304,4 +306,78 @@ func TestLiveHidesAnonymousAuthor(t *testing.T) {
 	}
 	contains(t, a["sef"], `href="/u/alice"`)
 	contains(t, b["sef"], `href="/u/bob"`)
+}
+
+// What changes nothing wakes nobody up, and of a long thread only what changed
+// is rendered.
+func TestLiveDoesNotRepeatItself(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	admin := e.setup()
+	admin.board("b", "10")
+	a := admin.member("alice", store.RoleUser)
+	op := a.thread("b", "body", "thread")
+	first := a.reply(op, "body", "první")
+	rev := a.rev(op)
+	a.must(a.post("/p/"+first+"/react", "remove", "1"), 303)
+	admin.must(admin.post("/t/"+op+"/lock", "locked", "0"), 303)
+	admin.must(admin.post("/t/999/lock", "locked", "1"), 404)
+	if now := a.rev(op); now != rev {
+		t.Errorf("rev %s became %s without a change", rev, now)
+	}
+	a.must(a.post("/p/"+first+"/react", "add", "1"), 303)
+	rev = a.rev(op)
+	a.must(a.post("/p/"+first+"/react", "add", "1"), 303)
+	if now := a.rev(op); now != rev {
+		t.Error("the same reaction twice counts as a change")
+	}
+
+	ids := []int64{}
+	for range 1500 {
+		id, err := e.st.CreateReply(t.Context(), atoi(t, op), store.NewPost{UserID: e.userID("alice"), Body: ">>" + first + " text"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	r := httptest.NewRequest("GET", "/", nil)
+	u, _ := url.Parse(e.srv.URL)
+	for _, c := range a.http.Jar.Cookies(u) {
+		r.AddCookie(c)
+	}
+	q := &request{Request: r, s: e.app}
+	if err := q.authenticate(); err != nil {
+		t.Fatal(err)
+	}
+	var shown liveShown
+	if _, up, err := q.liveState(atoi(t, op), &shown, 0); err != nil || len(up.Posts) != 1502 {
+		t.Fatal(len(up.Posts), err)
+	}
+	// A post rendered again would not match this any more.
+	for _, id := range ids {
+		p := shown.posts[id]
+		p.html = [32]byte{1}
+		shown.posts[id] = p
+	}
+	last := fmt.Sprint(ids[len(ids)-1])
+	a.must(a.post("/p/"+last+"/react", "add", "1"), 303)
+	if _, up, err := q.liveState(atoi(t, op), &shown, 0); err != nil || len(up.Posts) != 1 || fmt.Sprint(up.Posts[0].ID) != last {
+		t.Errorf("%d posts rendered, %v", len(up.Posts), err)
+	}
+
+	// Quick changes of a long thread arrive together.
+	s := a.watch(op)
+	for i := range 40 {
+		a.must(a.post("/p/"+last+"/react", []string{"remove", "add"}[i%2], "1"), 303)
+	}
+	final, events := a.rev(op), 0
+	for {
+		events++
+		if ev := s.next(); ev.id == final {
+			break
+		}
+	}
+	if events > 20 {
+		t.Errorf("%d updates for 40 quick changes", events)
+	}
 }

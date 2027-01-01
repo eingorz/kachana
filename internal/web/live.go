@@ -18,7 +18,13 @@ const (
 	// session expires. It keeps proxies from closing a quiet connection too.
 	liveBeat       = 20 * time.Second
 	liveWrite      = 15 * time.Second // for a client that stopped reading
-	streamsPerUser = 20
+	streamsPerUser = 6                // a browser is connected only from its visible tab
+
+	// After an update a stream rests for some multiple of the time the update
+	// took. In an ordinary thread nobody can tell, in one with thousands of
+	// posts several changes come together.
+	liveRest    = 20
+	liveRestMax = 3 * time.Second
 )
 
 // hub wakes open streams after something changed. It carries no content: each
@@ -112,11 +118,13 @@ func (s *Server) liveThread(q *request) error {
 	}
 	defer s.live.leave(wake)
 
-	known := map[int64][32]byte{} // what the browser shows
-	prev, up, err := q.liveState(id, known)
+	var shown liveShown
+	started := time.Now()
+	prev, up, err := q.liveState(id, &shown, have)
 	if err != nil {
 		return err
 	}
+	rest := time.Now().Add(min(liveRest*time.Since(started), liveRestMax))
 
 	out := http.NewResponseController(q.w)
 	send := func(text string) error {
@@ -151,6 +159,8 @@ func (s *Server) liveThread(q *request) error {
 
 	beat := time.NewTicker(liveBeat)
 	defer beat.Stop()
+	later := time.NewTimer(time.Hour) // the end of a rest
+	defer later.Stop()
 	for err == nil {
 		quiet := false
 		select {
@@ -161,7 +171,9 @@ func (s *Server) liveThread(q *request) error {
 		case <-beat.C:
 			quiet = true
 		case <-wake:
+		case <-later.C:
 		}
+		// Even while it rests, a stream ends at once with the login.
 		if err = q.authenticate(); err != nil {
 			break
 		}
@@ -171,9 +183,15 @@ func (s *Server) liveThread(q *request) error {
 		}
 		var rev int64
 		if rev, err = s.store.ThreadRev(q.Context(), id); err == nil && rev != prev {
-			if prev, up, err = q.liveState(id, known); err == nil {
+			if wait := time.Until(rest); wait > 0 {
+				later.Reset(wait)
+				continue
+			}
+			started := time.Now()
+			if prev, up, err = q.liveState(id, &shown, prev); err == nil {
 				err = event(up)
 			}
+			rest = time.Now().Add(min(liveRest*time.Since(started), liveRestMax))
 		} else if err == nil && quiet {
 			err = send(": beat\n\n")
 		}
@@ -189,16 +207,53 @@ func (s *Server) liveThread(q *request) error {
 	return nil
 }
 
-// liveState renders the thread the way the page does and returns the posts
-// that differ from known, which it updates.
-func (q *request) liveState(id int64, known map[int64][32]byte) (int64, liveUpdate, error) {
+// liveShown is what the browser of one stream shows.
+type liveShown struct {
+	page    string // what all posts have in common
+	posts   map[int64]shownPost
+	pics    [32]byte
+	gallery string
+}
+
+type shownPost struct {
+	print [32]byte // of the view, to skip rendering
+	html  [32]byte // zero until the post is rendered
+}
+
+// liveState finds out what differs from shown, which it updates, and renders
+// only that, the way the page does. When the browser already has the current
+// state, have, there is nothing to render.
+func (q *request) liveState(id int64, shown *liveShown, have int64) (int64, liveUpdate, error) {
 	v, _, err := q.loadThread(id)
 	if err != nil {
 		return 0, liveUpdate{}, err
 	}
 	u := liveUpdate{Rev: v.Rev, IDs: []int64{}, Posts: []livePost{}}
-	seen := map[int64]bool{}
+	first := shown.posts == nil
+	skip := first && v.Rev == have
+	page := fmt.Sprintf("%q %q %q %v %v %q", q.lang, q.csrf, q.settings.AnonName, q.user.ID, q.user.Role, v.OP.refs.emotes)
+	if page != shown.page {
+		shown.page = page
+		for n, p := range shown.posts {
+			p.print = [32]byte{}
+			shown.posts[n] = p
+		}
+	}
+	now := make(map[int64]shownPost, 1+len(v.Posts))
+	pics := sha256.New()
 	for _, p := range append([]postView{v.OP}, v.Posts...) {
+		u.IDs = append(u.IDs, p.ID)
+		was, known := shown.posts[p.ID]
+		if !p.IsOP && p.File != nil {
+			fmt.Fprintf(pics, "%d %+v\n", p.ID, *p.File)
+		}
+		is := shownPost{print: p.print()}
+		// The first post carries parts of the thread, so it is always rendered.
+		if !p.IsOP && (skip || known && is.print == was.print) {
+			is.html = was.html
+			now[p.ID] = is
+			continue
+		}
 		name, view := "post", any(p)
 		if p.IsOP {
 			name, view = "op", v
@@ -207,22 +262,20 @@ func (q *request) liveState(id int64, known map[int64][32]byte) (int64, liveUpda
 		if err != nil {
 			return 0, u, err
 		}
-		seen[p.ID] = true
-		u.IDs = append(u.IDs, p.ID)
-		if sum := sha256.Sum256([]byte(html)); known[p.ID] != sum {
-			known[p.ID] = sum
+		if is.html = sha256.Sum256([]byte(html)); is.html != was.html {
 			u.Posts = append(u.Posts, livePost{p.ID, html})
 		}
+		now[p.ID] = is
 	}
-	for n := range known {
-		if !seen[n] {
-			delete(known, n)
+	shown.posts = now
+	if sum := [32]byte(pics.Sum(nil)); !skip && (shown.gallery == "" || sum != shown.pics) {
+		if shown.gallery, err = q.part("gallery", v); err != nil {
+			return 0, u, err
 		}
+		shown.pics = sum
 	}
+	u.Gallery = shown.gallery
 	if u.Status, err = q.part("thread-status", v); err != nil {
-		return 0, u, err
-	}
-	if u.Gallery, err = q.part("gallery", v); err != nil {
 		return 0, u, err
 	}
 	u.Closed, err = q.part("thread-closed", v)

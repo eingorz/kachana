@@ -233,19 +233,24 @@ func (s *Store) React(ctx context.Context, post, user, reaction int64, on bool) 
 		if err := tx.QueryRowContext(ctx, "SELECT thread_id FROM posts WHERE id = ? AND deleted = 0", post).Scan(&thread); err != nil {
 			return notFound(err)
 		}
-		if err := touch(ctx, tx, thread); err != nil {
-			return err
+		// Open pages look again only when something is different.
+		changed := func(res sql.Result, err error) error {
+			if err != nil {
+				return err
+			}
+			if n, err := res.RowsAffected(); err != nil || n == 0 {
+				return err
+			}
+			return touch(ctx, tx, thread)
 		}
 		if !on {
-			_, err := tx.ExecContext(ctx, "DELETE FROM post_reactions WHERE post_id = ? AND user_id = ? AND reaction_id = ?", post, user, reaction)
-			return err
+			return changed(tx.ExecContext(ctx, "DELETE FROM post_reactions WHERE post_id = ? AND user_id = ? AND reaction_id = ?", post, user, reaction))
 		}
 		var n int
 		if err := tx.QueryRowContext(ctx, "SELECT 1 FROM reactions WHERE id = ? AND retired = 0", reaction).Scan(&n); err != nil {
 			return notFound(err)
 		}
-		_, err := tx.ExecContext(ctx, "INSERT INTO post_reactions (post_id, user_id, reaction_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", post, user, reaction)
-		return err
+		return changed(tx.ExecContext(ctx, "INSERT INTO post_reactions (post_id, user_id, reaction_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", post, user, reaction))
 	})
 }
 

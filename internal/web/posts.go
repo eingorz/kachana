@@ -1,7 +1,9 @@
 package web
 
 import (
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"html/template"
 	"net/http"
 	"strconv"
@@ -34,8 +36,6 @@ type postView struct {
 	Role       store.Role
 	AnonNumber int
 	RealName   string
-	HTML       template.HTML
-	Excerpt    string
 	File       *store.File
 	CreatedAt  time.Time
 	Deleted    bool
@@ -45,6 +45,34 @@ type postView struct {
 	CanReply   bool
 	Backlinks  []int64
 	Reactions  []store.ReactionCount
+
+	// The text is rendered only when a template asks for it.
+	body string
+	refs known
+}
+
+func (v postView) HTML() template.HTML {
+	return markup.Resolver{Quote: v.refs.quote, User: v.refs.user, Emote: v.refs.emote}.Render(v.body)
+}
+
+func (v postView) Excerpt() string { return markup.Excerpt(v.body, 160) }
+
+// print is the same as long as the post looks the same, without rendering it:
+// everything in the view and all that the text refers to.
+func (v postView) print() [32]byte {
+	h := sha256.New()
+	if v.File != nil {
+		fmt.Fprintf(h, "%+v\n", *v.File)
+	}
+	for _, id := range markup.Refs(v.body) {
+		fmt.Fprintf(h, "%+v\n", v.refs.quote(id))
+	}
+	for _, name := range markup.Mentions(v.body) {
+		fmt.Fprintf(h, "%q\n", v.refs.user(name))
+	}
+	v.File, v.refs = nil, known{}
+	fmt.Fprintf(h, "%+v", v)
+	return [32]byte(h.Sum(nil))
 }
 
 type threadView struct {
@@ -113,7 +141,7 @@ func (k known) emote(name string) string {
 func viewPost(viewer *store.User, p store.Post, k known) postView {
 	v := postView{
 		ID: p.ID, ThreadID: p.ThreadID, AnonNumber: p.AnonNumber, File: p.File, CreatedAt: p.CreatedAt,
-		Deleted: p.Deleted, Reactions: k.counts[p.ID], IsOP: p.ID == p.ThreadID, Excerpt: markup.Excerpt(p.Body, 160),
+		Deleted: p.Deleted, Reactions: k.counts[p.ID], IsOP: p.ID == p.ThreadID, body: p.Body, refs: k,
 	}
 	if p.AnonNumber == 0 {
 		v.Name, v.AvatarKey, v.Role = p.UserName, p.AvatarKey, p.Role
@@ -122,7 +150,6 @@ func viewPost(viewer *store.User, p store.Post, k known) postView {
 	}
 	v.Mine = p.UserID != 0 && p.UserID == viewer.ID
 	v.CanDelete = !p.Deleted && (v.Mine || viewer.IsMod())
-	v.HTML = markup.Resolver{Quote: k.quote, User: k.user, Emote: k.emote}.Render(p.Body)
 	return v
 }
 

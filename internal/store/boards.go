@@ -446,7 +446,7 @@ func anonNumber(ctx context.Context, tx *sql.Tx, thread, user int64) (n int64, e
 }
 
 func (s *Store) SetLocked(ctx context.Context, thread int64, locked bool) error {
-	return must(s.db.ExecContext(ctx, "UPDATE threads SET locked = ?, rev = rev + 1 WHERE id = ?", locked, thread))
+	return must(s.db.ExecContext(ctx, "UPDATE threads SET rev = rev + (locked <> ?1), locked = ?1 WHERE id = ?2", locked, thread))
 }
 
 // DeleteThread removes a thread with all its posts and files.
