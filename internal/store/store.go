@@ -9,9 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -263,17 +265,32 @@ func (s *Store) Settings(ctx context.Context) (Settings, error) {
 	return st, err
 }
 
-func saveSettings(ctx context.Context, tx *sql.Tx, st Settings) error {
-	for k, v := range st.fields() {
-		if _, err := tx.ExecContext(ctx, "UPDATE settings SET value = ? WHERE key = ?", *v, k); err != nil {
-			return err
+// saveSettings returns the keys whose value is different now.
+func saveSettings(ctx context.Context, tx *sql.Tx, st Settings) (changed []string, err error) {
+	f := st.fields()
+	for _, k := range slices.Sorted(maps.Keys(f)) {
+		res, err := tx.ExecContext(ctx, "UPDATE settings SET value = ?1 WHERE key = ?2 AND value <> ?1", *f[k], k)
+		if err != nil {
+			return nil, err
+		}
+		if n, err := res.RowsAffected(); err != nil {
+			return nil, err
+		} else if n > 0 {
+			changed = append(changed, k)
 		}
 	}
-	return nil
+	return changed, nil
 }
 
 func (s *Store) SaveSettings(ctx context.Context, st Settings) error {
-	return s.tx(ctx, func(tx *sql.Tx) error { return saveSettings(ctx, tx, st) })
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		changed, err := saveSettings(ctx, tx, st)
+		if err != nil || len(changed) == 0 {
+			return err
+		}
+		// Only what was changed; the rules alone can be long.
+		return s.record(ctx, tx, ActInstanceEdit, "", strings.Join(changed, " "), time.Time{})
+	})
 }
 
 // MarkDemo records that the instance holds sample data; IsDemo reads it back.

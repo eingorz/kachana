@@ -80,15 +80,33 @@ func (s *Store) Board(ctx context.Context, slug string) (Board, error) {
 
 // SaveCategory creates the category when its ID is 0.
 func (s *Store) SaveCategory(ctx context.Context, c Category) (int64, error) {
-	if c.ID == 0 {
-		res, err := s.db.ExecContext(ctx, "INSERT INTO categories (name, position) VALUES (?, ?)", c.Name, c.Position)
-		if err != nil {
-			return 0, err
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		if c.ID == 0 {
+			res, err := tx.ExecContext(ctx, "INSERT INTO categories (name, position) VALUES (?, ?)", c.Name, c.Position)
+			if err != nil {
+				return err
+			}
+			if c.ID, err = res.LastInsertId(); err != nil {
+				return err
+			}
+			return s.record(ctx, tx, ActCategoryNew, c.Name, "", time.Time{})
 		}
-		return res.LastInsertId()
-	}
-	return c.ID, must(s.db.ExecContext(ctx, "UPDATE categories SET name = ?, position = ? WHERE id = ?", c.Name, c.Position, c.ID))
+		var was Category
+		if err := tx.QueryRowContext(ctx, "SELECT name, position FROM categories WHERE id = ?", c.ID).Scan(&was.Name, &was.Position); err != nil {
+			return notFound(err)
+		}
+		if was.Name == c.Name && was.Position == c.Position {
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE categories SET name = ?, position = ? WHERE id = ?", c.Name, c.Position, c.ID); err != nil {
+			return err
+		}
+		return s.record(ctx, tx, ActCategoryEdit, c.Name, renamed(was.Name, c.Name), time.Time{})
+	})
+	return c.ID, err
 }
+
+func slashed(slug string) string { return "/" + slug + "/" }
 
 // SaveBoard creates the board when its ID is 0.
 func (s *Store) SaveBoard(ctx context.Context, b Board) error {
@@ -104,19 +122,32 @@ func (s *Store) SaveBoard(ctx context.Context, b Board) error {
 			return notFound(err)
 		}
 		if b.ID == 0 {
-			_, err := tx.ExecContext(ctx, `INSERT INTO boards (slug, name, description, category_id, position, thread_limit)
-				VALUES (?, ?, ?, ?, ?, ?)`, b.Slug, b.Name, b.Description, b.CategoryID, b.Position, b.ThreadLimit)
+			if _, err := tx.ExecContext(ctx, `INSERT INTO boards (slug, name, description, category_id, position, thread_limit)
+				VALUES (?, ?, ?, ?, ?, ?)`, b.Slug, b.Name, b.Description, b.CategoryID, b.Position, b.ThreadLimit); err != nil {
+				return err
+			}
+			return s.record(ctx, tx, ActBoardNew, slashed(b.Slug), "", time.Time{})
+		}
+		was, err := scanBoard(tx.QueryRowContext(ctx, boardSelect+"WHERE b.id = ?", b.ID))
+		if err != nil {
 			return err
 		}
 		if err := must(tx.ExecContext(ctx, `UPDATE boards SET slug = ?, name = ?, description = ?, category_id = ?, position = ?,
 			thread_limit = ? WHERE id = ?`, b.Slug, b.Name, b.Description, b.CategoryID, b.Position, b.ThreadLimit, b.ID)); err != nil {
 			return err
 		}
-		return s.archiveOverflow(ctx, tx, b.ID)
+		if err := s.archiveOverflow(ctx, tx, b.ID); err != nil {
+			return err
+		}
+		if b.Threads = was.Threads; b == was {
+			return nil
+		}
+		return s.record(ctx, tx, ActBoardEdit, slashed(b.Slug), renamed(slashed(was.Slug), slashed(b.Slug)), time.Time{})
 	})
 }
 
-func (s *Store) deleteEmpty(ctx context.Context, table, child, column string, id int64) error {
+// deleteEmpty takes an SQL expression for the name in the log.
+func (s *Store) deleteEmpty(ctx context.Context, a Action, table, name, child, column string, id int64) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		var n int
 		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM "+child+" WHERE "+column+" = ?", id).Scan(&n); err != nil {
@@ -125,16 +156,20 @@ func (s *Store) deleteEmpty(ctx context.Context, table, child, column string, id
 		if n > 0 {
 			return ErrNotEmpty
 		}
-		return must(tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE id = ?", id))
+		var about string
+		if err := tx.QueryRowContext(ctx, "DELETE FROM "+table+" WHERE id = ? RETURNING "+name, id).Scan(&about); err != nil {
+			return notFound(err)
+		}
+		return s.record(ctx, tx, a, about, "", time.Time{})
 	})
 }
 
 func (s *Store) DeleteBoard(ctx context.Context, id int64) error {
-	return s.deleteEmpty(ctx, "boards", "threads", "board_id", id)
+	return s.deleteEmpty(ctx, ActBoardDelete, "boards", "'/' || slug || '/'", "threads", "board_id", id)
 }
 
 func (s *Store) DeleteCategory(ctx context.Context, id int64) error {
-	return s.deleteEmpty(ctx, "categories", "boards", "category_id", id)
+	return s.deleteEmpty(ctx, ActCategoryDelete, "categories", "name", "boards", "category_id", id)
 }
 
 // archiveOverflow moves the least recently bumped threads to the archive.
@@ -446,13 +481,41 @@ func anonNumber(ctx context.Context, tx *sql.Tx, thread, user int64) (n int64, e
 }
 
 func (s *Store) SetLocked(ctx context.Context, thread int64, locked bool) error {
-	return must(s.db.ExecContext(ctx, "UPDATE threads SET rev = rev + (locked <> ?1), locked = ?1 WHERE id = ?2", locked, thread))
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		var was bool
+		if err := tx.QueryRowContext(ctx, "SELECT locked FROM threads WHERE id = ?", thread).Scan(&was); err != nil || was == locked {
+			return notFound(err)
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE threads SET rev = rev + 1, locked = ? WHERE id = ?", locked, thread); err != nil {
+			return err
+		}
+		if locked {
+			return s.recordThread(ctx, tx, ActThreadLock, thread, thread)
+		}
+		return s.recordThread(ctx, tx, ActThreadUnlock, thread, thread)
+	})
+}
+
+// recordThread is record about a post or a whole thread. It says nothing of
+// authors: a deleted post must not leave its anonymous author behind.
+func (s *Store) recordThread(ctx context.Context, tx *sql.Tx, a Action, thread, post int64) error {
+	var slug string
+	if err := tx.QueryRowContext(ctx, "SELECT b.slug FROM threads t JOIN boards b ON b.id = t.board_id WHERE t.id = ?", thread).Scan(&slug); err != nil {
+		return notFound(err)
+	}
+	return s.record(ctx, tx, a, number(post), slashed(slug), time.Time{})
 }
 
 // DeleteThread removes a thread with all its posts and files.
 func (s *Store) DeleteThread(ctx context.Context, id int64) error {
 	var keys []string
 	err := s.tx(ctx, func(tx *sql.Tx) (err error) {
+		if err := s.recordThread(ctx, tx, ActThreadDelete, id, id); err != nil {
+			return err
+		}
+		if err := s.dropReports(ctx, tx, "IN (SELECT id FROM posts WHERE thread_id = ?)", id); err != nil {
+			return err
+		}
 		if keys, err = deleteFileRows(ctx, tx, "id IN (SELECT file_id FROM posts WHERE thread_id = ?)", id); err != nil {
 			return err
 		}
@@ -470,11 +533,22 @@ func (s *Store) DeleteThread(ctx context.Context, id int64) error {
 func (s *Store) DeletePost(ctx context.Context, id int64) (gone bool, err error) {
 	var keys []string
 	err = s.tx(ctx, func(tx *sql.Tx) (err error) {
-		var thread int64
+		var thread, author int64
 		var replies int
-		if err := tx.QueryRowContext(ctx, `SELECT thread_id, (SELECT count(*) - 1 FROM posts x WHERE x.thread_id = p.thread_id)
-			FROM posts p WHERE id = ?`, id).Scan(&thread, &replies); err != nil {
+		var reported bool
+		if err := tx.QueryRowContext(ctx, `SELECT thread_id, coalesce(user_id, 0), (SELECT count(*) - 1 FROM posts x WHERE x.thread_id = p.thread_id),
+			EXISTS (SELECT 1 FROM reports r WHERE r.post_id = p.id AND r.closed_at IS NULL) FROM posts p WHERE id = ?`, id).Scan(&thread, &author, &replies, &reported); err != nil {
 			return notFound(err)
+		}
+		// Deleting one's own post is nobody else's business, unless a moderator
+		// gets rid of a report that way.
+		if by := actor(ctx); by != nil && (by.ID != author || reported && by.IsMod()) {
+			if err := s.recordThread(ctx, tx, ActPostDelete, thread, id); err != nil {
+				return err
+			}
+		}
+		if err := s.dropReports(ctx, tx, "= ?", id); err != nil {
+			return err
 		}
 		if keys, err = deleteFileRows(ctx, tx, "id = (SELECT file_id FROM posts WHERE id = ?)", id); err != nil {
 			return err

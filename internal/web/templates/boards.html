@@ -1,5 +1,5 @@
 {{define "content"}}{{$p := .}}<div class="narrow wide">
-<h1>{{.T "boards.title"}}</h1>
+{{template "manage" .}}
 {{template "error" .}}
 {{range $cat := .Data}}<section class="manage">
 <div class="inline"><form class="inline grow" method="post" action="/admin/categories">{{template "csrf" $p}}<input type="hidden" name="id" value="{{.ID}}">

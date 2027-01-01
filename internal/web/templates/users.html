@@ -1,5 +1,5 @@
 {{define "content"}}{{$p := .}}<div class="narrow wide">
-<h1>{{.T "users.title"}}</h1>
+{{template "manage" .}}
 {{template "error" .}}
 {{if .Data.Link}}<div class="notice"><p>{{.T "users.password_link" .Data.LinkFor}}</p><div class="copy"><input readonly value="{{.Data.Link}}" aria-label="{{.T "users.new_password_link"}}"><button type="button" class="small" data-copy data-done="{{.T "action.copied"}}">{{.T "action.copy"}}</button></div></div>{{end}}
 <ul class="list users">{{range .Data.Users}}<li>

@@ -452,6 +452,9 @@ func TestAnonymousAuthorIsHidden(t *testing.T) {
 		// Only the count of reactions may show, not that the author is in it.
 		author.must(author.post("/p/"+w.reply+"/react", "add", "1"), 303)
 		w.viewer.must(w.viewer.post("/p/"+w.reply+"/react", "add", "1"), 303)
+		// One of these is a report of one's own post in one of the worlds.
+		w.alice.must(w.alice.post("/p/"+w.reply+"/report", "reason", "první"), 303)
+		w.bob.must(w.bob.post("/p/"+w.first+"/report", "reason", "druhý"), 303)
 		author.must(author.post("/p/"+w.first+"/react", "add", "2"), 303)
 		return w
 	}
@@ -478,8 +481,8 @@ func TestAnonymousAuthorIsHidden(t *testing.T) {
 	paths := []string{"/", "/b/b", "/b/b/catalog", "/b/b/archive", "/u/alice", "/u/bob", "/u/divak", "/rules",
 		"/t/" + wa.first, "/t/" + wa.second, "/p/" + wa.first + "/preview", "/p/" + wa.reply + "/preview", "/p/" + wa.reply,
 		"/p/" + wa.reply + "/react", "/p/" + wa.first + "/react", "/new?board=b", "/search", "/search?q=anonymni", "/search?q=alice", "/search?q=bob",
-		"/feed", "/feed/more", "/p/" + wa.reply + "/reply"}
-	modPaths := append([]string{"/mod/users", "/mod/invites"}, paths...)
+		"/feed", "/feed/more", "/p/" + wa.reply + "/reply", "/p/" + wa.reply + "/report"}
+	modPaths := append([]string{"/mod/users", "/mod/invites", "/mod", "/mod/reports"}, paths...)
 	for _, role := range []struct {
 		name  string
 		a, b  *client

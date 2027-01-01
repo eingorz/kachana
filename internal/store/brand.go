@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/eingorz/kachana/internal/media"
 )
@@ -68,6 +70,12 @@ func (s *Store) SetBrand(ctx context.Context, kind string, files map[string]medi
 		if kind == BrandIcon {
 			old = "name NOT IN ('logo', 'mascot', 'css') AND ? <> ''"
 		}
+		var was, version string
+		var wasOutline bool
+		err := tx.QueryRowContext(ctx, "SELECT version, outline FROM brand WHERE "+old+" LIMIT 1", kind).Scan(&was, &wasOutline)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM brand WHERE "+old, kind); err != nil {
 			return err
 		}
@@ -76,14 +84,19 @@ func (s *Store) SetBrand(ctx context.Context, kind string, files map[string]medi
 		for _, name := range slices.Sorted(maps.Keys(files)) {
 			hash.Write(files[name].Data)
 		}
-		version := hex.EncodeToString(hash.Sum(nil)[:6])
+		if len(files) > 0 {
+			version = hex.EncodeToString(hash.Sum(nil)[:6])
+		}
 		for name, f := range files {
 			if _, err := tx.ExecContext(ctx, "INSERT INTO brand (name, version, mime, width, height, outline, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
 				name, version, f.Mime, f.Width, f.Height, outline, f.Data); err != nil {
 				return err
 			}
 		}
-		return nil
+		if was == version && wasOutline == (outline && version != "") {
+			return nil
+		}
+		return s.record(ctx, tx, map[string]Action{BrandLogo: ActBrandLogo, BrandMascot: ActBrandMascot, BrandIcon: ActBrandIcon, BrandCSS: ActBrandCSS}[kind], "", "", time.Time{})
 	})
 }
 
@@ -93,30 +106,38 @@ func (s *Store) BrandFile(ctx context.Context, name string) (data []byte, mime, 
 	return
 }
 
-func (s *Store) setFlag(ctx context.Context, key, value string) error {
-	_, err := s.db.ExecContext(ctx, "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", key, value)
-	return err
-}
-
-func off(v bool) string {
+// turnOff keeps a switch in the settings and logs when it moves.
+func (s *Store) turnOff(ctx context.Context, key string, v bool, on, off Action) error {
+	value, act := "", on
 	if v {
-		return "1"
+		value, act = "1", off
 	}
-	return ""
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		var was string
+		err := tx.QueryRowContext(ctx, "SELECT value FROM settings WHERE key = ?", key).Scan(&was)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) || was == value {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", key, value); err != nil {
+			return err
+		}
+		return s.record(ctx, tx, act, "", "", time.Time{})
+	})
 }
 
 func (s *Store) SetMascotOff(ctx context.Context, v bool) error {
-	return s.setFlag(ctx, "mascot_off", off(v))
+	return s.turnOff(ctx, "mascot_off", v, ActMascotOn, ActMascotOff)
 }
 
 // SetCSSOff turns the uploaded stylesheet off without deleting it.
 func (s *Store) SetCSSOff(ctx context.Context, v bool) error {
-	return s.setFlag(ctx, "css_off", off(v))
+	return s.turnOff(ctx, "css_off", v, ActCSSOn, ActCSSOff)
 }
 
 // SetSetup remembers the step of the first setup to continue with; "" ends it.
 func (s *Store) SetSetup(ctx context.Context, step string) error {
-	return s.setFlag(ctx, "setup", step)
+	_, err := s.db.ExecContext(ctx, "INSERT OR REPLACE INTO settings (key, value) VALUES ('setup', ?)", step)
+	return err
 }
 
 // AddBoards creates categories with their boards, all or nothing.
@@ -131,6 +152,9 @@ func (s *Store) AddBoards(ctx context.Context, cats []Category) error {
 			if err != nil {
 				return err
 			}
+			if err := s.record(ctx, tx, ActCategoryNew, c.Name, "", time.Time{}); err != nil {
+				return err
+			}
 			for j, b := range c.Boards {
 				res, err := tx.ExecContext(ctx, `INSERT INTO boards (slug, name, description, category_id, position, thread_limit)
 					VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (slug) DO NOTHING`, b.Slug, b.Name, b.Description, id, j, b.ThreadLimit)
@@ -139,6 +163,9 @@ func (s *Store) AddBoards(ctx context.Context, cats []Category) error {
 				}
 				if n, err := res.RowsAffected(); err != nil || n == 0 {
 					return ErrNameTaken
+				}
+				if err := s.record(ctx, tx, ActBoardNew, slashed(b.Slug), "", time.Time{}); err != nil {
+					return err
 				}
 			}
 		}

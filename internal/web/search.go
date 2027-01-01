@@ -73,14 +73,15 @@ func (q *request) commands(board string) []command {
 		{Label: q.T("nav.boards"), Href: "/"},
 		{Label: q.T("nav.rules"), Href: "/rules"},
 	}
-	if q.user.IsMod() {
-		out = append(out, command{Label: q.T("nav.invites"), Note: q.T("palette.manage"), Href: "/mod/invites"},
-			command{Label: q.T("nav.users"), Note: q.T("palette.manage"), Href: "/mod/users"})
-	}
-	if q.user.IsAdmin() {
-		out = append(out, command{Label: q.T("nav.manage_boards"), Note: q.T("palette.manage"), Href: "/admin/boards"},
-			command{Label: q.T("nav.reactions"), Note: q.T("palette.manage"), Href: "/admin/reactions"},
-			command{Label: q.T("nav.instance"), Note: q.T("palette.manage"), Href: "/admin/instance"})
+	for _, sec := range q.Sections() {
+		label := q.T(sec.Key + ".title")
+		switch sec.Key {
+		case "overview":
+			label = q.T("nav.manage")
+		case "boards":
+			label = q.T("nav.manage_boards")
+		}
+		out = append(out, command{Label: label, Note: q.T("palette.manage"), Href: sec.Href})
 	}
 	return out
 }

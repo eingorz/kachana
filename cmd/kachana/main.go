@@ -202,6 +202,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	}
 	defer app.Close()
 	app.ImportCommand = importCommand(cfg)
+	app.Release = version
+	app.LastBackup = func() (time.Time, int64, error) { return ops.LastBackup(cfg.DataDir) }
 	health := ops.HealthHandler(version, st.Ping)
 	mux := http.NewServeMux()
 	mux.Handle("GET "+ops.HealthPath, health)

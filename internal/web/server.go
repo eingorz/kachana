@@ -54,6 +54,7 @@ type Server struct {
 	posting   *auth.Limiter
 	reacting  *auth.Limiter
 	searching *auth.Limiter
+	reporting *auth.Limiter
 	uploads   uploadCount
 	cookie    string
 	push      *push.Service
@@ -63,6 +64,10 @@ type Server struct {
 
 	// ImportCommand brings in a dump of BORD on this machine. The setup shows it.
 	ImportCommand string
+	// Release and LastBackup are for the overview. LastBackup returns the time
+	// of the newest backup, zero when there is none, and its size.
+	Release    string
+	LastBackup func() (time.Time, int64, error)
 }
 
 // New prepares the server; Close ends its background work.
@@ -82,6 +87,7 @@ func newServer(st *store.Store, cfg *config.Config, lg *log.Logger, pushClient *
 		posting:   auth.NewLimiter(time.Minute, st.Now),
 		reacting:  auth.NewLimiter(time.Minute, st.Now),
 		searching: auth.NewLimiter(time.Minute, st.Now),
+		reporting: auth.NewLimiter(time.Hour, st.Now),
 	}
 	// Browsers share cookies between ports of one host, so the port is part
 	// of the name and two local instances do not log each other out.
@@ -290,6 +296,8 @@ func (s *Server) Handler() http.Handler {
 	on("GET /p/{id}/react", member, s.reactPage)
 	on("POST /p/{id}/react", member, s.react)
 	on("POST /p/{id}/delete", member, s.deletePost)
+	on("GET /p/{id}/report", member, s.reportPage)
+	on("POST /p/{id}/report", member, s.report)
 	on("GET /u/{name}", member, s.profile)
 	on("GET /file/{key}", member, s.file)
 	on("GET /settings", member, s.settingsPage)
@@ -304,6 +312,9 @@ func (s *Server) Handler() http.Handler {
 
 	on("POST /t/{id}/lock", mod, s.lockThread)
 	on("POST /t/{id}/delete", mod, s.deleteThread)
+	on("GET /mod", mod, s.overview)
+	on("GET /mod/reports", mod, s.reports)
+	on("POST /mod/reports/{id}/close", mod, s.closeReports)
 	on("GET /mod/invites", mod, s.invites)
 	on("POST /mod/invites", mod, s.newInvite)
 	on("POST /mod/invites/{id}/revoke", mod, s.revokeInvite)
@@ -323,6 +334,8 @@ func (s *Server) Handler() http.Handler {
 	on("GET /admin/instance", admin, s.instancePage)
 	on("POST /admin/instance", admin, s.saveInstance)
 	on("POST /admin/instance/{kind}", admin, s.saveBrand)
+
+	on("GET /admin/log", admin, s.moderationLog)
 
 	cross := http.NewCrossOriginProtection()
 	if err := cross.AddTrustedOrigin(s.cfg.PublicURL.String()); err != nil {
@@ -390,6 +403,9 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, l level, h func(*
 			s.fail(q, err)
 			return
 		}
+	}
+	if q.user != nil {
+		q.Request = r.WithContext(store.By(r.Context(), q.user))
 	}
 	if err := h(q); err != nil {
 		s.fail(q, err)
@@ -537,6 +553,7 @@ type page struct {
 	Boards     []store.Board // links in the header
 	Board      string        // where the viewer is, or ""
 	Head       template.HTML // manifest and push
+	Reports    int           // open ones, for moderators
 }
 
 func (p page) N(key string, n int) string { return i18n.N(p.lang, key, n) }
@@ -568,7 +585,7 @@ func (p page) Tab() string {
 		return "new"
 	case oneOf(p.Name, "home", "board", "catalog", "archive", "thread"):
 		return "boards"
-	case oneOf(p.Name, "error", "react"):
+	case oneOf(p.Name, "error", "react", "report"):
 		return ""
 	}
 	return "me"
@@ -650,6 +667,12 @@ func (q *request) renderErr(status int, name, title string, data any, formErr er
 			p.Boards = append(p.Boards, c.Boards...)
 		}
 	}
+	if p.Member() && q.user.IsMod() {
+		var err error
+		if p.Reports, err = q.s.store.OpenReports(q.Context()); err != nil {
+			return err
+		}
+	}
 	if k := "flash." + q.URL.Query().Get("ok"); i18n.Has(k) {
 		p.Notice = q.T(k)
 	}
@@ -716,7 +739,10 @@ func (s *Server) parseTemplates() error {
 			if n < 1<<20 {
 				return strconv.FormatInt(max(1, n>>10), 10) + " kB"
 			}
-			return strconv.FormatFloat(float64(n)/(1<<20), 'f', 1, 64) + " MB"
+			if n < 1<<30 {
+				return strconv.FormatFloat(float64(n)/(1<<20), 'f', 1, 64) + " MB"
+			}
+			return strconv.FormatFloat(float64(n)/(1<<30), 'f', 1, 64) + " GB"
 		},
 	}
 	base, err := template.New("").Funcs(funcs).ParseFS(assets, "templates/layout.html", "templates/parts.html")

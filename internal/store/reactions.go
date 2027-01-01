@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/eingorz/kachana/internal/media"
 )
@@ -207,7 +208,12 @@ func (s *Store) AddReaction(ctx context.Context, name string, position int, im *
 	if err != nil {
 		return err
 	}
-	err = s.tx(ctx, func(tx *sql.Tx) error { return insertReaction(ctx, tx, name, position, key, im) })
+	err = s.tx(ctx, func(tx *sql.Tx) error {
+		if err := insertReaction(ctx, tx, name, position, key, im); err != nil {
+			return err
+		}
+		return s.record(ctx, tx, ActReactionNew, ":"+name+":", "", time.Time{})
+	})
 	if err != nil {
 		s.removeFiles(key)
 	}
@@ -224,7 +230,17 @@ func (s *Store) SaveReaction(ctx context.Context, r Reaction) error {
 		if n > 0 {
 			return ErrNameTaken
 		}
-		return must(tx.ExecContext(ctx, "UPDATE reactions SET name = ?, position = ?, retired = ? WHERE id = ?", r.Name, r.Position, r.Retired, r.ID))
+		was := Reaction{ID: r.ID, Key: r.Key}
+		if err := tx.QueryRowContext(ctx, "SELECT name, position, retired FROM reactions WHERE id = ?", r.ID).Scan(&was.Name, &was.Position, &was.Retired); err != nil {
+			return notFound(err)
+		}
+		if was == r {
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE reactions SET name = ?, position = ?, retired = ? WHERE id = ?", r.Name, r.Position, r.Retired, r.ID); err != nil {
+			return err
+		}
+		return s.record(ctx, tx, ActReactionEdit, ":"+r.Name+":", renamed(":"+was.Name+":", ":"+r.Name+":"), time.Time{})
 	})
 }
 

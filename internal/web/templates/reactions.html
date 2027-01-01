@@ -1,5 +1,5 @@
 {{define "content"}}{{$p := .}}<div class="narrow wide">
-<h1>{{.T "reactions.title"}}</h1>
+{{template "manage" .}}
 {{template "error" .}}
 <p class="muted">{{.T "reactions.note"}}</p>
 <ul class="list">{{range .Data.List}}<li><form class="inline" method="post" action="/admin/reactions">{{template "csrf" $p}}<input type="hidden" name="id" value="{{.ID}}">

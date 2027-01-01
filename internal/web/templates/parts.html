@@ -33,14 +33,14 @@
 <a href="/feed">{{.T "feed.title"}}</a>
 <a href="/rules">{{.T "nav.rules"}}</a>
 {{if .User.IsMod}}<hr>
-<a href="/mod/invites">{{.T "nav.invites"}}</a>
-<a href="/mod/users">{{.T "nav.users"}}</a>{{end}}
-{{if .User.IsAdmin}}<a href="/admin/boards">{{.T "nav.manage_boards"}}</a>
-<a href="/admin/reactions">{{.T "nav.reactions"}}</a>
-<a href="/admin/instance">{{.T "nav.instance"}}</a>{{end}}
+<a href="/mod">{{.T "nav.manage"}}{{with .Reports}} ({{.}}){{end}}</a>{{end}}
 <hr>
 <form method="post" action="/logout">{{template "csrf" .}}<button class="plain">{{.T "nav.logout"}}</button></form>
 </div>{{end}}
+
+{{/* the head of every page of the administration */}}
+{{define "manage"}}<h1>{{.T "nav.manage"}}</h1>
+<nav class="tabs" aria-label="{{.T "nav.manage"}}">{{range .Sections}}<a href="{{.Href}}"{{if eq .Key $.Name}} aria-current="page"{{end}}>{{$.T (printf "%s.title" .Key)}}{{if and $.Reports (eq .Key "reports")}} {{$.Reports}}{{end}}</a>{{end}}</nav>{{end}}
 
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.CSRF}}">{{end}}
 
@@ -78,6 +78,7 @@
 {{if .Mine}}<span class="tag">{{$p.T "post.mine"}}</span>{{end}}
 {{range .Backlinks}}<a class="quote back" data-post="{{.}}" href="#p{{.}}">&gt;&gt;{{.}}</a>{{end}}
 {{if .CanDelete}}{{if not (and .IsOP $p.User.IsMod (not .Mine))}}<form method="post" action="/p/{{.ID}}/delete" data-confirm="{{$p.T "post.delete_confirm"}}">{{template "csrf" $p}}<button class="plain delete">{{$p.T "action.delete"}}</button></form>{{end}}{{end}}
+{{if .CanReport}}<a class="report" href="/p/{{.ID}}/report">{{$p.T "report.link"}}</a>{{end}}
 <a class="when" href="/t/{{.ThreadID}}#p{{.ID}}">{{template "clock" pair $p .CreatedAt}}</a>{{end}}{{end}}
 
 {{define "post"}}{{$p := .P}}{{with .V}}<article class="post{{if .IsOP}} op{{end}}" id="p{{.ID}}">

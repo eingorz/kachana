@@ -1,0 +1,12 @@
+{{define "content"}}{{$p := .}}<div class="narrow wide">{{template "manage" .}}
+{{if not .Data}}<p class="empty">{{.T "reports.empty"}}</p>{{end}}
+<ul class="list reported">{{range .Data}}<li>
+<p class="muted"><a class="slug" href="/b/{{.Board}}/catalog">/{{.Board}}/</a> {{if .Subject}}{{.Subject}}{{else}}{{$p.T "thread.untitled" .Post.ThreadID}}{{end}}</p>
+{{template "post" pair $p .Post}}
+<ul class="reasons">{{range .Reports}}<li><span class="muted">{{template "time" pair $p .CreatedAt}}{{with .Reporter}}, <a class="name" href="/u/{{.}}">{{.}}</a>{{end}}:</span> <b>{{.Reason}}</b></li>{{end}}</ul>
+<div class="inline">
+<form method="post" action="/mod/reports/{{.Post.ID}}/close">{{template "csrf" $p}}<input type="hidden" name="last" value="{{.Last}}"><button class="small">{{$p.T "reports.close"}}</button></form>
+<form method="post" action="/p/{{.Post.ID}}/delete" data-confirm="{{$p.T "post.delete_confirm"}}">{{template "csrf" $p}}<input type="hidden" name="from" value="reports"><button class="small danger">{{$p.T "reports.delete_post"}}</button></form>
+{{if .Post.IsOP}}<form method="post" action="/t/{{.Post.ThreadID}}/delete" data-confirm="{{$p.T "thread.delete_confirm"}}">{{template "csrf" $p}}<input type="hidden" name="from" value="reports"><button class="small danger">{{$p.T "action.delete_thread"}}</button></form>{{end}}
+</div>
+</li>{{end}}</ul></div>{{end}}

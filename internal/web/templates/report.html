@@ -1,0 +1,10 @@
+{{define "content"}}<div class="narrow wide">
+<h1>{{.T "report.title"}}</h1>
+{{template "post" pair . .Data.Post}}
+{{template "error" .}}
+<form class="stack" method="post" action="/p/{{.Data.Post.ID}}/report">{{template "csrf" .}}
+<label>{{.T "report.reason"}}<input name="reason" value="{{.Data.Reason}}" maxlength="200" autocomplete="off" required></label>
+<p class="muted">{{.T "report.note"}}</p>
+<button class="primary">{{.T "report.submit"}}</button></form>
+<p><a href="/t/{{.Data.Post.ThreadID}}#p{{.Data.Post.ID}}">{{.T "react.back"}}</a></p>
+</div>{{end}}

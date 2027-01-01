@@ -1,0 +1,5 @@
+{{define "content"}}{{$p := .}}<div class="narrow wide">{{template "manage" .}}
+{{if .Data.List}}<ul class="list log">{{range .Data.List}}<li>{{template "time" pair $p .At}}<span>{{or .By "?"}}</span><span><b>{{$p.T (printf "log.%s" .Action)}}{{with .About}} {{.}}{{end}}</b>{{with $p.Detail .}} <span class="muted">{{.}}</span>{{end}}</span></li>{{end}}</ul>
+{{else}}<p class="empty">{{.T "log.empty"}}</p>{{end}}
+{{template "pager" .}}
+</div>{{end}}

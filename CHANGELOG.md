@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Administration in one place, with tabs and a single link in the menu; the addresses of its pages stay
+- Overview: people, posts, threads, open reports, and for the admin also disk space, version and last backup
+- Posts can be reported to the moderators; only the admin sees who reported
+- Log of what moderators and the admin did, for the admin only
+
 ## 0.1.0
 
 First release.

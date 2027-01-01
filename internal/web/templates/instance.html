@@ -1,5 +1,5 @@
 {{define "content"}}{{$p := .}}<div class="narrow wide">
-<h1>{{.T "instance.title"}}</h1>
+{{template "manage" .}}
 {{template "error" .}}
 <form method="post" action="/admin/instance" class="fields">{{template "csrf" .}}
 {{template "look-fields" pair . .Data}}

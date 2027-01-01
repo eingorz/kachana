@@ -61,6 +61,8 @@ sudo kachana verify BACKUP.tar.gz
 sudo kachana restore BACKUP.tar.gz    # the current data is kept aside
 ```
 
+The admin sees the last backup in *Administration*, but only one in the `backups` directory; a copy elsewhere is not known there.
+
 A backup has everything: the database, files, certificates and settings. Copy it to another machine.
 
 ## Update
@@ -112,4 +114,4 @@ missing.
 
 When a name from the dump is already taken, the import stops. `--rename old=new` gives the person another name,
 `--link old=account` adds the old posts to an account that exists. Passwords are not transferred: send everyone a link for a new one
-from *People*. Stop the server for a large import.
+from *Administration*, *People*. Stop the server for a large import.

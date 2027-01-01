@@ -18,7 +18,17 @@ Slogan: *Easy private social media for your friends.*
 ### Lidé
 - Pozvánka odkazem: platnost a počet použití nastaví admin nebo moderátor. Bez pozvánky je vidět jen přihlášení.
 - Účet: jméno, heslo, profilovka, bio. E-mail se nesbírá. Zapomenuté heslo řeší admin jednorázovým odkazem.
-- Role: admin (vše), moderátor (mazání, zamykání, bany, pozvánky), uživatel.
+- Role: admin (vše), moderátor (mazání, zamykání, bany, pozvánky, nahlášené posty), uživatel.
+
+### Správa
+- Jedno místo se záložkami: Přehled, Nahlášené, Uživatelé, Pozvánky, Boardy, Reakce, Instance, Záznam. V menu je jeden odkaz.
+  Moderátor vidí první čtyři, ostatní mu server odmítne.
+- **Přehled** jsou počty lidí, postů, threadů a otevřených nahlášení. Admin navíc vidí místo na disku, verzi a poslední zálohu
+  v datové složce. Zálohy uložené jinam appka nezná a říká to. Záloha, obnova a aktualizace se spouští jen v terminálu.
+- **Nahlášení:** kdokoliv přihlášený nahlásí post s krátkým důvodem, každý post jednou, nejvýš 20 za hodinu. Moderátor post smaže,
+  nebo nahlášení zavře. Smazání postu jakoukoliv cestou nahlášení vyřídí a smaže jeho důvod.
+- **Záznam zásahů** vidí jen admin: kdo co smazal, zamkl, zabanoval nebo změnil ve správě. Není v něm heslo, token, text postu
+  ani autor smazaného postu. Příkazy na serveru se nezapisují.
 
 ### Boardy a thready
 - Boardy v kategoriích, katalog, thready s bumpem, `>>odkazy` s náhledem, greentext.
@@ -29,7 +39,9 @@ Slogan: *Easy private social media for your friends.*
 - U každého postu volba: jméno, nebo anonym. Výchozí volbu má uživatel v nastavení.
 - Anonym má v rámci jednoho threadu stálé označení (např. „Anonymní kachna 3“), v jiném threadu jiné.
 - Admin autora vidí, moderátor ne. Pravidla instance to všem otevřeně říkají.
-- Autor anonymního postu nesmí uniknout přes HTML, API, notifikace, profil ani počítadla.
+- Autor anonymního postu nesmí uniknout přes HTML, API, notifikace, profil, počítadla ani nahlášení. Nahlásit jde i vlastní
+  post a chová se to stejně jako u cizího.
+- Kdo post nahlásil, vidí jen admin. Moderátor vidí důvod a čas.
 
 ### Feed (doomscroll)
 - Jeden post na obrazovku, swipe nahoru na další. Na desktopu kolečko a šipky.

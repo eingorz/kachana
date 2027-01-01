@@ -43,6 +43,7 @@ type postView struct {
 	Mine       bool
 	CanDelete  bool
 	CanReply   bool
+	CanReport  bool
 	Backlinks  []int64
 	Reactions  []store.ReactionCount
 
@@ -149,6 +150,7 @@ func viewPost(viewer *store.User, p store.Post, k known) postView {
 		v.RealName = p.UserName
 	}
 	v.Mine = p.UserID != 0 && p.UserID == viewer.ID
+	v.CanReport = !p.Deleted
 	v.CanDelete = !p.Deleted && (v.Mine || viewer.IsMod())
 	return v
 }
@@ -575,9 +577,9 @@ func (s *Server) deletePost(q *request) error {
 		return err
 	}
 	if gone {
-		return q.redirect("/b/" + t.BoardSlug + "?ok=deleted")
+		return q.after("/b/" + t.BoardSlug)
 	}
-	return q.redirect("/t/" + strconv.FormatInt(p.ThreadID, 10) + "?ok=deleted")
+	return q.after("/t/" + strconv.FormatInt(p.ThreadID, 10))
 }
 
 func (s *Server) lockThread(q *request) error {
@@ -603,7 +605,7 @@ func (s *Server) deleteThread(q *request) error {
 	if err := s.store.DeleteThread(q.Context(), id); err != nil {
 		return err
 	}
-	return q.redirect("/b/" + t.BoardSlug + "?ok=deleted")
+	return q.after("/b/" + t.BoardSlug)
 }
 
 func (s *Server) profile(q *request) error {

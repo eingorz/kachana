@@ -1,5 +1,5 @@
 {{define "content"}}{{$p := .}}<div class="narrow wide">
-<h1>{{.T "invites.title"}}</h1>
+{{template "manage" .}}
 {{template "error" .}}
 <form method="post" action="/mod/invites" class="inline">{{template "csrf" .}}
 <label>{{.T "invites.uses"}}<select name="uses"><option value="1">1</option><option value="5">5</option><option value="20">20</option><option value="0">{{.T "invites.unlimited"}}</option></select></label>

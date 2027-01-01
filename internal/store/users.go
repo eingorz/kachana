@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"strconv"
 	"strings"
 	"time"
 
@@ -142,7 +143,7 @@ func (s *Store) Setup(ctx context.Context, name, hash string, st Settings) (int6
 		if n > 0 {
 			return ErrSetupDone
 		}
-		if err := saveSettings(ctx, tx, st); err != nil {
+		if _, err := saveSettings(ctx, tx, st); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE settings SET value = ? WHERE key = 'setup'", st.Setup); err != nil {
@@ -261,7 +262,10 @@ func (s *Store) SetRole(ctx context.Context, id int64, role Role) error {
 		if admins == 0 {
 			return ErrLastAdmin
 		}
-		return nil
+		if role == was {
+			return nil
+		}
+		return s.recordUser(ctx, tx, map[Role]Action{RoleUser: ActRoleUser, RoleMod: ActRoleMod, RoleAdmin: ActRoleAdmin}[role], id, "", time.Time{})
 	})
 }
 
@@ -281,14 +285,25 @@ func (s *Store) Ban(ctx context.Context, id int64, until time.Time, reason strin
 		if _, err := tx.ExecContext(ctx, "UPDATE invites SET revoked = 1 WHERE created_by = ?1 OR id = (SELECT invite_id FROM users WHERE id = ?1)", id); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id = ?", id)
-		return err
+		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id = ?", id); err != nil {
+			return err
+		}
+		return s.recordUser(ctx, tx, ActBan, id, reason, until)
 	})
 	return shared, err
 }
 
 func (s *Store) Unban(ctx context.Context, id int64) error {
-	return must(s.db.ExecContext(ctx, "UPDATE users SET banned = 0, banned_until = NULL, ban_reason = '' WHERE id = ?", id))
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		var banned bool
+		if err := tx.QueryRowContext(ctx, "SELECT banned FROM users WHERE id = ?", id).Scan(&banned); err != nil || !banned {
+			return notFound(err)
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE users SET banned = 0, banned_until = NULL, ban_reason = '' WHERE id = ?", id); err != nil {
+			return err
+		}
+		return s.recordUser(ctx, tx, ActUnban, id, "", time.Time{})
+	})
 }
 
 // Sessions
@@ -351,9 +366,18 @@ const inviteValid = "revoked = 0 AND (max_uses = 0 OR uses < max_uses) AND (expi
 
 func (s *Store) NewInvite(ctx context.Context, by int64, expires time.Time, maxUses int) (string, error) {
 	token := auth.Token()
-	_, err := s.db.ExecContext(ctx, "INSERT INTO invites (token, created_by, created_at, expires_at, max_uses) VALUES (?, ?, ?, ?, ?)",
-		token, by, s.now(), nullTime(expires), maxUses)
-	return token, err
+	return token, s.tx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, "INSERT INTO invites (token, created_by, created_at, expires_at, max_uses) VALUES (?, ?, ?, ?, ?)",
+			token, by, s.now(), nullTime(expires), maxUses)
+		if err != nil {
+			return err
+		}
+		id, err := res.LastInsertId()
+		if err != nil {
+			return err
+		}
+		return s.record(ctx, tx, ActInviteNew, number(id), strconv.Itoa(maxUses), expires)
+	})
 }
 
 func (s *Store) InviteValid(ctx context.Context, token string) (bool, error) {
@@ -385,7 +409,16 @@ func (s *Store) Invites(ctx context.Context) ([]Invite, error) {
 }
 
 func (s *Store) RevokeInvite(ctx context.Context, id int64) error {
-	return must(s.db.ExecContext(ctx, "UPDATE invites SET revoked = 1 WHERE id = ?", id))
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		var revoked bool
+		if err := tx.QueryRowContext(ctx, "SELECT revoked FROM invites WHERE id = ?", id).Scan(&revoked); err != nil || revoked {
+			return notFound(err)
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE invites SET revoked = 1 WHERE id = ?", id); err != nil {
+			return err
+		}
+		return s.record(ctx, tx, ActInviteRevoke, number(id), "", time.Time{})
+	})
 }
 
 // One-time password links
@@ -395,9 +428,13 @@ const PasswordLinkLength = 48 * time.Hour
 // NewPasswordLink lets userID set a new password; by is the admin who asked.
 func (s *Store) NewPasswordLink(ctx context.Context, userID, by int64) (string, error) {
 	token := auth.Token()
-	_, err := s.db.ExecContext(ctx, "INSERT OR REPLACE INTO password_links (token_hash, user_id, expires_at, created_by) VALUES (?, ?, ?, ?)",
-		auth.HashToken(token), userID, s.Now().Add(PasswordLinkLength).Unix(), by)
-	return token, err
+	return token, s.tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO password_links (token_hash, user_id, expires_at, created_by) VALUES (?, ?, ?, ?)",
+			auth.HashToken(token), userID, s.Now().Add(PasswordLinkLength).Unix(), by); err != nil {
+			return err
+		}
+		return s.recordUser(ctx, tx, ActPasswordLink, userID, "", time.Time{})
+	})
 }
 
 // PasswordLinkUser returns whose password a link sets.
