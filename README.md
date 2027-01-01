@@ -46,7 +46,8 @@ boards, and get the first invite.
 git clone https://github.com/eingorz/kachana
 cd kachana
 docker build -t kachana .
-docker run -d --name kachana --restart unless-stopped -p 127.0.0.1:8080:8080 -v kachana-data:/data kachana
+docker run -d --name kachana --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 -v kachana-data:/data kachana
 docker logs kachana    # the link to the setup
 ```
 
