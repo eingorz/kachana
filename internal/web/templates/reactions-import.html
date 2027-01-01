@@ -13,5 +13,5 @@
 <label class="check"><input type="radio" name="choice{{.N}}" value="replace"{{if eq .Choice "replace"}} checked{{end}}>{{$p.T "pack.replace"}}</label>
 <label class="check"><input type="radio" name="choice{{.N}}" value="rename"{{if eq .Choice "rename"}} checked{{end}}>{{$p.T "pack.rename"}}</label>
 <input name="name{{.N}}" value="{{.NewName}}" maxlength="24" autocomplete="off" autocapitalize="none" aria-label="{{$p.T "pack.new_name"}}"></fieldset>{{end}}</td></tr>{{end}}</tbody></table>
-<div class="inline pack-buttons">{{if not $d.Bad}}<button class="primary">{{.T "pack.save"}}</button>{{end}}<a class="button" href="/admin/reactions">{{.T "crop.cancel"}}</a></div>
+<div class="inline pack-buttons item">{{if not $d.Bad}}<button class="primary">{{.T "pack.save"}}</button>{{end}}<a class="button" href="/admin/reactions">{{.T "crop.cancel"}}</a></div>
 </form></div>{{end}}

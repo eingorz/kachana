@@ -1,5 +1,5 @@
 {{define "content"}}<div class="narrow wide">
 <h1>{{.T "nav.search"}}</h1>
-<form class="inline search" action="/search" role="search"><input name="q" value="{{.Data.Query}}" maxlength="100" aria-label="{{.T "palette.input"}}" autofocus><button class="primary">{{.T "palette.submit"}}</button></form>
+<form class="inline search" action="/search" role="search"><input name="q" value="{{.Data.Query}}" maxlength="100" aria-label="{{.T "palette.input"}}"{{if not .Data.Query}} autofocus{{end}}><button class="primary">{{.T "palette.submit"}}</button></form>
 <div class="results">{{template "results" pair . .Data}}</div>
 </div>{{end}}

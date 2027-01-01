@@ -142,7 +142,13 @@ Admin může na své instanci nahrát vlastního maskota (obrys k obarvení, neb
 
 ### Klávesy
 
-Šipky pohyb, Enter otevřít, R odpovědět, N nový thread, G feed, A jméno / anonym, ? nápověda, Esc zpět. V odpovědi
+Šipky fungují na všech stránkách stejně. Nahoru a dolů vybírají položku: thread, post, výsledek hledání, řádek nastavení
+i správy. Vlevo a vpravo chodí po záložkách, obdobích statistik a boardech v horní liště, v katalogu po kartách; stránku
+otevře až Enter. U řádku s formulářem vstoupí Enter do prvního pole a Esc se vrátí. Smazat ani zabanovat řádek šipkou
+ani Enterem nejde. Položka vyšší než okno se nejdřív doposouvá. Stránky jen s textem se posouvají jako obvykle. Spodní
+lišta ukazuje jen klávesy, které právě fungují.
+
+Enter otevřít, R odpovědět, N nový thread, G feed, A jméno / anonym, ? nápověda, Esc zpět. V odpovědi
 Ctrl Enter odešle a Tab přejde na volbu jména. Při psaní do pole klávesy nefungují a zkratky prohlížeče zůstávají, kromě
 Ctrl K a uvnitř něj Ctrl J (skok na příkazy). Všechno jde i myší a dotykem, na dotykovém zařízení se nápověda neukazuje.
 

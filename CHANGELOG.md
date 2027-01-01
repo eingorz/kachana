@@ -3,6 +3,8 @@
 ## Unreleased
 
 - The admin can write any text in place of the name on the main page, without changing the name of the instance
+- The arrow keys work on every page: up and down choose a row, left and right a tab or a board, Enter opens it
+- The bar at the bottom shows only the keys that work at the moment
 
 ## 0.2.0
 

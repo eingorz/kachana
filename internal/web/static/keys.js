@@ -1,7 +1,8 @@
 "use strict";
 
-// Moving with the keyboard and the Ctrl K palette. The keys do nothing while
-// somebody types and never take a combination of the browser, except Ctrl K
+// Moving with the keyboard, the same on every page, and the Ctrl K palette. Up
+// and down choose an item, left and right a tab or a board (in the catalog
+// a card), Enter opens it. The keys do nothing while somebody types and never take a combination of the browser, except Ctrl K
 // and, inside the palette, Ctrl J. Uses fragment, replyTo and closePreview
 // from app.js.
 
@@ -18,8 +19,37 @@
 
   // Selection
 
-  const items = () => (list ? [...list.querySelectorAll(list === threadPosts ? ":scope > .post" : ".item")] : []);
-  const selected = () => list && list.querySelector(".sel");
+  // Everything the arrows can choose, in the order of the page. A new kind of
+  // row belongs here and, for its look, to "What is selected" in app.css.
+  const ITEMS = [
+    ".item", ".posts > .post", ".narrow .found", ".list > li", ".stat tbody tr", ".chart-box", ".facts > dt",
+    ".fields > .field", ".brand-form", ".push", ".manage > .inline", ".manage > details", ".narrow > .board-form",
+    ".narrow > form.inline:not(.search)", ".pager a",
+  ].join();
+  const main = document.getElementById("main");
+  const visible = (e) => e.getClientRects().length > 0;
+  const items = () => [...main.querySelectorAll(ITEMS)].filter(visible);
+  const selected = () => [...main.querySelectorAll(".sel")].find(visible);
+  // Rows of links above the items: the boards in the top bar, tabs, periods.
+  const strips = () => [...document.querySelectorAll(".quick, main .tabs")].filter((s) => visible(s) && s.querySelector("a:not([aria-current])"));
+  let last = null; // what was selected before the focus went to a strip
+
+  // What Enter opens, if anything. Never a button of the row, it could delete.
+  function link(item) {
+    if (item.matches("a, button")) return item;
+    if (item.matches("form, .field, .push, .chart-box, #posts > .post")) return null;
+    if (item.matches("dt")) return item.nextElementSibling.querySelector("a");
+    return item.querySelector(item.matches(".post, .reported > li") ? ".num[href^='/t/']" : "summary, a[href]");
+  }
+
+  // A row without a link is entered: the focus goes to its first field.
+  const field = (item) => (item.matches(".post") ? null
+    : [...item.querySelectorAll(".col[tabindex='0'], input:not([type=hidden], :disabled), select, textarea, button.primary, .field > button")].find(visible));
+
+  const threadOf = (item) => {
+    const a = item && !document.body.matches(".page-archive") && (item.matches("a") ? item : item.querySelector('a[href^="/t/"]'));
+    return a && a.pathname.startsWith("/t/") ? a.pathname : "";
+  };
 
   // The board of the selected thread, on a phone the one with the latest post.
   function markBoard(item) {
@@ -29,7 +59,7 @@
     });
   }
 
-  function select(item, { focus = false } = {}) {
+  function select(item, { focus = false, up = false } = {}) {
     if (!item) return;
     const old = selected();
     if (old !== item) {
@@ -39,63 +69,119 @@
         document.querySelectorAll(".preview").forEach((p) => { p.hidden = p.id !== item.dataset.preview; });
         markBoard(item);
       }
+      hints();
     }
     if (!focus) return;
-    // The focus goes along, so that Enter opens a thread and readers say it.
-    const target = list === threadPosts ? item : item.querySelector("a");
-    if (target === item) item.tabIndex = -1;
+    // The focus goes along, so that Enter opens it and readers say it.
+    const target = link(item) || item;
+    if (target === item && !item.matches("a, button")) item.tabIndex = -1;
     target.focus({ preventScroll: true });
-    item.scrollIntoView({ block: list === threadPosts && item.offsetHeight > innerHeight / 2 ? "start" : "nearest" });
+    const { top, bottom } = view(), high = item.offsetHeight;
+    const block = high > bottom - top ? (up ? "end" : "start") : item.matches(".post") && high > innerHeight / 2 ? "start" : "nearest";
+    item.scrollIntoView({ block });
+  }
+
+  // The part of the window that no bar covers.
+  function view() {
+    const css = getComputedStyle(document.documentElement);
+    return { top: parseFloat(css.scrollPaddingTop) || 0, bottom: innerHeight - (parseFloat(css.scrollPaddingBottom) || 0) };
+  }
+
+  // An item higher than the window is read to its end before the next one.
+  function scrollWithin(item, key, repeat) {
+    const { top, bottom } = view(), r = item.getBoundingClientRect(), page = document.documentElement;
+    if (r.height <= bottom - top || r.top >= bottom || r.bottom <= top) return false;
+    const rest = key === "ArrowDown" ? r.bottom - bottom : key === "ArrowUp" ? top - r.top : 0;
+    const room = key === "ArrowDown" ? page.scrollHeight - innerHeight - scrollY : scrollY;
+    if (rest <= 1 || room <= 1) return false;
+    const by = Math.min(rest, (bottom - top) * 0.4) * (key === "ArrowDown" ? 1 : -1);
+    const calm = repeat || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    scrollBy({ top: by, behavior: calm ? "instant" : "smooth" });
+    return true;
   }
 
   // next finds the neighbour in the direction, also in a grid.
   function next(all, at, key) {
-    if (list.classList.contains("catalog")) {
-      const top = all[at].offsetTop;
-      const columns = Math.max(1, all.filter((e) => e.offsetTop === all[0].offsetTop).length);
-      if (key === "ArrowLeft") return at - 1;
-      if (key === "ArrowRight") return at + 1;
-      if (key === "ArrowUp") return at - columns < 0 ? at : at - columns;
+    const grid = all[at].closest(".catalog");
+    if (grid) {
+      const cards = all.filter((e) => grid.contains(e)), i = cards.indexOf(all[at]), first = at - i;
+      const columns = cards.filter((e) => e.offsetTop === cards[0].offsetTop).length;
+      if (key === "ArrowLeft") return i > 0 ? at - 1 : at;
+      if (key === "ArrowRight") return i < cards.length - 1 ? at + 1 : at;
+      if (key === "ArrowUp") return i < columns ? first - 1 : at - columns;
+      if (i + columns < cards.length) return at + columns;
       // From above an incomplete last row to its last card.
-      return at + columns < all.length ? at + columns : all[all.length - 1].offsetTop > top ? all.length - 1 : at;
+      return first + (cards[cards.length - 1].offsetTop > all[at].offsetTop ? cards.length - 1 : cards.length);
     }
-    if (key === "ArrowUp") return at - 1;
-    if (key === "ArrowDown") return at + 1;
-    return at;
+    return at + (key === "ArrowUp" ? -1 : 1);
   }
 
-  function move(key) {
-    const all = items();
-    if (!all.length) return false;
-    const sideways = key === "ArrowLeft" || key === "ArrowRight";
-    if (sideways && !list.classList.contains("catalog")) return false;
+  // The focus alone marks the place in a strip.
+  function enter(strip, by = 0) {
+    const links = [...strip.querySelectorAll("a")];
+    const now = links.findIndex((a) => a.hasAttribute("aria-current"));
+    const to = now < 0 ? 0 : Math.min(Math.max(now + by, 0), links.length - 1);
+    const item = selected();
+    if (item) {
+      last = item;
+      item.classList.remove("sel");
+    }
+    links[to].focus({ preventScroll: true });
+    links[to].scrollIntoView({ block: "nearest", inline: "nearest" });
+    return true;
+  }
+
+  function move(key, repeat) {
+    const all = items(), rows = strips();
+    const sideways = key === "ArrowLeft" || key === "ArrowRight", by = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1;
+    const strip = rows.findIndex((s) => s.contains(document.activeElement));
+    if (strip >= 0) {
+      if (sideways) {
+        const links = [...rows[strip].querySelectorAll("a")], to = links[links.indexOf(document.activeElement) + by];
+        if (to) {
+          to.focus({ preventScroll: true });
+          to.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }
+        return true;
+      }
+      if (rows[strip + by]) return enter(rows[strip + by]);
+      if (by < 0 || !all.length) return false;
+      select(all.includes(last) ? last : all[0], { focus: true });
+      return true;
+    }
     let at = all.indexOf(selected());
+    if (sideways && !(at < 0 ? all[0] : all[at])?.closest(".catalog")) {
+      return rows.length > 0 && enter(rows[rows.length - 1], by);
+    }
+    if (!all.length) return false;
     if (at < 0) {
       at = Math.max(0, all.findIndex((e) => e.getBoundingClientRect().bottom > 80));
     } else {
+      if (!sideways && scrollWithin(all[at], key, repeat)) return true;
       const to = next(all, at, key);
+      if (to < 0 && rows.length) {
+        // The top bar is always there, so the page goes up first.
+        const above = rows[rows.length - 1];
+        return above.matches(".quick") && scrollY > 0 ? false : enter(above);
+      }
       // At the ends the page scrolls as usual.
       if (to < 0 || to >= all.length || to === at) return false;
       at = to;
     }
-    select(all[at], { focus: true });
+    select(all[at], { focus: true, up: key === "ArrowUp" });
     return true;
   }
 
+  main.addEventListener("focusin", (e) => {
+    const item = e.target.closest(ITEMS);
+    // A tap or a field that is being filled in selects nothing.
+    if (item && (list && list.contains(item) || e.target.matches(":focus-visible") && !busy(e))) select(item);
+  });
   if (list) {
-    list.addEventListener("focusin", (e) => select(e.target.closest(".item, .post")));
     if (list === threadPosts) list.addEventListener("click", (e) => select(e.target.closest(".post")));
     else if (list.dataset.select === "hover" && matchMedia("(hover: hover)").matches) {
       list.addEventListener("mousemove", (e) => select(e.target.closest(".item")));
     }
-    const fromHash = () => {
-      const post = /^#p\d+$/.test(location.hash) && document.querySelector(location.hash);
-      if (post && post.matches("#posts > .post")) select(post);
-    };
-    addEventListener("hashchange", fromHash);
-    if (list === threadPosts) fromHash();
-    else if (matchMedia("(hover: hover)").matches) select(items()[0]);
-    else markBoard(items()[0]);
   }
 
   // Keys
@@ -118,12 +204,12 @@
       return;
     }
     if (threadPosts) {
-      const post = selected() || document.querySelector("#op > article");
+      const item = selected(), post = item && item.matches(".post") ? item : document.querySelector("#op > article");
       if (post) replyTo(post.id.slice(1));
       return;
     }
-    const link = selected() && selected().querySelector('a[href^="/t/"]');
-    if (link) go(`${link.getAttribute("href")}#reply`);
+    const thread = threadOf(selected());
+    if (thread) go(`${thread}#reply`);
   }
   if (threadPosts && location.hash === "#reply") {
     const body = document.querySelector("#thread-form:not([hidden]) textarea");
@@ -142,7 +228,7 @@
     if (from) go(from.dataset.back);
   }
 
-  const busy = (e) => e.target.closest && e.target.closest("input, textarea, select, video, audio, details[open], dialog, [contenteditable]");
+  const busy = (e) => e.target.closest && e.target.closest("input, textarea, select, video, audio, .menu[open], dialog, [contenteditable]");
 
   document.addEventListener("keydown", (e) => {
     if (e.isComposing) return;
@@ -160,20 +246,29 @@
         menu.querySelector("summary").focus();
       } else if (e.target.closest(".compose")) {
         e.target.blur();
+      } else if (busy(e) && !document.fullscreenElement && !escaped) {
+        // Out of a field back to its row.
+        const item = e.target.closest(ITEMS);
+        if (item) select(item, { focus: true });
+        else e.target.blur();
       } else if (!document.fullscreenElement && !busy(e) && !escaped) {
         back();
       }
       return;
     }
+    if (e.key === "Enter" && e.repeat && entered) e.preventDefault(); // held, it must not send the form
     if (busy(e)) return;
     if (e.key.startsWith("Arrow")) {
-      if (!e.shiftKey && move(e.key)) e.preventDefault();
+      if (!e.shiftKey && move(e.key, e.repeat)) e.preventDefault();
       return;
     }
     if (e.repeat) return;
     if (e.key === "Enter") {
       // A focused link or button does its own thing.
-      if ((e.target === document.body || e.target.id === "feed") && !threadPosts && open()) e.preventDefault();
+      if ((e.target === document.body || e.target.id === "feed" || e.target === selected() && !e.target.matches("a, button")) && open()) {
+        e.preventDefault();
+        entered = true;
+      }
       return;
     }
     const act = { r: reply, n: newThread, g: () => go("/feed"), a: switchIdentity, "?": () => showDialog(help) }[e.key.toLowerCase()];
@@ -183,17 +278,66 @@
     }
   });
 
+  let entered = false;
+  document.addEventListener("keyup", (e) => { if (e.key === "Enter") entered = false; });
+
   // A preview takes the first Esc; app.js, which runs earlier, has closed it by
   // the time the handler above is called.
   let escaped = false;
   document.addEventListener("keydown", (e) => { escaped = e.key === "Escape" && !!document.querySelector(".pop"); }, true);
 
   function open() {
-    const seen = inFeed();
-    const link = seen ? seen.querySelector(".num") : selected() && selected().querySelector("a");
-    if (link) link.click();
-    return !!link;
+    const seen = inFeed(), item = selected();
+    const to = seen ? seen.querySelector(".num") : item && link(item);
+    if (to) {
+      to.click();
+      return true;
+    }
+    const into = item && field(item);
+    if (into) into.focus();
+    return !!into;
   }
+
+  // The bar at the bottom shows only the keys that do something right now.
+  function hints() {
+    const at = document.activeElement, feed = document.querySelector("#feed .feed-post"), item = selected();
+    const form = document.getElementById("thread-form"), all = items(), rows = strips();
+    const writing = !!busy({ target: at }) && !(form && form.contains(at)) && !at.closest("dialog, .menu");
+    const inStrip = rows.some((s) => s.contains(at)), grid = !inStrip && !!(item || all[0])?.closest(".catalog");
+    const show = {
+      move: all.length > 0 || !!feed,
+      side: grid || rows.length > 0,
+      Enter: inStrip || !!feed || !!item && !!(link(item) || field(item)),
+      r: threadPosts ? !!form && !form.hidden : feed ? !!document.querySelector(".feed-reply") : !!threadOf(item),
+    };
+    document.querySelectorAll(".keys [data-hint]").forEach((h) => {
+      const name = h.dataset.hint;
+      h.hidden = name === "back" ? !writing : writing || name in show && !show[name];
+      if (name === "side") h.lastElementChild.textContent = grid ? h.dataset.grid : (inStrip ? at.closest(".quick") : rows[rows.length - 1]?.matches(".quick")) ? h.dataset.boards : h.dataset.tabs;
+    });
+  }
+  let soon = 0;
+  const hintsSoon = () => {
+    clearTimeout(soon);
+    soon = setTimeout(hints);
+  };
+  document.addEventListener("focusin", hintsSoon);
+  document.addEventListener("focusout", hintsSoon);
+  if (threadPosts) new MutationObserver(hintsSoon).observe(threadPosts, { childList: true });
+
+  // What is selected when the page opens.
+  if (list) {
+    const fromHash = () => {
+      const post = /^#p\d+$/.test(location.hash) && document.querySelector(location.hash);
+      if (post && post.matches("#posts > .post")) select(post);
+    };
+    addEventListener("hashchange", fromHash);
+    const first = list.querySelector(".item");
+    if (list === threadPosts) fromHash();
+    else if (matchMedia("(hover: hover)").matches) select(first);
+    else markBoard(first);
+  }
+  hints();
 
   // The same with a mouse
 

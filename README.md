@@ -21,7 +21,7 @@ only by invite.
 - **Reactions:** your own images, also animated and usable in posts as `:name:`; [move them](docs/emotes.md) between instances in a zip
 - **Administration:** reported posts, people, invites, boards, statistics, and a log of what moderators did
 - **On the phone:** can be added to the home screen and notifies about replies and mentions
-- **Keyboard:** `Ctrl K` searches threads and posts and runs commands, `?` lists the other keys
+- **Keyboard:** `Ctrl K` searches threads and posts and runs commands, the arrows and `Enter` work on every page, `?` lists the other keys
 - **Languages:** English and Czech
 
 The admin of an instance can see who wrote an anonymous post. Moderators and everyone else cannot, and the rules page of

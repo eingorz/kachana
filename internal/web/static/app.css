@@ -73,6 +73,20 @@ main:has(> .narrow) { display: flex; flex-direction: column; }
 .found[aria-selected=true], .post.sel > .post-head, .segmented :checked + span, button.reaction[aria-pressed=true] { background: var(--strong); color: var(--bg); }
 .board-row[aria-current] *, .thread-rows .sel *, .catalog .sel *, .found[aria-selected=true] *, .post.sel > .post-head * { color: inherit; }
 :is(.thread-rows, .catalog) .sel a:focus-visible, .post.sel:focus-visible { outline: 0; }
+/* rows chosen with the arrows: whole, or the head of what is long or a form */
+:is(.list:not(.reported) > li, .stat tr, .facts > dt, .found, .manage > .inline, .board-form, form.inline, .pack-buttons, a.item, .pager a).sel, .facts > .sel + dd, .manage > .sel > summary,
+.field.sel > span:first-child, :is(.brand-form, .push).sel > h2, .chart-box.sel > .chart-head, .reported > .sel .post-head { background: var(--strong); color: var(--bg); }
+:is(.list:not(.reported) > li, .stat tr, .found, .manage > .inline, .board-form, form.inline).sel :not(button, button *, .button, input, select, option, textarea, .file *), .facts > .sel + dd *,
+.manage > .sel > summary *, .chart-box.sel > .chart-head *, .reported > .sel .post-head *, .narrow :is(a.item, .pager a).sel { color: inherit !important; }
+.narrow :is(a.item, .pager a).sel { color: var(--bg) !important; }
+:is(.quick, .tabs) a:focus-visible { background: var(--strong); color: var(--bg); outline: 0; }
+:is(.quick, .tabs):has(:focus-visible) [aria-current]:not(:focus-visible) { background: var(--surface); color: var(--strong); }
+.manage > .sel > summary { margin: -7px calc(-1 * var(--pad)); padding: 7px var(--pad); }
+.manage > .sel[open] > summary { margin-bottom: 7px; }
+.chart-box.sel > .chart-head { padding-bottom: 8px; margin-bottom: -8px; }
+.sel .legend i { outline: 1px solid currentColor; }
+.stat .sel .line rect { fill: currentColor; }
+main .sel:focus-visible, :is(.stat, .users, .facts) .sel a:focus-visible, .facts .sel + dd a:focus-visible, .sel > summary:focus-visible, :is(.posts, .reported) .sel .num:focus-visible { outline: 0; }
 .board-row:hover, .thread-rows a:hover, .catalog a:hover { text-decoration: none; }
 .board-row:hover span + span, .thread-rows a:hover b, .catalog a:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .tk { height: 9px; justify-self: end; align-self: center; color: var(--muted); }
@@ -508,7 +522,6 @@ textarea.code { font-size: 13px; white-space: pre; overflow-x: auto; }
 .narrow > .steps { margin-top: -24px; border-top: 0; }
 .narrow:not(.wide) > .steps { margin-top: -40px; }
 .narrow > .tabs + .tabs { border-top: 0; }
-.narrow > .tabs > a:focus-visible { outline-offset: -2px; }
 .facts { display: grid; grid-template-columns: 220px minmax(0, 1fr); }
 .facts > * { padding: 9px var(--pad); border-bottom: 1px solid var(--row); }
 .facts dt { border-right: 1px solid var(--row); color: var(--muted); }

@@ -27,5 +27,5 @@
 <label class="field"><span>{{.T "field.password_again"}}</span><input type="password" name="password2" autocomplete="new-password" minlength="8" maxlength="200" required></label>
 <div class="field"><span></span><button>{{.T "settings.password_submit"}}</button></div>
 </form>
-<p class="muted project"><a href="{{.ProjectURL}}" target="_blank" rel="noopener noreferrer">{{.T "settings.project"}}</a></p>
+<p class="muted project"><a class="item" href="{{.ProjectURL}}" target="_blank" rel="noopener noreferrer">{{.T "settings.project"}}</a></p>
 </div>{{template "cropper" .}}{{end}}

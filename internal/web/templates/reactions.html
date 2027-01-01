@@ -15,7 +15,7 @@
 <button class="primary">{{.T "reactions.add"}}</button></form>
 <h2>{{.T "pack.head"}}</h2>
 <p class="muted">{{.T "pack.note"}}</p>
-<p><a class="button" href="/admin/reactions/export" download>{{.T "pack.export"}}</a></p>
+<p><a class="button item" href="/admin/reactions/export" download>{{.T "pack.export"}}</a></p>
 <form class="inline" method="post" action="/admin/reactions/import" enctype="multipart/form-data">{{template "csrf" .}}
 <label class="file"><input type="file" name="pack" accept=".zip,application/zip" required><span data-empty="{{.T "pack.pick"}}">{{.T "pack.pick"}}</span></label>
 <button>{{.T "pack.check"}}</button></form>
