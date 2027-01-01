@@ -254,6 +254,12 @@ section > .empty { padding: 4px 18px; }
 .open > .image img { cursor: zoom-out; }
 .post-main.open .image img { width: auto; height: auto; max-width: 100%; max-height: 90vh; object-fit: contain; }
 .video { max-width: 100%; height: auto; background: #000; }
+/* Whole in 264×176; a phone uses the size from the page, see inPost. */
+.image img, .video { max-height: 260px; }
+@media (min-width: 761px) {
+  .image img, .video { max-width: 264px; max-height: 176px; }
+  .image img.high, .video.high { width: auto; height: 176px; }
+}
 .post-main:has(.video) { flex-wrap: wrap; }
 .post-main:has(.video) .post-col { flex-basis: 200px; }
 .missing { flex: none; width: 200px; padding: 30px 12px; background: var(--surface); color: var(--muted); text-align: center; }

@@ -124,6 +124,14 @@ func within(f *store.File, w, h int) box {
 	return b
 }
 
+// Pictures in posts fit into 264×176, on a phone into the width of the screen and
+// a height of 260. The attributes of a picture hold the size for a phone; app.css
+// makes it smaller elsewhere and needs to know which side decides.
+const postHeight = 260
+
+// high says that the height decides on a large screen.
+func high(f *store.File) bool { return f.Height > 176 && 176*f.Width < 264*f.Height }
+
 // tall pictures of a thread go under its text, or nobody would get to it.
 func tall(f *store.File) bool { return f.Height > 600 && 10*f.Height > 14*f.Width }
 

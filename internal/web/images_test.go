@@ -56,7 +56,7 @@ func TestPicturesAreWhole(t *testing.T) {
 	for _, c := range []struct {
 		w, h        int
 		first, post string
-	}{{200, 150, "200 150", "200 150"}, {900, 800, "900 800", "360 320"}, {3000, 1500, "2560 1280", "360 180"}, {80, 1200, "80 1200", "24 360"}, {1, 1, "1 1", "1 1"}} {
+	}{{200, 150, "200 150", "200 150"}, {900, 800, "900 800", "293 260"}, {3000, 1500, "2560 1280", "520 260"}, {80, 1200, "80 1200", "17 260"}, {1, 1, "1 1", "1 1"}} {
 		op := admin.thread("b", "subject", "s", "@image", picture(c.w, c.h))
 		re := admin.reply(op, "@image", picture(c.w, c.h))
 		page := admin.get("/t/" + op).body

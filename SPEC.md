@@ -112,7 +112,8 @@ Jazyk rozhraní: čeština a angličtina.
 - **Accent** nese odkazy, zkratky boardů, hlavní tlačítko a chocholku kachny. Zvolené barvě se upraví světlost, aby text
   měl v obou motivech kontrast aspoň 4,5:1. Greentext je vždy zelený.
 - **Fotky** se nikde neořezávají, jen zmenší, a malé se nezvětšují. První obrázek threadu je ve své velikosti, menší je jen tehdy,
-  když by se nevešel do sloupce. Hodně vysoký stojí až pod textem. Jinak se fotky nijak neupravují. Rozpad na pixely existuje jen na pozadí za otevřeným Ctrl K.
+  když by se nevešel do sloupce. Hodně vysoký stojí až pod textem. Obrázky v odpovědích a v seznamech
+  postů se vejdou do 264 × 176 px, na mobilu do šířky displeje a výšky 260 px; kliknutí je zvětší. Jinak se fotky nijak neupravují. Rozpad na pixely existuje jen na pozadí za otevřeným Ctrl K.
 
 **Hlavní stránka:** pták a název, pod nimi boardy, aktivní thready a náhled vybraného threadu.
 **Board:** katalog velkých čtverců, vedle něj výpis threadů a archiv.

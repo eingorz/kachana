@@ -746,6 +746,8 @@ func (s *Server) parseTemplates() error {
 		},
 		"within": within,
 		"tall":   tall,
+		"high":   high,
+		"inPost": func(f *store.File) box { return within(f, f.Width, postHeight) },
 		"iso":    func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
 		"kb": func(n int64) string {
 			if n < 1<<20 {
