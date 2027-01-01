@@ -27,19 +27,28 @@ type Board struct {
 	Position    int
 	ThreadLimit int
 	Threads     int // live ones
+	Archived    int
 }
 
 const boardSelect = `SELECT b.id, b.slug, b.name, b.description, b.category_id, b.position, b.thread_limit,
-	(SELECT count(*) FROM threads t WHERE t.board_id = b.id AND t.archived_at IS NULL) FROM boards b `
+	(SELECT count(*) FROM threads t WHERE t.board_id = b.id AND t.archived_at IS NULL),
+	(SELECT count(*) FROM threads t WHERE t.board_id = b.id AND t.archived_at IS NOT NULL) FROM boards b `
 
 func scanBoard(row interface{ Scan(...any) error }) (b Board, err error) {
-	err = notFound(row.Scan(&b.ID, &b.Slug, &b.Name, &b.Description, &b.CategoryID, &b.Position, &b.ThreadLimit, &b.Threads))
+	err = notFound(row.Scan(&b.ID, &b.Slug, &b.Name, &b.Description, &b.CategoryID, &b.Position, &b.ThreadLimit, &b.Threads, &b.Archived))
 	return
 }
 
 // Categories returns all categories with their boards.
-func (s *Store) Categories(ctx context.Context) ([]Category, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id, name, position FROM categories ORDER BY position, id")
+func (s *Store) Categories(ctx context.Context) ([]Category, error) { return categories(ctx, s.db) }
+
+// querier is the database or a transaction.
+type querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+func categories(ctx context.Context, db querier) ([]Category, error) {
+	rows, err := db.QueryContext(ctx, "SELECT id, name, position FROM categories ORDER BY position, id")
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +66,7 @@ func (s *Store) Categories(ctx context.Context) ([]Category, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	br, err := s.db.QueryContext(ctx, boardSelect+"ORDER BY b.position, b.slug")
+	br, err := db.QueryContext(ctx, boardSelect+"ORDER BY b.position, b.slug")
 	if err != nil {
 		return nil, err
 	}
@@ -78,11 +87,11 @@ func (s *Store) Board(ctx context.Context, slug string) (Board, error) {
 	return scanBoard(s.db.QueryRowContext(ctx, boardSelect+"WHERE b.slug = ?", slug))
 }
 
-// SaveCategory creates the category when its ID is 0.
+// SaveCategory renames the category. It creates one at the end when the ID is 0.
 func (s *Store) SaveCategory(ctx context.Context, c Category) (int64, error) {
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		if c.ID == 0 {
-			res, err := tx.ExecContext(ctx, "INSERT INTO categories (name, position) VALUES (?, ?)", c.Name, c.Position)
+			res, err := tx.ExecContext(ctx, "INSERT INTO categories (name, position) SELECT ?, coalesce(max(position) + 1, 0) FROM categories", c.Name)
 			if err != nil {
 				return err
 			}
@@ -91,26 +100,27 @@ func (s *Store) SaveCategory(ctx context.Context, c Category) (int64, error) {
 			}
 			return s.record(ctx, tx, ActCategoryNew, c.Name, "", time.Time{})
 		}
-		var was Category
-		if err := tx.QueryRowContext(ctx, "SELECT name, position FROM categories WHERE id = ?", c.ID).Scan(&was.Name, &was.Position); err != nil {
+		var was string
+		if err := tx.QueryRowContext(ctx, "SELECT name FROM categories WHERE id = ?", c.ID).Scan(&was); err != nil || was == c.Name {
 			return notFound(err)
 		}
-		if was.Name == c.Name && was.Position == c.Position {
-			return nil
-		}
-		if _, err := tx.ExecContext(ctx, "UPDATE categories SET name = ?, position = ? WHERE id = ?", c.Name, c.Position, c.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE categories SET name = ? WHERE id = ?", c.Name, c.ID); err != nil {
 			return err
 		}
-		return s.record(ctx, tx, ActCategoryEdit, c.Name, renamed(was.Name, c.Name), time.Time{})
+		return s.record(ctx, tx, ActCategoryEdit, c.Name, renamed(was, c.Name), time.Time{})
 	})
 	return c.ID, err
 }
 
 func slashed(slug string) string { return "/" + slug + "/" }
 
-// SaveBoard creates the board when its ID is 0.
-func (s *Store) SaveBoard(ctx context.Context, b Board) error {
-	return s.tx(ctx, func(tx *sql.Tx) error {
+const atEnd = "(SELECT coalesce(max(position) + 1, 0) FROM boards WHERE category_id = ?)"
+
+// SaveBoard changes the board, or creates one when the ID is 0. Its place among
+// the others stays; a new one and one that changes the category go to the end.
+// The category 0 stands for the present one.
+func (s *Store) SaveBoard(ctx context.Context, b Board) (int64, error) {
+	err := s.tx(ctx, func(tx *sql.Tx) error {
 		var n int
 		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM boards WHERE slug = ? AND id <> ?", b.Slug, b.ID).Scan(&n); err != nil {
 			return err
@@ -118,32 +128,52 @@ func (s *Store) SaveBoard(ctx context.Context, b Board) error {
 		if n > 0 {
 			return ErrNameTaken
 		}
+		var was Board
+		if b.ID != 0 {
+			var err error
+			if was, err = scanBoard(tx.QueryRowContext(ctx, boardSelect+"WHERE b.id = ?", b.ID)); err != nil {
+				return err
+			}
+			if b.CategoryID == 0 {
+				b.CategoryID = was.CategoryID
+			}
+		}
 		if err := tx.QueryRowContext(ctx, "SELECT id FROM categories WHERE id = ?", b.CategoryID).Scan(&n); err != nil {
 			return notFound(err)
 		}
 		if b.ID == 0 {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO boards (slug, name, description, category_id, position, thread_limit)
-				VALUES (?, ?, ?, ?, ?, ?)`, b.Slug, b.Name, b.Description, b.CategoryID, b.Position, b.ThreadLimit); err != nil {
+			res, err := tx.ExecContext(ctx, `INSERT INTO boards (slug, name, description, category_id, position, thread_limit)
+				VALUES (?, ?, ?, ?, `+atEnd+`, ?)`, b.Slug, b.Name, b.Description, b.CategoryID, b.CategoryID, b.ThreadLimit)
+			if err != nil {
+				return err
+			}
+			if b.ID, err = res.LastInsertId(); err != nil {
 				return err
 			}
 			return s.record(ctx, tx, ActBoardNew, slashed(b.Slug), "", time.Time{})
 		}
-		was, err := scanBoard(tx.QueryRowContext(ctx, boardSelect+"WHERE b.id = ?", b.ID))
-		if err != nil {
+		b.Position, b.Threads, b.Archived = was.Position, was.Threads, was.Archived
+		if b == was {
+			return nil
+		}
+		if err := spread(ctx, tx, was.CategoryID); err != nil {
 			return err
 		}
-		if err := must(tx.ExecContext(ctx, `UPDATE boards SET slug = ?, name = ?, description = ?, category_id = ?, position = ?,
-			thread_limit = ? WHERE id = ?`, b.Slug, b.Name, b.Description, b.CategoryID, b.Position, b.ThreadLimit, b.ID)); err != nil {
+		if b.CategoryID != was.CategoryID {
+			if _, err := tx.ExecContext(ctx, "UPDATE boards SET position = "+atEnd+", category_id = ? WHERE id = ?", b.CategoryID, b.CategoryID, b.ID); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE boards SET slug = ?, name = ?, description = ?, thread_limit = ? WHERE id = ?",
+			b.Slug, b.Name, b.Description, b.ThreadLimit, b.ID); err != nil {
 			return err
 		}
 		if err := s.archiveOverflow(ctx, tx, b.ID); err != nil {
 			return err
 		}
-		if b.Threads = was.Threads; b == was {
-			return nil
-		}
 		return s.record(ctx, tx, ActBoardEdit, slashed(b.Slug), renamed(slashed(was.Slug), slashed(b.Slug)), time.Time{})
 	})
+	return b.ID, err
 }
 
 // deleteEmpty takes an SQL expression for the name in the log.
@@ -585,7 +615,10 @@ func (s *Store) DeletePost(ctx context.Context, id int64) (gone bool, err error)
 	return gone, err
 }
 
+// MaxSlug is the longest address of a board.
+const MaxSlug = 12
+
 // ValidSlug reports whether s can be used as a board address.
 func ValidSlug(s string) bool {
-	return s != "" && len(s) <= 12 && strings.Trim(s, "abcdefghijklmnopqrstuvwxyz0123456789") == ""
+	return s != "" && len(s) <= MaxSlug && strings.Trim(s, "abcdefghijklmnopqrstuvwxyz0123456789") == ""
 }

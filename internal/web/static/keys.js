@@ -23,7 +23,7 @@
   // row belongs here and, for its look, to "What is selected" in app.css.
   const ITEMS = [
     ".item", ".posts > .post", ".narrow .found", ".list > li", ".stat tbody tr", ".chart-box", ".facts > dt",
-    ".fields > .field", ".brand-form", ".push", ".manage > .inline", ".manage > details", ".narrow > .board-form",
+    ".fields > .field", ".brand-form", ".push", ".cat > .head", ".brd", "details.add",
     ".narrow > form.inline:not(.search)", ".pager a",
   ].join();
   const main = document.getElementById("main");
@@ -216,6 +216,16 @@
     if (body) body.focus();
   }
 
+  // The handle of a row that can be moved, see sort.js.
+  const handle = (item) => {
+    const grip = item && item.querySelector(".grip");
+    return grip && visible(grip) ? grip : null;
+  };
+  function grab() {
+    const grip = handle(selected());
+    if (grip) grip.focus();
+  }
+
   function newThread() {
     const board = currentBoard();
     go(board ? `/new?board=${encodeURIComponent(board)}` : "/new");
@@ -244,6 +254,8 @@
       if (menu) {
         menu.open = false;
         menu.querySelector("summary").focus();
+      } else if (e.target.closest(".grip")) {
+        select(e.target.closest(ITEMS), { focus: true });
       } else if (e.target.closest(".compose")) {
         e.target.blur();
       } else if (busy(e) && !document.fullscreenElement && !escaped) {
@@ -271,7 +283,7 @@
       }
       return;
     }
-    const act = { r: reply, n: newThread, g: () => go("/feed"), a: switchIdentity, "?": () => showDialog(help) }[e.key.toLowerCase()];
+    const act = { r: reply, n: newThread, g: () => go("/feed"), m: grab, a: switchIdentity, "?": () => showDialog(help) }[e.key.toLowerCase()];
     if (act) {
       e.preventDefault();
       act();
@@ -302,17 +314,20 @@
   function hints() {
     const at = document.activeElement, feed = document.querySelector("#feed .feed-post"), item = selected();
     const form = document.getElementById("thread-form"), all = items(), rows = strips();
+    const carried = at.closest(".grip");
     const writing = !!busy({ target: at }) && !(form && form.contains(at)) && !at.closest("dialog, .menu");
     const inStrip = rows.some((s) => s.contains(at)), grid = !inStrip && !!(item || all[0])?.closest(".catalog");
     const show = {
-      move: all.length > 0 || !!feed,
+      move: !carried && (all.length > 0 || !!feed),
+      carry: !!carried,
+      m: !carried && !!handle(item),
       side: grid || rows.length > 0,
-      Enter: inStrip || !!feed || !!item && !!(link(item) || field(item)),
+      Enter: !carried && (inStrip || !!feed || !!item && !!(link(item) || field(item))),
       r: threadPosts ? !!form && !form.hidden : feed ? !!document.querySelector(".feed-reply") : !!threadOf(item),
     };
     document.querySelectorAll(".keys [data-hint]").forEach((h) => {
       const name = h.dataset.hint;
-      h.hidden = name === "back" ? !writing : writing || name in show && !show[name];
+      h.hidden = name === "back" ? !writing && !carried : writing || name in show && !show[name];
       if (name === "side") h.lastElementChild.textContent = grid ? h.dataset.grid : (inStrip ? at.closest(".quick") : rows[rows.length - 1]?.matches(".quick")) ? h.dataset.boards : h.dataset.tabs;
     });
   }

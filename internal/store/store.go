@@ -33,6 +33,8 @@ var (
 	ErrInvite    = errors.New("invite is not valid")
 	ErrClosed    = errors.New("thread does not accept replies")
 	ErrNotEmpty  = errors.New("not empty")
+	ErrStale     = errors.New("the order has changed meanwhile")
+	ErrOrder     = errors.New("the order does not have the same items")
 	ErrLastAdmin = errors.New("last admin")
 	ErrSetupDone = errors.New("setup already done")
 	ErrTooNew    = errors.New("database was created by a newer version")

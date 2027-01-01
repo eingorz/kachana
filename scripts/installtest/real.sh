@@ -49,7 +49,7 @@ good 'the printed code creates the admin' web -o /dev/null -d name=sef -d passwo
 same 'the setup continues' "$(web -o /dev/null -w '%{redirect_url}' $BASE/setup)" "$BASE/setup/look"
 send /setup/look -F name=Rybnik -F anon_name=Kapr -F accent=#7aa2f7 -F theme=light -F lang=en
 send /setup/mascot -F use=colour -F image=@/media/icon.png
-send /setup/boards -F on0=1 -F slug0=b -F name0=Cokoliv -F category0=Obecne
+send /setup/boards -F item=c0 -F category0=Obecne -F item=b0 -F on0=1 -F slug0=b -F name0=Cokoliv
 invite=$(web $BASE/setup/invite | sed -n 's/.*value="[^"]*\(\/invite\/[^"]*\)".*/\1/p')
 send /setup/invite
 same 'the setup is over' "$(web -o /dev/null -w '%{redirect_url}' "$BASE/setup?code=$code")" "$BASE/"

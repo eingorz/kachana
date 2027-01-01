@@ -33,6 +33,9 @@ data directory: kachana.db (SQLite), uploads/, kachana.conf
   Charts are SVG made on the server in `internal/web/chart.go`; each comes with a hidden table for screen readers.
 - **Log of moderation:** `store` writes it in the same transaction as the change, when the context says who is behind it (`store.By`,
   set for every request in `internal/web/server.go`). A new kind of change needs a call of `record` and a text `log.*`.
+- **Order** of boards and reactions: `static/sort.js` sends the whole new order together with the one it began with, and
+  `internal/store/order.go` refuses it when somebody changed the list meanwhile or something is missing. Other forms in the list are
+  ordinary ones; the script takes the new list from the page that comes back.
 - **Feed:** first posts of threads, unseen ones first, then the others without an end. A post counts as seen after 0.8 seconds on the
   screen. The cursor is encrypted, because it contains a counter shared by everyone.
 - **Live replies:** server-sent events in `internal/web/live.go`. Each connection renders the thread as the page would for that

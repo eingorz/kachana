@@ -1,33 +1,39 @@
 {{define "content"}}{{$p := .}}<div class="narrow wide">
 {{template "manage" .}}
+<div class="sorter" data-sorter="/admin/boards/order">{{template "sort-status" pair $p (.T "sort.hint_boards")}}
+<div data-list data-order="{{.Data.Order}}">
 {{template "error" .}}
-{{range $cat := .Data}}<section class="manage">
-<div class="inline"><form class="inline grow" method="post" action="/admin/categories">{{template "csrf" $p}}<input type="hidden" name="id" value="{{.ID}}">
-<label>{{$p.T "boards.category"}}<input name="name" value="{{.Name}}" maxlength="40" required></label><label class="tiny">{{$p.T "boards.position"}}<input type="number" name="position" value="{{.Position}}" min="0" max="1000"></label><button class="small">{{$p.T "action.save"}}</button></form>
-{{if not .Boards}}<form method="post" action="/admin/categories/{{.ID}}/delete">{{template "csrf" $p}}<button class="small danger">{{$p.T "action.delete"}}</button></form>{{end}}</div>
-{{range .Boards}}{{$b := .}}<details><summary><span class="mono">/{{.Slug}}/</span> {{.Name}}</summary>
+<form method="post" action="/admin/boards/move" id="move">{{template "csrf" .}}</form>
+<div data-heads>{{range .Data.Categories}}{{$c := .}}<section class="cat" data-item="{{.Mover.Item}}" id="{{.Mover.Item}}">
+<div class="head">{{template "mover" pair $p .Mover}}
+<form class="rename" method="post" action="/admin/categories">{{template "csrf" $p}}<input type="hidden" name="id" value="{{.ID}}">
+<input name="name" value="{{.Name}}" maxlength="40" autocomplete="off" aria-label="{{$p.T "boards.category_name"}}" required><button class="small">{{$p.T "action.save"}}</button></form>
+<form class="if-empty" method="post" action="/admin/categories/{{.ID}}/delete">{{template "csrf" $p}}<button class="plain danger">{{$p.T "action.delete"}}</button></form><button type="button" class="plain if-full" disabled>{{$p.T "boards.category_full"}}</button></div>
+<ul class="rows" data-rows>{{range .Rows}}{{$b := .}}<li class="brd" data-item="{{.Mover.Item}}" id="{{.Mover.Item}}">{{template "mover" pair $p .Mover}}
+<details name="board"{{if .Form.Field}} open{{end}}><summary><span class="slug">/{{.Slug}}/</span><b>{{.Name}}</b><span class="about">{{.Description}}</span><span class="count">{{if and .Archived (not .Threads)}}{{$p.N "count.archived" .Archived}}{{else}}{{$p.N "count.threads" .Threads}}{{end}}</span></summary>
 <form method="post" action="/admin/boards" class="board-form">{{template "csrf" $p}}<input type="hidden" name="id" value="{{.ID}}">
-<label>{{$p.T "boards.slug"}}<input name="slug" value="{{.Slug}}" maxlength="12" required></label>
-<label>{{$p.T "boards.name"}}<input name="name" value="{{.Name}}" maxlength="60" required></label>
-<label class="full">{{$p.T "boards.description"}}<input name="description" value="{{.Description}}" maxlength="200"></label>
-<label>{{$p.T "boards.category"}}<select name="category">{{range $p.Data}}<option value="{{.ID}}"{{if eq .ID $b.CategoryID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
-<label>{{$p.T "boards.thread_limit"}}<input type="number" name="thread_limit" value="{{.ThreadLimit}}" min="1" max="10000" required></label>
-<label>{{$p.T "boards.position"}}<input type="number" name="position" value="{{.Position}}" min="0" max="1000"></label>
-<button>{{$p.T "action.save"}}</button></form>
-<form method="post" action="/admin/boards/{{.ID}}/delete" data-confirm="{{$p.T "boards.delete_confirm"}}">{{template "csrf" $p}}<button class="small danger">{{$p.T "boards.delete"}}</button></form>
-</details>{{end}}
-</section>{{end}}
-{{if .Data}}<h2>{{.T "boards.new_board"}}</h2>
-<form method="post" action="/admin/boards" class="board-form">{{template "csrf" .}}
-<label>{{.T "boards.slug"}}<input name="slug" maxlength="12" placeholder="b" required></label>
-<label>{{.T "boards.name"}}<input name="name" maxlength="60" required></label>
-<label class="full">{{.T "boards.description"}}<input name="description" maxlength="200"></label>
-<label>{{.T "boards.category"}}<select name="category">{{range .Data}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
-<label>{{.T "boards.thread_limit"}}<input type="number" name="thread_limit" value="100" min="1" max="10000" required></label>
-<label>{{.T "boards.position"}}<input type="number" name="position" value="0" min="0" max="1000"></label>
-<button class="primary">{{.T "boards.create"}}</button></form>{{end}}
-<h2>{{.T "boards.new_category"}}</h2>
-{{if not .Data}}<p class="muted">{{.T "boards.need_category"}}</p>{{end}}
-<form method="post" action="/admin/categories" class="inline">{{template "csrf" .}}<input type="hidden" name="position" value="{{len .Data}}">
-<input name="name" maxlength="40" aria-label="{{.T "boards.category"}}" required><button{{if not .Data}} class="primary"{{end}}>{{.T "boards.create_category"}}</button></form>
-</div>{{end}}
+{{template "board-fields" pair $p .Form}}
+<label class="full no-js">{{$p.T "boards.category"}}<select name="category">{{range $p.Data.Categories}}<option value="{{.ID}}"{{if eq .ID $b.CategoryID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label><input type="hidden" name="category_was" value="{{.CategoryID}}">
+<div class="full buttons"><button class="primary">{{$p.T "action.save"}}</button><a class="button" href="/admin/boards" data-cancel>{{$p.T "crop.cancel"}}</a>
+{{if .Empty}}<button class="danger" form="delete{{.ID}}">{{$p.T "boards.delete"}}</button>{{else}}<button type="button" disabled>{{$p.T "error.not_empty_board"}}</button>{{end}}</div></form>
+{{if .Empty}}<form id="delete{{.ID}}" method="post" action="/admin/boards/{{.ID}}/delete" data-confirm="{{$p.T "boards.delete_confirm"}} /{{.Slug}}/">{{template "csrf" $p}}</form>{{end}}
+</details></li>{{end}}</ul>
+<details class="add" name="board"{{if .New.Field}} open{{end}}><summary>+ {{$p.T "boards.board"}}</summary>
+<form method="post" action="/admin/boards" class="board-form">{{template "csrf" $p}}<input type="hidden" name="category" value="{{.ID}}">
+{{template "board-fields" pair $p .New}}
+<div class="full buttons"><button class="primary">{{$p.T "boards.create"}}</button><a class="button" href="/admin/boards" data-cancel>{{$p.T "crop.cancel"}}</a></div></form></details>
+</section>{{end}}</div>
+<details class="add" name="board"{{if not .Data.Categories}} open{{end}}><summary>+ {{.T "boards.category_lower"}}</summary>
+<form method="post" action="/admin/categories" class="board-form">{{template "csrf" .}}
+{{if not .Data.Categories}}<p class="full muted">{{.T "boards.need_category"}}</p>{{end}}
+<label class="full">{{.T "boards.category_name"}}<input name="name" maxlength="40" autocomplete="off" required></label>
+<div class="full buttons"><button class="primary">{{.T "boards.create_category"}}</button><a class="button" href="/admin/boards" data-cancel>{{.T "crop.cancel"}}</a></div></form></details>
+</div></div></div><script src="/static/sort.js?v={{.Version}}" defer></script>{{end}}
+
+{{/* .V is a boardForm */}}
+{{define "board-fields"}}{{$p := .P}}{{with .V}}{{$field := .Field}}{{$new := not .ID}}
+<label>{{$p.T "boards.name"}}<input name="name" value="{{.Name}}" maxlength="60" autocomplete="off" required{{if $new}} data-title{{end}}{{if eq $field "name"}} autofocus aria-invalid="true"{{end}}></label>
+<label>{{$p.T "boards.slug"}}<span class="affix">/<input name="slug" value="{{.Slug}}" maxlength="12" autocomplete="off" autocapitalize="none" spellcheck="false"{{if $new}} data-slug placeholder="{{$p.T "boards.slug_auto"}}"{{else}} required{{end}}{{if eq $field "slug"}} autofocus aria-invalid="true" aria-describedby="wrong"{{end}}>/</span>{{if eq $field "slug"}}<span class="error" role="alert" id="wrong">{{.Error}}</span>{{end}}</label>
+<label class="full">{{$p.T "boards.description_optional"}}<input name="description" value="{{.Description}}" maxlength="200" autocomplete="off"{{if eq $field "description"}} autofocus{{end}}></label>
+<details class="full"{{if eq $field "limit"}} open{{end}}><summary>{{$p.T "boards.more"}}</summary><label>{{$p.T "boards.thread_limit"}}<input type="number" name="thread_limit" value="{{.Limit}}" min="1" max="10000"{{if not $new}} required{{end}}{{if eq $field "limit"}} autofocus{{end}}></label></details>
+{{if and $field (ne $field "slug")}}<p class="full error" role="alert">{{.Error}}</p>{{end}}{{end}}{{end}}

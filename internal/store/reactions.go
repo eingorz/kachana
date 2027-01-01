@@ -169,12 +169,17 @@ func (s *Store) seedReactions(ctx context.Context) error {
 	return nil
 }
 
+// SamePlace as a position leaves a reaction where it is and puts a new one to
+// the end.
+const SamePlace = -1
+
 func insertReaction(ctx context.Context, tx *sql.Tx, name string, position int, key string, im *media.Image) error {
 	file, err := insertFile(ctx, tx, key, upload{image: im})
 	if err != nil {
 		return err
 	}
-	res, err := tx.ExecContext(ctx, "INSERT INTO reactions (name, file_id, position) VALUES (?, ?, ?) ON CONFLICT (name) DO NOTHING", name, file, position)
+	res, err := tx.ExecContext(ctx, `INSERT INTO reactions (name, file_id, position)
+		VALUES (?1, ?2, iif(?3 < 0, (SELECT coalesce(max(position) + 1, 0) FROM reactions), ?3)) ON CONFLICT (name) DO NOTHING`, name, file, position)
 	if err != nil {
 		return err
 	}
@@ -185,8 +190,10 @@ func insertReaction(ctx context.Context, tx *sql.Tx, name string, position int, 
 }
 
 // Reactions lists all of them, retired ones last.
-func (s *Store) Reactions(ctx context.Context) ([]Reaction, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT r.id, r.name, f.key, r.position, r.retired
+func (s *Store) Reactions(ctx context.Context) ([]Reaction, error) { return reactions(ctx, s.db) }
+
+func reactions(ctx context.Context, db querier) ([]Reaction, error) {
+	rows, err := db.QueryContext(ctx, `SELECT r.id, r.name, f.key, r.position, r.retired
 		FROM reactions r JOIN files f ON f.id = r.file_id ORDER BY r.retired, r.position, r.id`)
 	if err != nil {
 		return nil, err
@@ -233,6 +240,9 @@ func (s *Store) SaveReaction(ctx context.Context, r Reaction) error {
 		was := Reaction{ID: r.ID, Key: r.Key}
 		if err := tx.QueryRowContext(ctx, "SELECT name, position, retired FROM reactions WHERE id = ?", r.ID).Scan(&was.Name, &was.Position, &was.Retired); err != nil {
 			return notFound(err)
+		}
+		if r.Position == SamePlace {
+			r.Position = was.Position
 		}
 		if was == r {
 			return nil

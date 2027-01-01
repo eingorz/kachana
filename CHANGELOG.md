@@ -3,6 +3,8 @@
 ## Unreleased
 
 - The admin can write any text in place of the name on the main page, without changing the name of the instance
+- Boards, categories and reactions are sorted by dragging, or with the keyboard, instead of typing numbers; the order is saved at
+  once and can be undone. A new board needs only a name, and its settings open right in the list
 - The arrow keys work on every page: up and down choose a row, left and right a tab or a board, Enter opens it
 - The bar at the bottom shows only the keys that work at the moment
 

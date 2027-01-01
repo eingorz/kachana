@@ -186,11 +186,14 @@ func (s *Server) saveSetupStep(q *request) error {
 			return err
 		}
 	case "boards":
-		rows := q.readBoardRows()
+		rows, changed := q.readPicked()
+		if changed {
+			return q.showSetupBoards(rows, nil)
+		}
 		cats, err := pickBoards(rows)
 		if err == nil && len(cats) > 0 {
 			if err = s.store.AddBoards(q.Context(), cats); errors.Is(err, store.ErrNameTaken) {
-				err = invalid("error.slug_taken")
+				err = invalid("error.slug_taken_one")
 			}
 		}
 		if isFormError(err) {
@@ -229,90 +232,140 @@ func (s *Server) saveSetupStep(q *request) error {
 	return q.redirect("/setup/" + next)
 }
 
-// boardRow is one line of the form with the first boards.
-type boardRow struct {
-	N                    int
-	On                   bool
-	Slug, Name, Category string
+// pickedCategory and pickedBoard are parts of the form with the first boards.
+// Nothing exists until it is sent, so they are numbered by the page.
+type pickedCategory struct {
+	N     int
+	Name  string
+	Mover mover
+	Rows  []pickedBoard
+	New   bool // just added
 }
 
-const maxBoardRows = 20
+type pickedBoard struct {
+	N          int
+	On         bool
+	Slug, Name string
+	Mover      mover
+	New        bool
+}
 
-func (q *request) boardIdeas() []boardRow {
-	var out []boardRow
-	for _, b := range []struct {
-		slug, category string
-		on             bool
+const maxPicked = 100 // boards and categories together
+
+func (q *request) boardIdeas() []pickedCategory {
+	out := []pickedCategory{{Name: q.T("setup.category_general")}, {N: 1, Name: q.T("setup.category_hobbies")}}
+	for i, b := range []struct {
+		slug     string
+		category int
+		on       bool
 	}{
-		{"b", "general", true}, {"foto", "general", true}, {"meme", "general", true},
-		{"hry", "hobbies", true}, {"hudba", "hobbies", true}, {"film", "hobbies", true}, {"jidlo", "hobbies", true},
-		{"tech", "hobbies", false}, {"sport", "hobbies", false},
+		{"b", 0, true}, {"foto", 0, true}, {"meme", 0, true},
+		{"hry", 1, true}, {"hudba", 1, true}, {"film", 1, true}, {"jidlo", 1, true}, {"tech", 1, false}, {"sport", 1, false},
 	} {
 		// "slug Name", because the address is translated too.
-		board, category := "setup.board_"+b.slug, "setup.category_"+b.category
-		slug, name, _ := strings.Cut(q.T(board), " ")
-		out = append(out, boardRow{len(out), b.on, slug, name, q.T(category)})
-	}
-	for range 3 {
-		out = append(out, boardRow{N: len(out), On: true})
+		key := "setup.board_" + b.slug
+		slug, name, _ := strings.Cut(q.T(key), " ")
+		out[b.category].Rows = append(out[b.category].Rows, pickedBoard{N: i, On: b.on, Slug: slug, Name: name})
 	}
 	return out
 }
 
-func (q *request) readBoardRows() []boardRow {
-	var out []boardRow
-	for i := range maxBoardRows {
-		n := strconv.Itoa(i)
-		if !q.PostForm.Has("slug" + n) {
-			break
-		}
-		out = append(out, boardRow{i, q.PostFormValue("on"+n) != "", cleanSlug(q.PostFormValue("slug" + n)),
-			strings.TrimSpace(q.PostFormValue("name" + n)), strings.TrimSpace(q.PostFormValue("category" + n))})
-	}
-	return out
-}
-
-// pickBoards checks the ticked rows and groups them into categories.
-func pickBoards(rows []boardRow) ([]store.Category, error) {
-	var out []store.Category
-	seen := map[string]bool{}
-	for _, r := range rows {
-		if !r.On || r.Slug == "" && r.Name == "" {
+// readPicked reads the form. The fields called item give the order, as in
+// store.BoardOrder, and the number of an item is a part of the names of its
+// other fields. The form has buttons that only change it: they report changed.
+func (q *request) readPicked() (out []pickedCategory, changed bool) {
+	order, seen, free := []string{}, map[string]bool{}, 0
+	for _, item := range q.PostForm["item"] {
+		n, err := strconv.Atoi(strings.TrimLeft(item, "bc"))
+		if err != nil || n < 0 || n > 1e6 || seen[item] || item != "b"+strconv.Itoa(n) && item != "c"+strconv.Itoa(n) ||
+			len(order) == 0 && item[0] != 'c' || len(order) == maxPicked {
 			continue
 		}
-		if !store.ValidSlug(r.Slug) {
-			return nil, invalid("error.slug")
+		order, free, seen[item] = append(order, item), max(free, n+1), true
+	}
+	if q.PostForm.Has("up") || q.PostForm.Has("down") {
+		order, _ = q.shifted(order)
+		changed = true
+	}
+	added := ""
+	if to := q.PostFormValue("add"); to != "" && len(order) < maxPicked-1 {
+		if added = "b" + strconv.Itoa(free); to == "category" {
+			order = append(order, "c"+strconv.Itoa(free), added)
+		} else if i := slices.Index(order, to); i >= 0 {
+			for i++; i < len(order) && order[i][0] != 'c'; i++ {
+			}
+			order = slices.Insert(order, i, added)
 		}
-		if seen[r.Slug] {
-			return nil, invalid("error.slug_taken")
+	}
+	for _, item := range order {
+		n, _ := strconv.Atoi(item[1:])
+		if item[0] == 'c' {
+			out = append(out, pickedCategory{N: n, Name: strings.TrimSpace(q.PostFormValue("category" + item[1:])), New: added == "b"+item[1:]})
+			continue
 		}
-		seen[r.Slug] = true
-		name, err := oneLine(r.Name, 60)
-		if err != nil {
-			return nil, err
+		c := &out[len(out)-1]
+		c.Rows = append(c.Rows, pickedBoard{N: n, On: item == added || q.PostFormValue("on"+item[1:]) != "", New: item == added && !c.New,
+			Slug: cleanSlug(q.PostFormValue("slug" + item[1:])), Name: strings.TrimSpace(q.PostFormValue("name" + item[1:]))})
+	}
+	return out, changed || q.PostForm.Has("add")
+}
+
+// pickBoards checks the ticked rows. Categories without any are left out.
+func pickBoards(picked []pickedCategory) ([]store.Category, error) {
+	var out []store.Category
+	seen := map[string]bool{}
+	for _, c := range picked {
+		for _, r := range c.Rows {
+			if !r.On || r.Slug == "" && r.Name == "" {
+				continue
+			}
+			if r.Slug == "" {
+				if r.Slug = slugFrom(r.Name); r.Slug == "" {
+					return nil, invalid("error.slug_empty")
+				}
+			}
+			if !store.ValidSlug(r.Slug) {
+				return nil, invalid("error.slug")
+			}
+			if seen[r.Slug] {
+				return nil, invalid("error.slug_taken", "/"+r.Slug+"/")
+			}
+			seen[r.Slug] = true
+			name, err := oneLine(r.Name, 60)
+			if err != nil {
+				return nil, err
+			}
+			category, err := oneLine(c.Name, 40)
+			if err != nil {
+				return nil, invalid("setup.no_category", r.Slug)
+			}
+			i := slices.IndexFunc(out, func(c store.Category) bool { return c.Name == category })
+			if i < 0 {
+				i = len(out)
+				out = append(out, store.Category{Name: category})
+			}
+			out[i].Boards = append(out[i].Boards, store.Board{Slug: r.Slug, Name: name, ThreadLimit: defaultThreadLimit})
 		}
-		category, err := oneLine(r.Category, 40)
-		if err != nil {
-			return nil, invalid("setup.no_category", r.Slug)
-		}
-		i := slices.IndexFunc(out, func(c store.Category) bool { return c.Name == category })
-		if i < 0 {
-			i = len(out)
-			out = append(out, store.Category{Name: category})
-		}
-		out[i].Boards = append(out[i].Boards, store.Board{Slug: r.Slug, Name: name, ThreadLimit: 100})
 	}
 	return out, nil
 }
 
 // showSetupBoards offers the first boards, or shows the ones that exist.
-func (q *request) showSetupBoards(rows []boardRow, formErr error) error {
+func (q *request) showSetupBoards(rows []pickedCategory, formErr error) error {
 	cats, err := q.s.store.Categories(q.Context())
 	if err != nil {
 		return err
 	}
+	for i := range rows {
+		c := &rows[i]
+		c.Mover = mover{"c" + strconv.Itoa(c.N), c.Name, i == 0, i == len(rows)-1}
+		for j := range c.Rows {
+			b := &c.Rows[j]
+			b.Mover = mover{"b" + strconv.Itoa(b.N), b.Name, i == 0 && j == 0, i == len(rows)-1 && j == len(c.Rows)-1}
+		}
+	}
 	return q.showStep("boards", struct {
-		Rows   []boardRow
+		Rows   []pickedCategory
 		Have   []store.Category
 		Import string
 	}{rows, cats, q.s.ImportCommand}, formErr)

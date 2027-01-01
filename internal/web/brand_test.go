@@ -89,11 +89,11 @@ func TestSetupSteps(t *testing.T) {
 
 	page := admin.must(admin.get("/setup/boards"), 200).body
 	contains(t, page, "kachana import &#39;moje data&#39;", `value="foto"`)
-	bad := admin.must(admin.post("/setup/boards", "on0", "1", "slug0", "Á", "name0", "Áčko", "category0", "Obecné"), 422).body
-	contains(t, bad, "Zkratka může mít", "Áčko")
-	admin.must(admin.post("/setup/boards", "on0", "1", "slug0", "b", "name0", "B", "category0", "O", "on1", "1", "slug1", "b", "name1", "C", "category1", "O"), 422)
-	admin.must(admin.post("/setup/boards", "on0", "1", "slug0", "/B/", "name0", "Cokoliv", "category0", "Obecné",
-		"slug1", "hry", "name1", "Hry", "category1", "Obecné", "on2", "1", "slug2", "", "name2", "", "category2", ""), 303)
+	bad := admin.must(admin.post("/setup/boards", "item", "c0", "category0", "Obecné", "item", "b0", "on0", "1", "slug0", "Á", "name0", "Áčko"), 422).body
+	contains(t, bad, "Adresa může mít", "Áčko")
+	admin.must(admin.post("/setup/boards", "item", "c0", "category0", "O", "item", "b0", "on0", "1", "slug0", "b", "name0", "B", "item", "b1", "on1", "1", "slug1", "b", "name1", "C"), 422)
+	admin.must(admin.post("/setup/boards", "item", "c0", "category0", "Obecné", "item", "b0", "on0", "1", "slug0", "/B/", "name0", "Cokoliv",
+		"item", "b1", "slug1", "hry", "name1", "Hry", "item", "c2", "category2", "", "item", "b2", "on2", "1", "slug2", "", "name2", ""), 303)
 	cats, err := e.st.Categories(context.Background())
 	if err != nil || len(cats) != 1 || len(cats[0].Boards) != 1 || cats[0].Boards[0].Slug != "b" {
 		t.Fatalf("%+v %v", cats, err)

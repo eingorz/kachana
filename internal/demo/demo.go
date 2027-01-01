@@ -127,7 +127,7 @@ func Fill(ctx context.Context, st *store.Store, lang string) error {
 		}
 		for j, b := range c.Boards {
 			b.CategoryID, b.Position = c.ID, j
-			if err := st.SaveBoard(ctx, b); err != nil {
+			if _, err := st.SaveBoard(ctx, b); err != nil {
 				return err
 			}
 			saved, err := st.Board(ctx, b.Slug)

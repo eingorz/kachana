@@ -2,18 +2,22 @@
 <h1>{{.T "setup.step_boards"}}</h1>
 <p class="muted">{{if .Data.Have}}{{.T "setup.boards_have"}}{{else}}{{.T "setup.boards_intro"}}{{end}}</p>
 {{template "error" .}}
-<form method="post" action="/setup/boards" class="fields brand-form">{{template "csrf" .}}
+<form method="post" action="/setup/boards" class="fields brand-form" id="move">{{template "csrf" .}}
+<button hidden>{{.T "setup.next"}}</button>
 {{if .Data.Have}}{{range .Data.Have}}<p>{{.Name}}: {{range .Boards}}<span class="slug">/{{.Slug}}/</span> {{.Name}} {{end}}</p>{{end}}
-{{else}}<div class="board-rows">{{range .Data.Rows}}<div class="board-pick">
+{{else}}<div class="sorter picks" data-sorter>{{template "sort-status" pair $p (.T "sort.hint_setup")}}
+<div data-list><div data-heads>{{range .Data.Rows}}<section class="cat" data-item="{{.Mover.Item}}"><div class="head">{{template "mover" pair $p .Mover}}<input type="hidden" name="item" value="{{.Mover.Item}}">
+<input name="category{{.N}}" value="{{.Name}}" maxlength="40" autocomplete="off" aria-label="{{$p.T "boards.category_name"}}" placeholder="{{$p.T "boards.category_name"}}"{{if .New}} autofocus{{end}}></div>
+<ul class="rows" data-rows>{{range .Rows}}<li class="brd pick" data-item="{{.Mover.Item}}">{{template "mover" pair $p .Mover}}<input type="hidden" name="item" value="{{.Mover.Item}}">
 <input type="checkbox" name="on{{.N}}" value="1" aria-label="{{$p.T "setup.board_on"}}"{{if .On}} checked{{end}}>
-<input name="slug{{.N}}" value="{{.Slug}}" maxlength="12" autocapitalize="none" autocomplete="off" aria-label="{{$p.T "boards.slug"}}"{{if not .Slug}} placeholder="{{$p.T "setup.slug_hint"}}"{{end}}>
-<input name="name{{.N}}" value="{{.Name}}" maxlength="60" autocomplete="off" aria-label="{{$p.T "boards.name"}}"{{if not .Name}} placeholder="{{$p.T "boards.name"}}"{{end}}>
-<input name="category{{.N}}" value="{{.Category}}" maxlength="40" autocomplete="off" aria-label="{{$p.T "boards.category"}}"{{if not .Category}} placeholder="{{$p.T "boards.category"}}"{{end}}>
-</div>{{end}}</div>{{end}}
+<input name="name{{.N}}" value="{{.Name}}" maxlength="60" autocomplete="off" aria-label="{{$p.T "boards.name"}}" placeholder="{{$p.T "boards.name"}}" data-title{{if .New}} autofocus{{end}}>
+<span class="affix">/<input name="slug{{.N}}" value="{{.Slug}}" maxlength="12" autocapitalize="none" autocomplete="off" spellcheck="false" aria-label="{{$p.T "boards.slug"}}" placeholder="{{$p.T "boards.slug_auto"}}" data-slug>/</span></li>{{end}}</ul>
+<button class="plain add" name="add" value="{{.Mover.Item}}" formnovalidate>+ {{$p.T "boards.board"}}</button></section>{{end}}</div>
+<button class="plain add" name="add" value="category" formnovalidate>+ {{.T "boards.category_lower"}}</button></div></div>{{end}}
 <button class="primary">{{.T "setup.next"}}</button>
 </form>
 {{if .Data.Import}}<h2 class="as-is">{{.T "setup.import_title"}}</h2>
 <p>{{.T "setup.import_note"}}</p>
 <div class="copy"><textarea class="command" readonly rows="3" spellcheck="false" aria-label="{{.T "setup.import_command"}}">{{.Data.Import}}</textarea><button type="button" class="small" data-copy data-done="{{.T "action.copied"}}">{{.T "action.copy"}}</button></div>
 <p class="muted">{{.T "setup.import_try"}}</p>{{end}}
-{{template "setup-later" .}}</div>{{end}}
+{{template "setup-later" .}}</div><script src="/static/sort.js?v={{.Version}}" defer></script>{{end}}

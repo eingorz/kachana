@@ -37,6 +37,9 @@ Slogan: *Easy private social media for your friends.*
 ### Boardy a thready
 - Thread vždy začíná obrázkem nebo videem, hlídá to server. Odpovědi být bez souboru můžou. Staré a naimportované thready bez
   obrázku fungují dál.
+- Boardy a kategorie se řadí přetažením za úchyt, myší i prstem, nebo šipkami. Uloží se to hned, jde to vrátit a změnu
+  od jiného admina to nepřepíše. Nový board potřebuje jen název, adresa se z něj doplní. Smazat jde jen prázdný board a
+  prázdná kategorie. Bez JavaScriptu jsou místo úchytu tlačítka nahoru a dolů. Stejně se řadí reakce a boardy v průvodci.
 - Boardy v kategoriích, katalog, thready s bumpem, `>>odkazy` s náhledem, greentext.
 - Po napsání `@` se u kurzoru nabídnou lidé podle jména. Pořadí je jen podle shody a abecedy, aby nenapovídalo, kdo píše anonymně.
 - Board má limit živých threadů. Přebytečné spadnou do archivu: jdou číst a objevují se ve feedu, ale nejde do nich psát. Nic se samo nemaže.

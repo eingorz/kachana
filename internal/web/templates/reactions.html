@@ -2,14 +2,17 @@
 {{template "manage" .}}
 {{template "error" .}}
 <p class="muted">{{.T "reactions.note"}}</p>
-<ul class="list">{{range .Data.List}}<li><form class="inline" method="post" action="/admin/reactions">{{template "csrf" $p}}<input type="hidden" name="id" value="{{.ID}}">
+<div class="sorter" data-sorter="/admin/reactions/order">{{template "sort-status" pair $p (.T "sort.hint_reactions")}}
+<div data-list data-order="{{.Data.Order}}">
+<form method="post" action="/admin/reactions/move" id="move">{{template "csrf" .}}</form>
+<ul class="list" data-rows>{{range .Data.List}}<li{{if not .Retired}} data-item="{{.Mover.Item}}"{{end}} id="{{.Mover.Item}}">{{if not .Retired}}{{template "mover" pair $p .Mover}}{{end}}
+<form class="inline" method="post" action="/admin/reactions">{{template "csrf" $p}}<input type="hidden" name="id" value="{{.ID}}">
 {{template "emote" pair $p .}}
 <label>{{$p.T "reactions.name"}}<input name="name" value="{{.Name}}" maxlength="24" required></label>
-<label class="tiny">{{$p.T "reactions.position"}}<input type="number" name="position" value="{{.Position}}" min="0" max="1000"></label>
 <span class="check"><input type="checkbox" id="retired{{.ID}}" name="retired" value="1"{{if .Retired}} checked{{end}}><label for="retired{{.ID}}">{{$p.T "reactions.retired"}}</label></span>
-<button class="small">{{$p.T "action.save"}}</button></form></li>{{end}}</ul>
+<button class="small">{{$p.T "action.save"}}</button></form></li>{{end}}</ul></div></div>
 <h2>{{.T "reactions.new"}}</h2>
-<form class="inline" method="post" action="/admin/reactions" enctype="multipart/form-data">{{template "csrf" .}}<input type="hidden" name="position" value="{{.Data.Next}}"><input type="hidden" name="crop" autocomplete="off">
+<form class="inline" method="post" action="/admin/reactions" enctype="multipart/form-data">{{template "csrf" .}}<input type="hidden" name="crop" autocomplete="off">
 <label class="file"><input type="file" name="image" data-crop="20" data-crop-whole accept="image/png,image/webp,image/gif" required><span data-empty="{{.T "reactions.pick"}}">{{.T "reactions.pick"}}</span></label>
 <input name="name" maxlength="24" placeholder="{{.T "reactions.name"}}" aria-label="{{.T "reactions.name"}}" autocomplete="off" required>
 <button class="primary">{{.T "reactions.add"}}</button></form>
@@ -19,4 +22,4 @@
 <form class="inline" method="post" action="/admin/reactions/import" enctype="multipart/form-data">{{template "csrf" .}}
 <label class="file"><input type="file" name="pack" accept=".zip,application/zip" required><span data-empty="{{.T "pack.pick"}}">{{.T "pack.pick"}}</span></label>
 <button>{{.T "pack.check"}}</button></form>
-</div>{{template "cropper" .}}{{end}}
+</div>{{template "cropper" .}}<script src="/static/sort.js?v={{.Version}}" defer></script>{{end}}

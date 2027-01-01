@@ -182,8 +182,8 @@ func (s *Store) SetSetup(ctx context.Context, step string) error {
 // AddBoards creates categories with their boards, all or nothing.
 func (s *Store) AddBoards(ctx context.Context, cats []Category) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
-		for i, c := range cats {
-			res, err := tx.ExecContext(ctx, "INSERT INTO categories (name, position) VALUES (?, ?)", c.Name, i)
+		for _, c := range cats {
+			res, err := tx.ExecContext(ctx, "INSERT INTO categories (name, position) SELECT ?, coalesce(max(position) + 1, 0) FROM categories", c.Name)
 			if err != nil {
 				return err
 			}

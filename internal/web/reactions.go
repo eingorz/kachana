@@ -81,36 +81,35 @@ func (s *Server) react(q *request) error {
 
 func (s *Server) reactionsPage(q *request) error { return q.showReactions(nil) }
 
+type reactionRow struct {
+	store.Reaction
+	Mover mover
+}
+
 func (q *request) showReactions(formErr error) error {
 	list, err := q.s.store.Reactions(q.Context())
 	if err != nil {
 		return err
 	}
-	next := 0
-	for _, r := range list {
-		next = max(next, r.Position+1)
+	order := store.ReactionOrder(list)
+	rows := make([]reactionRow, len(list))
+	for i, r := range list {
+		rows[i] = reactionRow{r, mover{Item: "r" + strconv.FormatInt(r.ID, 10), Name: ":" + r.Name + ":", First: i == 0, Last: i == len(order)-1}}
 	}
-	status := http.StatusOK
-	if formErr != nil {
-		status = http.StatusUnprocessableEntity
-	}
-	return q.renderErr(status, "reactions", q.T("reactions.title"), struct {
-		List []store.Reaction
-		Next int
-	}{list, next}, formErr)
+	return q.renderErr(formStatus(formErr), "reactions", q.T("reactions.title"), struct {
+		List  []reactionRow
+		Order string
+	}{rows, strings.Join(order, " ")}, formErr)
 }
 
 // saveReaction creates one when the form has no id.
 func (s *Server) saveReaction(q *request) error {
-	r := store.Reaction{Name: strings.ToLower(strings.Trim(q.text("name"), ": ")), Retired: q.PostFormValue("retired") != ""}
+	r := store.Reaction{Name: strings.ToLower(strings.Trim(q.text("name"), ": ")), Position: store.SamePlace, Retired: q.PostFormValue("retired") != ""}
 	r.ID, _ = strconv.ParseInt(q.PostFormValue("id"), 10, 64)
 	if !emotes.ValidName(r.Name) {
 		return q.showReactions(invalid("error.reaction_name"))
 	}
 	var err error
-	if r.Position, err = q.number("position", 0, 1000); err != nil {
-		return q.showReactions(err)
-	}
 	if r.ID != 0 {
 		err = s.store.SaveReaction(q.Context(), r)
 	} else {

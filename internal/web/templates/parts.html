@@ -212,6 +212,12 @@
 {{/* .V is a part of the longest line in percent */}}
 {{define "line"}}<svg class="line" aria-hidden="true"><rect width="{{pct .V}}" height="100%"/></svg>{{end}}
 
+{{/* above a list that sort.js can sort; .V is what one can do with it */}}
+{{define "sort-status"}}{{$p := .P}}<div class="sort-status" data-saved="{{$p.T "flash.order"}}" data-undone="{{$p.T "sort.undone"}}" data-failed="{{$p.T "sort.failed"}}" data-at="{{$p.T "sort.at"}}" data-in="{{$p.T "sort.in"}}" hidden><span role="status">{{.V}}</span><button type="button" class="plain" data-undo hidden>{{$p.T "sort.undo"}}</button><span class="sr" aria-live="polite"></span></div>{{end}}
+
+{{/* the handle of an item, and buttons for when scripts do not work. .V is a mover */}}
+{{define "mover"}}{{$p := .P}}{{with .V}}<button type="button" class="plain grip" aria-label="{{$p.T "sort.grip" .Name}}"><svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M1 1h2v2H1zM7 1h2v2H7zM1 7h2v2H1zM7 7h2v2H7zM1 13h2v2H1zM7 13h2v2H7z"/></svg></button><span class="steps-one no-js"><button class="plain" form="move" formnovalidate name="up" value="{{.Item}}" aria-label="{{$p.T "sort.up" .Name}}"{{if .First}} disabled{{end}}>↑</button><button class="plain" form="move" formnovalidate name="down" value="{{.Item}}" aria-label="{{$p.T "sort.down" .Name}}"{{if .Last}} disabled{{end}}>↓</button></span>{{end}}{{end}}
+
 {{/* the cropper for inputs with data-crop, see crop.js */}}
 {{define "cropper"}}<dialog class="cropper" id="cropper" aria-label="{{.T "crop.title"}}">
 <div class="bar"><span>{{.T "crop.title"}}</span></div>

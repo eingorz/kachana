@@ -138,7 +138,7 @@ func TestReportsOnceAndClosing(t *testing.T) {
 		t.Fatal(err)
 	}
 	cat, _ := st.SaveCategory(ctx, Category{Name: "K"})
-	if err := st.SaveBoard(ctx, Board{Slug: "b", Name: "B", CategoryID: cat, ThreadLimit: 5}); err != nil {
+	if _, err := st.SaveBoard(ctx, Board{Slug: "b", Name: "B", CategoryID: cat, ThreadLimit: 5}); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := st.Board(ctx, "b")

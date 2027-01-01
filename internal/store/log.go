@@ -26,12 +26,15 @@ const (
 	ActInviteNew      Action = "invite_new"
 	ActInviteRevoke   Action = "invite_revoke"
 	ActCategoryNew    Action = "category_new"
+	ActCategoryMove   Action = "category_move"
 	ActCategoryEdit   Action = "category_edit"
 	ActCategoryDelete Action = "category_delete"
 	ActBoardNew       Action = "board_new"
+	ActBoardMove      Action = "board_move"
 	ActBoardEdit      Action = "board_edit"
 	ActBoardDelete    Action = "board_delete"
 	ActReactionNew    Action = "reaction_new"
+	ActReactionMove   Action = "reaction_move"
 	ActReactionEdit   Action = "reaction_edit"
 	ActReactionImport Action = "reaction_import"
 	ActInstanceEdit   Action = "instance_edit"
@@ -49,8 +52,8 @@ const (
 
 // Actions lists all of them; each has a text in the interface.
 var Actions = []Action{ActPostDelete, ActThreadDelete, ActThreadLock, ActThreadUnlock, ActReportClose, ActBan, ActUnban,
-	ActRoleUser, ActRoleMod, ActRoleAdmin, ActPasswordLink, ActInviteNew, ActInviteRevoke, ActCategoryNew, ActCategoryEdit,
-	ActCategoryDelete, ActBoardNew, ActBoardEdit, ActBoardDelete, ActReactionNew, ActReactionEdit, ActReactionImport, ActInstanceEdit, ActBrandLogo,
+	ActRoleUser, ActRoleMod, ActRoleAdmin, ActPasswordLink, ActInviteNew, ActInviteRevoke, ActCategoryNew, ActCategoryMove, ActCategoryEdit,
+	ActCategoryDelete, ActBoardNew, ActBoardMove, ActBoardEdit, ActBoardDelete, ActReactionNew, ActReactionMove, ActReactionEdit, ActReactionImport, ActInstanceEdit, ActBrandLogo,
 	ActBrandMascot, ActBrandIcon, ActBrandCSS, ActLogoText, ActLogoTextOff, ActMascotOn, ActMascotOff, ActCSSOn, ActCSSOff}
 
 type actorKey struct{}

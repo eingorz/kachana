@@ -103,7 +103,7 @@ func TestOldReactionsAreRedrawn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SaveBoard(ctx, Board{Slug: "b", Name: "b", CategoryID: category, ThreadLimit: 5}); err != nil {
+	if _, err := s.SaveBoard(ctx, Board{Slug: "b", Name: "b", CategoryID: category, ThreadLimit: 5}); err != nil {
 		t.Fatal(err)
 	}
 	board, err := s.Board(ctx, "b")
