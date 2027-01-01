@@ -36,6 +36,8 @@ data directory: kachana.db (SQLite), uploads/, kachana.conf
   person and sends only the differences.
 - **Images** are always re-encoded, so EXIF and GPS are gone. **Videos** in MP4 and WebM keep their picture and sound, only metadata is
   removed; the browser makes the preview while uploading.
+  Crops of avatars and reactions are chosen in `static/crop.js`; the browser sends the original and five numbers, `internal/media/crop.go`
+  checks them and does the cropping. Animated WebP has no encoder in Go, so its frames are decoded as a check and copied.
 - **Look of an instance:** the logo, icon, mascot and CSS are in the database, so they are in backups too. The default mascot is one
   file, `internal/web/static/mascot.svg`.
 - **Migrations** are in `internal/store/migrations` and run at start.

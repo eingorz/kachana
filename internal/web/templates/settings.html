@@ -3,8 +3,9 @@
 {{template "error" .}}
 <form method="post" action="/settings" enctype="multipart/form-data" class="fields">{{template "csrf" .}}
 <h2>{{.T "settings.profile"}}</h2>
+<input type="hidden" name="crop" autocomplete="off">
 <div class="field"><span>{{.T "settings.avatar"}}</span><div class="avatar-field">{{if $u.AvatarKey}}<img src="/file/{{$u.AvatarKey}}" alt="" width="48" height="48">{{end}}
-<label class="file"><input type="file" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif"><span data-empty="{{.T "settings.avatar_pick"}}">{{.T "settings.avatar_pick"}}</span></label>
+<label class="file"><input type="file" name="avatar" data-crop="72 20" data-crop-save accept="image/jpeg,image/png,image/webp,image/gif"><span data-empty="{{.T "settings.avatar_pick"}}">{{.T "settings.avatar_pick"}}</span></label>
 {{if $u.AvatarKey}}<label class="check"><input type="checkbox" name="avatar_remove" value="1">{{.T "settings.avatar_remove"}}</label>{{end}}</div></div>
 <label class="field"><span>{{.T "settings.bio"}}</span><textarea name="bio" rows="3" maxlength="500">{{$u.Bio}}</textarea></label>
 <h2>{{.T "settings.posting"}}</h2>
@@ -27,4 +28,4 @@
 <div class="field"><span></span><button>{{.T "settings.password_submit"}}</button></div>
 </form>
 <p class="muted project"><a href="{{.ProjectURL}}" target="_blank" rel="noopener noreferrer">{{.T "settings.project"}}</a></p>
-</div>{{end}}
+</div>{{template "cropper" .}}{{end}}

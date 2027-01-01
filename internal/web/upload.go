@@ -251,8 +251,19 @@ func processed[T any](q *request, src media.Source, clean func(media.Source) (T,
 	return v, err
 }
 
+// cropped is processed for an image with an optional square in the field "crop".
+func (q *request) cropped(src media.Source, clean func(media.Source, *media.Crop) (*media.Image, error)) (*media.Image, error) {
+	crop, err := media.ParseCrop(q.PostFormValue("crop"))
+	if err != nil {
+		return nil, err
+	}
+	return processed(q, src, func(src media.Source) (*media.Image, error) { return clean(src, crop) })
+}
+
 func imageError(err error) error {
 	switch {
+	case errors.Is(err, media.ErrCrop):
+		return invalid("error.crop")
 	case errors.Is(err, media.ErrType):
 		return invalid("error.image_type")
 	case errors.Is(err, media.ErrBytes):

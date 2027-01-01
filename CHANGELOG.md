@@ -6,6 +6,8 @@
 - Overview: people, posts, threads, open reports, and for the admin also disk space, version and last backup
 - Posts can be reported to the moderators; only the admin sees who reported
 - Log of what moderators and the admin did, for the admin only
+- Avatars and reactions can be cropped before they are uploaded; an animated GIF stays animated
+- Reactions can be animated WebP files
 
 ## 0.1.0
 

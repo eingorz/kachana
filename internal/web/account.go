@@ -261,7 +261,9 @@ func (s *Server) saveSettings(q *request) error {
 		return q.settingsError(err)
 	}
 	if data != nil {
-		im, err := processed(q, data, func(src media.Source) (*media.Image, error) { return media.Square(src, store.AvatarSide) })
+		im, err := q.cropped(data, func(src media.Source, crop *media.Crop) (*media.Image, error) {
+			return media.Square(src, store.AvatarSide, crop)
+		})
 		if err != nil {
 			return q.settingsError(imageError(err))
 		}

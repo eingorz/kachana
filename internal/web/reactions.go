@@ -127,7 +127,7 @@ func (s *Server) saveReaction(q *request) error {
 			return q.showReactions(invalid("error.reaction_image"))
 		}
 		var im *media.Image
-		if im, err = processed(q, data, media.Sticker); err != nil {
+		if im, err = q.cropped(data, media.Sticker); err != nil {
 			if errors.Is(err, media.ErrType) || errors.Is(err, media.ErrBytes) || errors.Is(err, media.ErrPixels) {
 				return q.showReactions(invalid("error.reaction_image"))
 			}

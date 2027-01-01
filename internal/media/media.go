@@ -56,7 +56,15 @@ type Image struct{ Full, Thumb File }
 // Process validates and re-encodes an upload.
 func Process(src Source) (*Image, error) { return inTurn(src, MaxBytes, process) }
 
-func process(data []byte) (*Image, error) {
+// decoded is an upload that passed all limits.
+type decoded struct {
+	kind string
+	img  image.Image // the first frame of an animation
+	turn int         // EXIF orientation, not applied yet
+	anim *gif.GIF    // nil for a still image
+}
+
+func decode(data []byte) (*decoded, error) {
 	kind := http.DetectContentType(data)
 	var cfg image.Config
 	var err error
@@ -83,14 +91,14 @@ func process(data []byte) (*Image, error) {
 		return nil, ErrPixels
 	}
 
-	var img image.Image
+	d := &decoded{kind: kind, turn: orientation(kind, data)}
 	switch kind {
 	case "image/jpeg":
-		img, err = jpeg.Decode(bytes.NewReader(data))
+		d.img, err = jpeg.Decode(bytes.NewReader(data))
 	case "image/png":
-		img, err = png.Decode(bytes.NewReader(data))
+		d.img, err = png.Decode(bytes.NewReader(data))
 	case "image/webp":
-		img, err = webp.Decode(bytes.NewReader(data))
+		d.img, err = webp.Decode(bytes.NewReader(data))
 	case "image/gif":
 		frames, pixels, ok := gifSize(data)
 		if !ok {
@@ -99,18 +107,35 @@ func process(data []byte) (*Image, error) {
 		if frames > maxGIFFrames || pixels > maxGIFPixels || frames > 1 && pixels+4*cfg.Width*cfg.Height > maxDecoded {
 			return nil, ErrPixels
 		}
-		if frames > 1 {
-			return processAnimation(data)
+		var g *gif.GIF
+		if g, err = gif.DecodeAll(bytes.NewReader(data)); err != nil || len(g.Image) == 0 {
+			return nil, ErrBroken
 		}
-		img, err = gif.Decode(bytes.NewReader(data))
+		if frames > 1 {
+			d.anim = g
+		}
+		// A frame can be smaller than the canvas, and that is what people see.
+		if d.img = g.Image[0]; frames > 1 || d.img.Bounds() != image.Rect(0, 0, cfg.Width, cfg.Height) {
+			d.img = firstFrame(g)
+		}
 	}
-	if err != nil {
+	if err != nil || d.img == nil {
 		return nil, ErrBroken
 	}
+	return d, nil
+}
 
+func process(data []byte) (*Image, error) {
+	d, err := decode(data)
+	if err != nil {
+		return nil, err
+	}
+	if d.anim != nil {
+		return encodeAnimation(d.anim)
+	}
 	// Shrink first: rotating the smaller image is cheaper.
-	img = orient(fit(img, fullSide), orientation(kind, data))
-	full, err := encode(img, kind == "image/jpeg")
+	img := orient(fit(d.img, fullSide), d.turn)
+	full, err := encode(img, d.kind == "image/jpeg")
 	if err != nil {
 		return nil, err
 	}
@@ -121,44 +146,32 @@ func process(data []byte) (*Image, error) {
 	return &Image{Full: full, Thumb: thumb}, nil
 }
 
-func processAnimation(data []byte) (*Image, error) {
-	g, err := gif.DecodeAll(bytes.NewReader(data))
-	if err != nil || len(g.Image) == 0 {
-		return nil, ErrBroken
-	}
-	var buf bytes.Buffer
-	if err := gif.EncodeAll(&buf, g); err != nil {
-		return nil, ErrBroken
-	}
-	w, h := g.Config.Width, g.Config.Height
-	canvas := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.Draw(canvas, g.Image[0].Bounds(), g.Image[0], g.Image[0].Bounds().Min, draw.Over)
-	thumb, err := encode(fit(canvas, thumbSide), true)
+// Square makes an avatar from the chosen square, or from the middle of the
+// image when crop is nil.
+func Square(src Source, side int, crop *Crop) (*Image, error) {
+	return inTurn(src, MaxBytes, func(data []byte) (*Image, error) { return square(data, side, crop) })
+}
+
+func square(data []byte, side int, crop *Crop) (*Image, error) {
+	d, err := decode(data)
 	if err != nil {
 		return nil, err
 	}
-	return &Image{Full: File{buf.Bytes(), "image/gif", w, h}, Thumb: thumb}, nil
-}
-
-// Square crops an image to a centred square, used for avatars.
-func Square(src Source, side int) (*Image, error) {
-	return inTurn(src, MaxBytes, func(data []byte) (*Image, error) { return square(data, side) })
-}
-
-func square(data []byte, side int) (*Image, error) {
-	im, err := process(data)
+	if crop == nil {
+		w, h := d.img.Bounds().Dx(), d.img.Bounds().Dy()
+		if d.turn >= 5 {
+			w, h = h, w
+		}
+		c := centre(w, h)
+		crop = &c
+	}
+	cut, err := crop.cut(d.img, d.turn)
 	if err != nil {
 		return nil, err
 	}
-	src, _, err := image.Decode(bytes.NewReader(im.Full.Data))
-	if err != nil {
-		return nil, ErrBroken
-	}
-	b := src.Bounds()
-	n := min(b.Dx(), b.Dy())
-	at := image.Pt(b.Min.X+(b.Dx()-n)/2, b.Min.Y+(b.Dy()-n)/2)
+	in := orient(fit(cut, side), d.turn)
 	dst := image.NewRGBA(image.Rect(0, 0, side, side))
-	draw.CatmullRom.Scale(dst, dst.Bounds(), src, image.Rectangle{Min: at, Max: at.Add(image.Pt(n, n))}, draw.Src, nil)
+	draw.CatmullRom.Scale(dst, dst.Bounds(), in, in.Bounds(), draw.Src, nil)
 	f, err := encode(dst, true)
 	if err != nil {
 		return nil, err
@@ -166,29 +179,43 @@ func square(data []byte, side int) (*Image, error) {
 	return &Image{Full: f, Thumb: f}, nil
 }
 
-// Sticker prepares the image of a reaction: small, with transparency. An
-// animation keeps its size, so a large one is refused.
-func Sticker(src Source) (*Image, error) { return inTurn(src, maxStickerBytes, sticker) }
+// Sticker prepares the image of a reaction: small, with transparency, whole
+// when crop is nil. An animation keeps its size, so a large one is refused.
+func Sticker(src Source, crop *Crop) (*Image, error) {
+	return inTurn(src, maxStickerBytes, func(data []byte) (*Image, error) { return sticker(data, crop) })
+}
 
-func sticker(data []byte) (*Image, error) {
-	if http.DetectContentType(data) == "image/jpeg" {
+func sticker(data []byte, crop *Crop) (*Image, error) {
+	switch kind := http.DetectContentType(data); {
+	case kind == "image/jpeg":
 		return nil, ErrType
+	case kind == "image/webp" && webpAnimated(data):
+		if crop != nil {
+			return nil, ErrCrop // the page does not offer it
+		}
+		return processWebP(data)
 	}
-	im, err := process(data)
+	d, err := decode(data)
 	if err != nil {
 		return nil, err
 	}
-	if im.Full.Mime == "image/gif" {
-		if im.Full.Width > maxStickerSide || im.Full.Height > maxStickerSide {
+	if g := d.anim; g != nil {
+		if crop != nil {
+			if err := crop.cutAnimation(g); err != nil {
+				return nil, err
+			}
+		}
+		if g.Config.Width > maxStickerSide || g.Config.Height > maxStickerSide {
 			return nil, ErrPixels
 		}
-		return im, nil
+		return encodeAnimation(g)
 	}
-	src, _, err := image.Decode(bytes.NewReader(im.Full.Data))
-	if err != nil {
-		return nil, ErrBroken
+	if crop != nil {
+		if d.img, err = crop.cut(d.img, d.turn); err != nil {
+			return nil, err
+		}
 	}
-	f, err := encode(fit(src, stickerSide), false)
+	f, err := encode(orient(fit(d.img, stickerSide), d.turn), false)
 	if err != nil {
 		return nil, err
 	}
@@ -346,10 +373,6 @@ func tiffOrientation(t []byte) int {
 		}
 	}
 	return 1
-}
-
-func webpAnimated(data []byte) bool {
-	return len(data) > 20 && string(data[12:16]) == "VP8X" && data[20]&0x02 != 0
 }
 
 // gifSize walks the block structure without decompressing anything, so an

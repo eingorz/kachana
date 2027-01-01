@@ -17,7 +17,7 @@ Slogan: *Easy private social media for your friends.*
 
 ### Lidé
 - Pozvánka odkazem: platnost a počet použití nastaví admin nebo moderátor. Bez pozvánky je vidět jen přihlášení.
-- Účet: jméno, heslo, profilovka, bio. E-mail se nesbírá. Zapomenuté heslo řeší admin jednorázovým odkazem.
+- Účet: jméno, heslo, profilovka (čtvercový výřez si vybere v prohlížeči), bio. E-mail se nesbírá. Zapomenuté heslo řeší admin jednorázovým odkazem.
 - Role: admin (vše), moderátor (mazání, zamykání, bany, pozvánky, nahlášené posty), uživatel.
 
 ### Správa
@@ -62,6 +62,8 @@ Slogan: *Easy private social media for your friends.*
 - Stejnou sadu jde psát do postů jako `:nazev:`.
 - Nová instance dostane malou vlastní výchozí sadu ve stylu maskota: silný obrys, pár barev, žádné žluté obličeje.
   Hlava ptáka ve čtyřech náladách, vejce, jednička a pětka červeně a řízek. Obrázky leží v datech instance, prohlížeč nic nenačítá z cizího API.
+- Obrázek se před nahráním ořízne stejně jako profilovka, nebo se vloží celý. Animovaný GIF se ořízne ve všech snímcích,
+  animovaný WebP jde vložit jen celý.
 - Hromadný import z cizí služby není ve v1.
 
 ### Mobil

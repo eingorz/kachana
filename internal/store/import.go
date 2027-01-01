@@ -211,7 +211,7 @@ func (t *importTx) file(f bordimport.File) (string, upload, error) {
 		return "", up, err
 	}
 	if f.Avatar {
-		up.image, err = media.Square(bytes.NewReader(data), AvatarSide)
+		up.image, err = media.Square(bytes.NewReader(data), AvatarSide, nil)
 	} else {
 		up.image, err = media.Process(bytes.NewReader(data))
 	}

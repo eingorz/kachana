@@ -9,8 +9,8 @@
 <span class="check"><input type="checkbox" id="retired{{.ID}}" name="retired" value="1"{{if .Retired}} checked{{end}}><label for="retired{{.ID}}">{{$p.T "reactions.retired"}}</label></span>
 <button class="small">{{$p.T "action.save"}}</button></form></li>{{end}}</ul>
 <h2>{{.T "reactions.new"}}</h2>
-<form class="inline" method="post" action="/admin/reactions" enctype="multipart/form-data">{{template "csrf" .}}<input type="hidden" name="position" value="{{.Data.Next}}">
-<label class="file"><input type="file" name="image" accept="image/png,image/webp,image/gif" required><span data-empty="{{.T "reactions.pick"}}">{{.T "reactions.pick"}}</span></label>
+<form class="inline" method="post" action="/admin/reactions" enctype="multipart/form-data">{{template "csrf" .}}<input type="hidden" name="position" value="{{.Data.Next}}"><input type="hidden" name="crop" autocomplete="off">
+<label class="file"><input type="file" name="image" data-crop="20" data-crop-whole accept="image/png,image/webp,image/gif" required><span data-empty="{{.T "reactions.pick"}}">{{.T "reactions.pick"}}</span></label>
 <input name="name" maxlength="24" placeholder="{{.T "reactions.name"}}" aria-label="{{.T "reactions.name"}}" autocomplete="off" required>
 <button class="primary">{{.T "reactions.add"}}</button></form>
-</div>{{end}}
+</div>{{template "cropper" .}}{{end}}

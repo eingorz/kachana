@@ -190,6 +190,21 @@
 {{range $c := presets}}<button type="button" class="swatch" data-color="{{$c}}" title="{{$c}}" aria-label="{{$c}}"></button>{{end}}
 </div>{{end}}
 
+{{/* the cropper for inputs with data-crop, see crop.js */}}
+{{define "cropper"}}<dialog class="cropper" id="cropper" aria-label="{{.T "crop.title"}}">
+<div class="bar"><span>{{.T "crop.title"}}</span></div>
+<div class="crop-body">
+<div class="crop-stage" tabindex="0" role="group" aria-label="{{.T "crop.stage"}}"><img alt="" draggable="false"></div>
+<div class="crop-side">
+<label>{{.T "crop.zoom"}}<input type="range" min="0" max="100" value="0" step="1"></label>
+<label class="check crop-whole" hidden><input type="checkbox">{{.T "crop.whole"}}</label>
+<p class="muted crop-webp" hidden>{{.T "crop.webp"}}</p>
+<div class="crop-preview"><span class="muted">{{.T "crop.preview"}}</span><div class="crop-shows"></div></div>
+<div class="inline"><button type="button" class="primary" data-crop-use data-save="{{.T "action.save"}}" data-pick="{{.T "crop.use"}}"></button><button type="button" data-crop-cancel>{{.T "crop.cancel"}}</button></div>
+</div></div>
+</dialog>
+<script src="/static/crop.js?v={{.Version}}" defer></script>{{end}}
+
 {{define "new-password"}}<label>{{.T "field.password"}}<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="200" required></label>
 <label>{{.T "field.password_again"}}<input type="password" name="password2" autocomplete="new-password" minlength="8" maxlength="200" required></label>{{end}}
 

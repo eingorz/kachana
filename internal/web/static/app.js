@@ -288,6 +288,7 @@ function showPicked(input) {
   // A picked logo or mascot is there to be used.
   const own = file && input.form.querySelector(".uses [data-own]");
   if (own && !/outline|colour/.test(input.form.elements.use.value)) own.checked = true;
+  if (file && input.dataset.crop && window.cropImage) cropImage(input);
   const form = input.closest(".compose");
   if (!form) return;
   input.setCustomValidity(isVideo(file) && file.size > Number(input.dataset.max) ? input.dataset.tooBig : "");
