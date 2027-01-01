@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/eingorz/kachana/internal/auth"
@@ -16,6 +17,30 @@ import (
 
 // ErrNoThumb means a video that came without a preview.
 var ErrNoThumb = errors.New("no preview")
+
+// ErrNoSpace means that files have to wait until the admin makes room.
+var ErrNoSpace = errors.New("the disk is almost full")
+
+// reserve is the free space uploads never touch. The database needs it, and so
+// do texts, logins and a backup of a small instance.
+const reserve = 200 << 20
+
+// Room returns ErrNoSpace when n more bytes would not leave enough free space.
+func (s *Store) Room(n int64) error {
+	free, err := s.Free()
+	if err == nil && free < n+reserve {
+		return ErrNoSpace
+	}
+	return nil // also where the space cannot be found out
+}
+
+func freeSpace(dir string) (int64, error) {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(dir, &st); err != nil {
+		return 0, err
+	}
+	return int64(min(uint64(st.Bavail), 1<<40)) * int64(st.Bsize), nil
+}
 
 type File struct {
 	ID            int64

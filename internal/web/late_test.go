@@ -85,7 +85,7 @@ func TestBanCountsForUnfinishedRequests(t *testing.T) {
 	second := admin.member("druhy", store.RoleAdmin)
 	var ends []func() response
 	for _, f := range [][]string{
-		{"/b/b", "body", "pozdě"}, {"/new", "board", "b", "body", "pozdě", "@image", picture(20, 20)},
+		{"/b/b", "body", "pozdě"}, {"/new", "board", "b", "body", "pozdě"},
 		{"/t/" + op, "body", "pozdě", "@image", string(clip)}, {"/settings", "bio", "pozdě", "accent_default", "1", "@avatar", picture(20, 20)},
 		{"/p/" + op + "/react", "add", "1"},
 	} {

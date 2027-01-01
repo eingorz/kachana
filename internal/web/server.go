@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/eingorz/kachana/internal/auth"
@@ -52,6 +53,7 @@ type Server struct {
 	posting   *auth.Limiter
 	reacting  *auth.Limiter
 	searching *auth.Limiter
+	uploads   uploadCount
 	cookie    string
 	push      *push.Service
 	live      *hub
@@ -199,6 +201,7 @@ type request struct {
 	settings store.Settings
 	lang     string
 	files    map[string]*os.File // uploaded, see readMultipart
+	uploader int64               // whose files they are
 	level    level               // what the address asks for
 }
 
@@ -451,13 +454,17 @@ func (q *request) authenticate() error {
 func (q *request) parseForm() error {
 	limit := int64(maxForm)
 	multi := strings.HasPrefix(q.Header.Get("Content-Type"), "multipart/form-data")
+	var files map[string]int64
 	if multi && q.user != nil {
-		limit = maxUpload(q.settings)
+		files = q.fileLimits()
+	}
+	for _, n := range files {
+		limit += n
 	}
 	q.Body = http.MaxBytesReader(q.w, q.Body, limit)
 	var err error
 	if multi {
-		err = q.readMultipart()
+		err = q.readMultipart(files)
 	} else {
 		err = q.ParseForm()
 	}
@@ -466,7 +473,8 @@ func (q *request) parseForm() error {
 		return tooLarge(q)
 	}
 	var file *os.PathError // the server's own trouble, such as a full disk
-	if errors.As(err, &file) {
+	var known httpError
+	if errors.As(err, &file) || errors.As(err, &known) || errors.Is(err, store.ErrNoSpace) {
 		return err
 	}
 	if err != nil {
@@ -494,6 +502,9 @@ func (s *Server) fail(q *request, err error) {
 			he = httpError{http.StatusUnprocessableEntity, q.T(fe.key, fe.args...)}
 		case errors.Is(err, context.Canceled):
 			return
+		case errors.Is(err, store.ErrNoSpace) || errors.Is(err, syscall.ENOSPC):
+			s.log.Printf("%s %s: %v", q.Method, q.Pattern, err)
+			he = httpError{http.StatusInsufficientStorage, "error.disk"}
 		default:
 			s.log.Printf("%s %s: %v", q.Method, q.Pattern, err)
 			he = httpError{http.StatusInternalServerError, "error.internal"}

@@ -380,6 +380,9 @@ func (s *Store) create(ctx context.Context, np NewPost, place func(tx *sql.Tx, p
 	up := upload{image: np.Image}
 	if np.Video != nil {
 		up = upload{image: np.Poster, video: np.Video}
+		if err := s.Room(np.Video.Size()); err != nil { // the cleaned copy
+			return 0, err
+		}
 	}
 	if up != (upload{}) {
 		if key, err = s.writeFile(up); err != nil {

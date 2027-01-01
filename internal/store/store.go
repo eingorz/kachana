@@ -43,6 +43,7 @@ type Store struct {
 	db      *sql.DB
 	uploads string
 	Now     func() time.Time
+	Free    func() (int64, error) // space on the disk with the uploads
 }
 
 // Open creates the data directory when needed and applies migrations.
@@ -67,7 +68,7 @@ func Open(dir string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(8)
-	s := &Store{db: db, uploads: uploads, Now: time.Now}
+	s := &Store{db: db, uploads: uploads, Now: time.Now, Free: func() (int64, error) { return freeSpace(uploads) }}
 	err = s.migrate()
 	if err == nil {
 		err = s.seedReactions(context.Background())
