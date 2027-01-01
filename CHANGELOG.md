@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Administration in one place, with tabs and a single link in the menu; the addresses of its pages stay
 - Overview: people, posts, threads, open reports, and for the admin also disk space, version and last backup
@@ -17,6 +17,17 @@
 - All reactions can be downloaded as a [package](docs/emotes.md) and imported to another instance
 - Thin lines divide all pages into a visible grid
 - `kachana demo` is in English or Czech, by the language of the terminal
+
+Known limits:
+
+- This is an early version.
+- The program runs only on Linux, on amd64 and arm64. The installer supports Debian and Ubuntu.
+- The feed and the first post of a thread load the picture in its full resolution, so large photos can use a lot of mobile data.
+- Pictures uploaded to 0.1.0 stay as they are, at most 2560 pixels; their originals were not kept.
+- A picture can have 20 MB and 50 megapixels. Processing the largest ones takes a few seconds and up to about 450 MB of memory, one at a time.
+- Animated WebP is accepted only for reactions and cannot be cropped.
+- Videos in HEVC (H.265), which some phones record by default, are not accepted. Videos are not converted.
+- Notifications need HTTPS, and on an iPhone also adding Kachana to the home screen first.
 
 ## 0.1.0
 

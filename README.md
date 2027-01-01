@@ -6,7 +6,7 @@ Kachana is easy private social media for your friends: an imageboard that runs o
 only by invite.
 
 > [!NOTE]
-> This is an early version, 0.1.0.
+> This is an early version, 0.2.0.
 
 ![The main page: boards on the left, active threads in the middle, a preview of the selected thread on the right](docs/screens/home.webp)
 
