@@ -232,8 +232,25 @@ func setPassword(ctx context.Context, tx *sql.Tx, id int64, hash string) error {
 	return err
 }
 
+var roleRank = map[Role]int{RoleUser: 0, RoleMod: 1, RoleAdmin: 2}
+
+// SetRole changes the role. A lower one also takes back the invites and
+// password links the person has given out.
 func (s *Store) SetRole(ctx context.Context, id int64, role Role) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
+		var was Role
+		if err := tx.QueryRowContext(ctx, "SELECT role FROM users WHERE id = ?", id).Scan(&was); err != nil {
+			return notFound(err)
+		}
+		if roleRank[role] < roleRank[was] {
+			if _, err := tx.ExecContext(ctx, "UPDATE invites SET revoked = 1 WHERE created_by = ?", id); err != nil {
+				return err
+			}
+			// Nobody knows who made a link without an author.
+			if _, err := tx.ExecContext(ctx, "DELETE FROM password_links WHERE created_by = ?1 OR created_by IS NULL AND ?2 = 'admin'", id, was); err != nil {
+				return err
+			}
+		}
 		if err := must(tx.ExecContext(ctx, "UPDATE users SET role = ? WHERE id = ?", role, id)); err != nil {
 			return err
 		}
@@ -375,10 +392,11 @@ func (s *Store) RevokeInvite(ctx context.Context, id int64) error {
 
 const PasswordLinkLength = 48 * time.Hour
 
-func (s *Store) NewPasswordLink(ctx context.Context, userID int64) (string, error) {
+// NewPasswordLink lets userID set a new password; by is the admin who asked.
+func (s *Store) NewPasswordLink(ctx context.Context, userID, by int64) (string, error) {
 	token := auth.Token()
-	_, err := s.db.ExecContext(ctx, "INSERT OR REPLACE INTO password_links (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
-		auth.HashToken(token), userID, s.Now().Add(PasswordLinkLength).Unix())
+	_, err := s.db.ExecContext(ctx, "INSERT OR REPLACE INTO password_links (token_hash, user_id, expires_at, created_by) VALUES (?, ?, ?, ?)",
+		auth.HashToken(token), userID, s.Now().Add(PasswordLinkLength).Unix(), by)
 	return token, err
 }
 

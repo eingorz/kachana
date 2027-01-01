@@ -216,7 +216,7 @@ func (s *Server) newPasswordLink(q *request) error {
 	if err != nil {
 		return err
 	}
-	token, err := s.store.NewPasswordLink(q.Context(), u.ID)
+	token, err := s.store.NewPasswordLink(q.Context(), u.ID, q.user.ID)
 	if err != nil {
 		return err
 	}
