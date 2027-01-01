@@ -88,6 +88,7 @@ type Limiter struct {
 	window time.Duration
 	now    func() time.Time
 	hits   map[string]*bucket
+	swept  time.Time
 }
 
 type bucket struct {
@@ -105,7 +106,8 @@ func (l *Limiter) Take(key string, max int) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
-	if len(l.hits) > 10000 {
+	if len(l.hits) > 10000 && now.Sub(l.swept) >= time.Minute {
+		l.swept = now
 		for k, b := range l.hits {
 			if now.After(b.reset) {
 				delete(l.hits, k)

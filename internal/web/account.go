@@ -92,9 +92,10 @@ func (s *Server) login(q *request) error {
 	if len(key) > 100 {
 		key = key[:100]
 	}
-	pairOK := s.logins.Take("pair\x00"+ip+"\x00"+key, loginsPerUserIP)
-	userOK := s.logins.Take("user\x00"+key, loginsPerUser)
-	if ipOK := s.logins.Take("ip\x00"+ip, loginsPerIP); !pairOK || !userOK || !ipOK {
+	// The address comes first: once it is used up, made-up names must not fill
+	// the memory with more counters.
+	if !s.logins.Take("ip\x00"+ip, loginsPerIP) || !s.logins.Take("pair\x00"+ip+"\x00"+key, loginsPerUserIP) ||
+		!s.logins.Take("user\x00"+key, loginsPerUser) {
 		return again(http.StatusTooManyRequests, invalid("error.login_limit"))
 	}
 	password := q.PostFormValue("password")
