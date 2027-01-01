@@ -92,6 +92,7 @@ var texts = map[string][2]string{
 	"err.insecure":     {"Vydání se stahuje jen přes HTTPS. Pro vlastní server bez HTTPS přidej --allow-http.", "Releases are only downloaded over HTTPS. Add --allow-http for your own server without it."},
 	"err.sudo":         {"Chybí oprávnění, zkus to se sudo.", "Permission denied, try again with sudo."},
 	"err.nodata":       {"V %s není žádná databáze Kachany. Jinou složku zadáš přes --data.", "There is no Kachana database in %s. Choose another directory with --data."},
+	"err.link":         {"%s má být skutečný soubor nebo složka, ne odkaz jinam. Kvůli bezpečnosti nic nepokračuje. Zálohu jinam uložíš přes --output.", "%s has to be a real file or directory, not a link elsewhere. Stopped for safety. Use --output to store a backup somewhere else."},
 	"err.db":           {"Databáze je poškozená:", "The database is damaged:"},
 	"err.archive":      {"Záloha je poškozená nebo to není záloha Kachany. Současná data zůstala beze změny.", "The backup is damaged or is not a Kachana backup. The current data was not touched."},
 	"err.confdata":     {"Konfigurace v záloze ukazuje na data v %s, ale obnovuje se do %s. Přidej --keep-config a současná konfigurace zůstane.", "The config in the backup points to data in %s, but the restore goes to %s. Add --keep-config to keep the current config."},

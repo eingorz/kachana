@@ -38,7 +38,7 @@ func Backup(ctx context.Context, l Layout, o BackupOptions) (*BackupResult, erro
 }
 
 func (s *site) backup(ctx context.Context, o BackupOptions, prefix string) (*BackupResult, error) {
-	if ok, err := exists(s.data, dbName); err != nil {
+	if ok, err := s.hasDB(); err != nil {
 		return nil, err
 	} else if !ok {
 		return nil, &Error{Key: "err.nodata", Args: []any{s.DataDir}}
@@ -52,6 +52,12 @@ func (s *site) backup(ctx context.Context, o BackupOptions, prefix string) (*Bac
 		}
 		res.Path = filepath.Join(s.DataDir, backupsName, prefix+stamp(now)+".tar.gz")
 	}
+	dir, err := s.outputDir(res.Path, own)
+	if err != nil {
+		return nil, err
+	}
+	defer dir.Close()
+	name := filepath.Base(res.Path)
 
 	tmp, err := s.tmp(s.data)
 	if err != nil {
@@ -59,20 +65,25 @@ func (s *site) backup(ctx context.Context, o BackupOptions, prefix string) (*Bac
 	}
 	defer tmp.Close()
 	snap := filepath.Join(s.DataDir, tmp.name, dbName)
-	err = snapshot(ctx, filepath.Join(s.DataDir, dbName), snap, func() error {
-		for _, d := range s.Dirs {
-			skipped, err := s.linkTree(ctx, tmp, d)
-			if err != nil {
-				return err
-			}
-			res.Skipped = append(res.Skipped, skipped...)
+	schema := 0
+	err = s.asOwner(func() error {
+		err := snapshot(ctx, filepath.Join(s.DataDir, dbName), snap, func() error {
+			return s.asRoot(func() error {
+				for _, d := range s.Dirs {
+					skipped, err := s.linkTree(ctx, tmp, d)
+					if err != nil {
+						return err
+					}
+					res.Skipped = append(res.Skipped, skipped...)
+				}
+				return nil
+			})
+		})
+		if err == nil {
+			schema, err = checkDB(ctx, snap)
 		}
-		return nil
+		return err
 	})
-	if err != nil {
-		return nil, err
-	}
-	schema, err := checkDB(ctx, snap)
 	if err != nil {
 		return nil, err
 	}
@@ -83,20 +94,20 @@ func (s *site) backup(ctx context.Context, o BackupOptions, prefix string) (*Bac
 	}
 
 	// Creating the final name first makes sure nothing gets overwritten.
-	hold, err := os.OpenFile(res.Path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	hold, err := dir.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return nil, err
 	}
 	hold.Close()
-	part := res.Path + ".part"
+	part := name + ".part"
 	done := false
 	defer func() {
 		if !done {
-			os.Remove(part)
-			os.Remove(res.Path)
+			dir.Remove(part)
+			dir.Remove(name)
 		}
 	}()
-	out, err := os.OpenFile(part, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	out, err := dir.OpenFile(part, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +119,7 @@ func (s *site) backup(ctx context.Context, o BackupOptions, prefix string) (*Bac
 	}
 
 	a := newArchiveWriter(out, Manifest{Format: manifestFormat, App: "kachana", Version: o.Version, Created: now, Schema: schema})
-	addFile := func(name string) error {
+	addFile := func(name string) error { // in the working directory
 		f, fi, err := openRegular(tmp.Root, name)
 		if err != nil {
 			return err
@@ -142,23 +153,45 @@ func (s *site) backup(ctx context.Context, o BackupOptions, prefix string) (*Bac
 		return nil, err
 	}
 	// Read it back: a backup that cannot be read is worse than an error now.
-	if res.Manifest, err = Verify(ctx, s.Layout, part); err != nil {
+	written, _, err := openRegular(dir, part)
+	if err != nil {
 		return nil, err
 	}
-	if err := os.Rename(part, res.Path); err != nil {
+	res.Manifest, err = verify(ctx, s.Layout, written)
+	written.Close()
+	if err != nil {
+		return nil, err
+	}
+	if err := dir.Rename(part, name); err != nil {
 		return nil, err
 	}
 	done = true
-	if d, err := os.Open(filepath.Dir(res.Path)); err == nil {
+	if d, err := dir.Open("."); err == nil {
 		d.Sync()
 		d.Close()
 	}
-	if fi, err := os.Stat(res.Path); err == nil {
+	if fi, err := dir.Lstat(name); err == nil {
 		res.Size = fi.Size()
 	}
 	more, err := s.unknown()
 	res.Skipped = append(res.Skipped, more...)
 	return res, err
+}
+
+// outputDir opens the directory for the archive. The one in the data belongs to
+// the service, so it must really be there and not lead elsewhere.
+func (s *site) outputDir(file string, own bool) (*os.Root, error) {
+	if !own {
+		return os.OpenRoot(filepath.Dir(file))
+	}
+	fi, err := s.data.Lstat(backupsName)
+	if err != nil {
+		return nil, err
+	}
+	if !fi.IsDir() {
+		return nil, &Error{Key: "err.link", Args: []any{filepath.Join(s.DataDir, backupsName)}}
+	}
+	return s.data.OpenRoot(backupsName)
 }
 
 // linkTree mirrors one data directory with hard links, or copies where the

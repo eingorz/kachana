@@ -158,6 +158,14 @@ func (s *site) tmp(r *os.Root) (*tmpDir, error) {
 		r.RemoveAll(name)
 		return nil, err
 	}
+	if r == s.data {
+		// SQLite works here as the owner of the data.
+		if err := s.chown(r, name); err != nil {
+			sub.Close()
+			r.RemoveAll(name)
+			return nil, err
+		}
+	}
 	return &tmpDir{Root: sub, parent: r, name: name}, nil
 }
 
@@ -177,6 +185,51 @@ func (s *site) chown(r *os.Root, name string) error {
 		return nil
 	}
 	return r.Lchown(name, s.uid, s.gid)
+}
+
+// asOwner runs fn with the rights of whoever owns the data. SQLite opens files
+// by their path and follows symlinks, so as root it could be led to a database
+// that the owner of the data must not read.
+func (s *site) asOwner(fn func() error) (err error) {
+	if s.uid <= 0 || os.Geteuid() != 0 {
+		return fn()
+	}
+	groups, err := syscall.Getgroups()
+	if err != nil {
+		return err
+	}
+	// These change the whole process, not only this thread.
+	back := func() error {
+		return errors.Join(syscall.Seteuid(0), syscall.Setegid(0), syscall.Setgroups(groups))
+	}
+	defer func() { err = errors.Join(err, back()) }()
+	if err := errors.Join(syscall.Setgroups([]int{s.gid}), syscall.Setegid(s.gid), syscall.Seteuid(s.uid)); err != nil {
+		return err
+	}
+	return fn()
+}
+
+// asRoot undoes asOwner for the time of fn.
+func (s *site) asRoot(fn func() error) error {
+	if os.Getuid() != 0 || os.Geteuid() == 0 {
+		return fn()
+	}
+	if err := errors.Join(syscall.Seteuid(0), syscall.Setegid(0)); err != nil {
+		return err
+	}
+	return errors.Join(fn(), syscall.Setegid(s.gid), syscall.Seteuid(s.uid))
+}
+
+// hasDB reports whether there is a database and refuses anything but a file.
+func (s *site) hasDB() (bool, error) {
+	fi, err := s.data.Lstat(dbName)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err == nil && !fi.Mode().IsRegular() {
+		err = &Error{Key: "err.link", Args: []any{filepath.Join(s.DataDir, dbName)}}
+	}
+	return err == nil, err
 }
 
 // mkdirAll creates name and its parents, all private and owned like the data.

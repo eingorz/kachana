@@ -71,6 +71,15 @@ good 'backup of a running server' kachana backup --output /tmp/a.tar.gz
 good 'verify' kachana verify /tmp/a.tar.gz
 send /t/1 -F body=navic
 [ "$(content)" != "$before" ] || fail 'the new post is missing'
+# The service could plant links for a backup that root runs.
+mkdir /root/foreign && mv $DATA/backups /tmp/backups 2>/dev/null || :
+ln -s /root/foreign $DATA/backups
+bad 'backup refuses a linked directory' kachana backup
+same 'nothing was written there' "$(ls /root/foreign)" ''
+rm $DATA/backups
+[ ! -d /tmp/backups ] || mv /tmp/backups $DATA/backups
+good 'the database is opened by its owner' /media/ops.test -test.run 'Links|ByItsOwner' -test.v
+says 'PASS: TestDatabaseIsOpenedByItsOwner'
 pause
 good 'restore' kachana restore /tmp/a.tar.gz
 resume $health

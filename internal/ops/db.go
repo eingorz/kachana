@@ -70,9 +70,13 @@ func checkDB(ctx context.Context, path string) (int, error) {
 // checkStopped fails when another process has the database open. Leaving WAL
 // mode needs an exclusive lock, which SQLite refuses in that case.
 func (s *site) checkStopped(ctx context.Context) error {
-	if ok, err := exists(s.data, dbName); !ok || err != nil {
+	if ok, err := s.hasDB(); !ok || err != nil {
 		return err
 	}
+	return s.asOwner(func() error { return s.tryLock(ctx) })
+}
+
+func (s *site) tryLock(ctx context.Context) error {
 	db, err := openDB(filepath.Join(s.DataDir, dbName), "500")
 	if err != nil {
 		return err

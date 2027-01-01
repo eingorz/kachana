@@ -194,6 +194,10 @@ func Verify(ctx context.Context, l Layout, archive string) (*Manifest, error) {
 		return nil, err
 	}
 	defer f.Close()
+	return verify(ctx, l, f)
+}
+
+func verify(ctx context.Context, l Layout, f io.Reader) (*Manifest, error) {
 	return readArchive(ctx, l, f, func(string, time.Time) (io.WriteCloser, error) { return nopCloser{io.Discard}, nil })
 }
 

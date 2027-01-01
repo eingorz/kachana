@@ -135,8 +135,11 @@ func (s *site) fillStage(ctx context.Context, st *staged, o RestoreOptions) erro
 			return err
 		}
 	}
-	schema, err := checkDB(ctx, filepath.Join(s.DataDir, st.data.name, dbName))
-	if err != nil {
+	schema := 0
+	if err := s.asOwner(func() (err error) {
+		schema, err = checkDB(ctx, filepath.Join(s.DataDir, st.data.name, dbName))
+		return err
+	}); err != nil {
 		return err
 	}
 	if o.MaxSchema > 0 && schema > o.MaxSchema {
