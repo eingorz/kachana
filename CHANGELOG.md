@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - The admin can write any text in place of the name on the main page, without changing the name of the instance
 - The preview on the main page shows greentext and lines, and the length of a video in one row; small pictures in lists have no length
@@ -12,6 +12,20 @@
   once and can be undone. A new board needs only a name, and its settings open right in the list
 - The arrow keys work on every page: up and down choose a row, left and right a tab or a board, Enter opens it
 - The bar at the bottom shows only the keys that work at the moment
+
+Known limits:
+
+- This is an early version.
+- The program runs only on Linux, on amd64 and arm64. The installer supports Debian and Ubuntu.
+- The feed and the first post of a thread load the picture in its full resolution, so large photos can use a lot of mobile data.
+- Pictures uploaded to 0.1.0 stay as they are, at most 2560 pixels; their originals were not kept.
+- A picture can have 20 MB and 50 megapixels. Processing the largest ones takes a few seconds and up to about 450 MB of memory, one at a time.
+- Animated WebP is accepted only for reactions and cannot be cropped.
+- Videos in HEVC (H.265), which some phones record by default, are not accepted. Videos are not converted.
+- The address for the local network is not offered with HTTPS, because nobody could log in there; [Running Kachana](docs/running.md)
+  says what to do instead.
+- The public and the local address are two sites for the browser, so people log in at each once.
+- Notifications need HTTPS, and on an iPhone also adding Kachana to the home screen first.
 
 ## 0.2.0
 

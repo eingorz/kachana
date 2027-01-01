@@ -6,7 +6,7 @@ Kachana is easy private social media for your friends: an imageboard that runs o
 only by invite.
 
 > [!NOTE]
-> This is an early version, 0.2.0.
+> This is an early version, 0.3.0.
 
 ![The main page: boards on the left, active threads in the middle, a preview of the selected thread on the right](docs/screens/home.webp)
 
@@ -19,7 +19,8 @@ only by invite.
 - **Feed:** one thread per screen, swipe for the next one, new ones first
 - **Photos and videos:** full resolution, location and other metadata are removed, files are visible only after login
 - **Reactions:** your own images, also animated and usable in posts as `:name:`; [move them](docs/emotes.md) between instances in a zip
-- **Administration:** reported posts, people, invites, boards, statistics, and a log of what moderators did
+- **Invites:** a link to send; a server behind a router also gives one that works inside its own network
+- **Administration:** reported posts, people, invites, statistics, boards sorted by dragging, and a log of what moderators did
 - **On the phone:** can be added to the home screen and notifies about replies and mentions
 - **Keyboard:** `Ctrl K` searches threads and posts and runs commands, the arrows and `Enter` work on every page, `?` lists the other keys
 - **Languages:** English and Czech
