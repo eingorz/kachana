@@ -67,6 +67,8 @@ Slogan: *Easy private social media for your friends.*
   Hlava ptáka ve čtyřech náladách, vejce, jednička a pětka červeně a řízek. Obrázky leží v datech instance, prohlížeč nic nenačítá z cizího API.
 - Obrázek se před nahráním ořízne stejně jako profilovka, nebo se vloží celý. Animovaný GIF se ořízne ve všech snímcích,
   animovaný WebP jde vložit jen celý.
+- Admin stáhne všechny reakce v jednom zipu (`emotes.json` a složka `images/`) a naimportuje ho jinde. Před uložením vidí, co je nové,
+  stejné, v kolizi a chybné. Nic se nemaže, balíček s chybou se neuloží vůbec. Formát popisuje `docs/emotes.md`.
 - Hromadný import z cizí služby není ve v1.
 
 ### Mobil

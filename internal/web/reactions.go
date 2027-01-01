@@ -3,20 +3,15 @@ package web
 import (
 	"errors"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/eingorz/kachana/internal/emotes"
 	"github.com/eingorz/kachana/internal/media"
 	"github.com/eingorz/kachana/internal/store"
 )
 
 const reactionsPerMinute = 60
-
-var (
-	reactionName = regexp.MustCompile(`^[a-z0-9_]{2,24}$`)
-	hasLetter    = regexp.MustCompile(`[a-z]`)
-)
 
 // reactPage offers all reactions for one post. The script shows only the
 // picker from it, next to the post.
@@ -109,7 +104,7 @@ func (q *request) showReactions(formErr error) error {
 func (s *Server) saveReaction(q *request) error {
 	r := store.Reaction{Name: strings.ToLower(strings.Trim(q.text("name"), ": ")), Retired: q.PostFormValue("retired") != ""}
 	r.ID, _ = strconv.ParseInt(q.PostFormValue("id"), 10, 64)
-	if !reactionName.MatchString(r.Name) || !hasLetter.MatchString(r.Name) {
+	if !emotes.ValidName(r.Name) {
 		return q.showReactions(invalid("error.reaction_name"))
 	}
 	var err error

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/eingorz/kachana/internal/emotes"
 	"github.com/eingorz/kachana/internal/media"
 	"github.com/eingorz/kachana/internal/store"
 	"github.com/eingorz/kachana/internal/video"
@@ -65,6 +66,8 @@ func (q *request) fileLimits() map[string]int64 {
 		return map[string]int64{"avatar": image}
 	case "POST /admin/reactions":
 		return map[string]int64{"image": image}
+	case "POST /admin/reactions/import":
+		return map[string]int64{"pack": emotes.MaxZip + 1<<20}
 	case "POST /admin/instance/{kind}":
 		if q.PathValue("kind") != store.BrandCSS {
 			return map[string]int64{"image": image}

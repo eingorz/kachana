@@ -56,6 +56,7 @@ type Server struct {
 	searching *auth.Limiter
 	reporting *auth.Limiter
 	uploads   uploadCount
+	packs     packs
 	cookie    string
 	push      *push.Service
 	live      *hub
@@ -332,6 +333,11 @@ func (s *Server) Handler() http.Handler {
 	on("POST /admin/categories/{id}/delete", admin, s.deleteCategory)
 	on("GET /admin/reactions", admin, s.reactionsPage)
 	on("POST /admin/reactions", admin, s.saveReaction)
+	on("GET /admin/reactions/export", admin, s.exportReactions)
+	on("POST /admin/reactions/import", admin, s.readPack)
+	on("GET /admin/reactions/import/{token}", admin, s.packPage)
+	on("POST /admin/reactions/import/{token}", admin, s.savePack)
+	on("GET /admin/reactions/import/{token}/{n}", admin, s.packImage)
 	on("GET /admin/instance", admin, s.instancePage)
 	on("POST /admin/instance", admin, s.saveInstance)
 	on("POST /admin/instance/{kind}", admin, s.saveBrand)

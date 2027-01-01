@@ -185,6 +185,12 @@ func Sticker(src Source, crop *Crop) (*Image, error) {
 	return inTurn(src, maxStickerBytes, func(data []byte) (*Image, error) { return sticker(data, crop) })
 }
 
+// PackedSticker is Sticker for an image from a package. One that was stored here
+// before can be a little larger than the file it was made from.
+func PackedSticker(src Source) (*Image, error) {
+	return inTurn(src, 2*maxStickerBytes, func(data []byte) (*Image, error) { return sticker(data, nil) })
+}
+
 func sticker(data []byte, crop *Crop) (*Image, error) {
 	switch kind := http.DetectContentType(data); {
 	case kind == "image/jpeg":

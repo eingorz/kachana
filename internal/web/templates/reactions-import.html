@@ -1,0 +1,17 @@
+{{define "content"}}{{$p := .}}{{$d := .Data}}<div class="narrow wide">{{template "manage" .}}
+<h2>{{.T "pack.title"}}</h2>
+{{template "error" .}}
+<p>{{.T "pack.counts" $d.New $d.Same $d.Clash $d.Bad}}</p>
+{{if $d.Bad}}<p class="error">{{.T "pack.has_bad"}}</p>{{end}}
+<form method="post" action="/admin/reactions/import/{{$d.Token}}">{{template "csrf" .}}
+<table class="stat pack"><thead><tr><th scope="col">{{.T "reactions.name"}}</th><th scope="col">{{.T "pack.in_pack"}}</th><th scope="col">{{.T "pack.now"}}</th><th scope="col">{{.T "pack.what"}}</th></tr></thead>
+<tbody>{{range $d.Rows}}<tr><th scope="row">:{{.Name}}:</th>
+<td>{{if ne .State "bad"}}<img class="emote" src="/admin/reactions/import/{{$d.Token}}/{{.N}}" alt=""> <span class="muted">{{$p.T "pack.order" .Position}}{{if .Retired}}, {{$p.T "reactions.retired"}}{{end}}</span>{{end}}</td>
+<td>{{if .Old.Key}}{{template "emote" pair $p .Old}} <span class="muted">{{$p.T "pack.order" .Old.Position}}{{if .Old.Retired}}, {{$p.T "reactions.retired"}}{{end}}</span>{{end}}</td>
+<td>{{if eq .State "new"}}{{$p.T "pack.new"}}{{else if eq .State "same"}}<span class="muted">{{$p.T "pack.same"}}</span>{{else if eq .State "bad"}}<span class="error">{{.Problem}}</span>{{else}}<fieldset class="uses"><legend>{{if .Differs}}{{$p.T "pack.clash"}}{{else}}{{$p.T "pack.clash_order"}}{{end}}</legend>
+<label class="check"><input type="radio" name="choice{{.N}}" value="keep"{{if eq .Choice "keep"}} checked{{end}}>{{$p.T "pack.keep"}}</label>
+<label class="check"><input type="radio" name="choice{{.N}}" value="replace"{{if eq .Choice "replace"}} checked{{end}}>{{$p.T "pack.replace"}}</label>
+<label class="check"><input type="radio" name="choice{{.N}}" value="rename"{{if eq .Choice "rename"}} checked{{end}}>{{$p.T "pack.rename"}}</label>
+<input name="name{{.N}}" value="{{.NewName}}" maxlength="24" autocomplete="off" autocapitalize="none" aria-label="{{$p.T "pack.new_name"}}"></fieldset>{{end}}</td></tr>{{end}}</tbody></table>
+<div class="inline pack-buttons">{{if not $d.Bad}}<button class="primary">{{.T "pack.save"}}</button>{{end}}<a class="button" href="/admin/reactions">{{.T "crop.cancel"}}</a></div>
+</form></div>{{end}}

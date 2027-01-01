@@ -41,6 +41,12 @@ func (q *request) Sections() []section {
 	return out
 }
 
+// Section is the tab a page belongs to.
+func (p page) Section() string {
+	s, _, _ := strings.Cut(p.Name, "-")
+	return s
+}
+
 // Overview
 
 // serverInfo is about the machine and only for admins.
@@ -236,6 +242,9 @@ func (p page) Detail(e store.LogEntry) string {
 			until = p.T("invites.validity") + ": " + p.T("invites.no_expiry")
 		}
 		out = append(out, p.T("invites.uses")+": "+uses, until)
+	case store.ActReactionImport:
+		added, replaced, _ := strings.Cut(e.Note, " ")
+		out = append(out, p.T("pack.logged", added, replaced))
 	case store.ActInstanceEdit:
 		for _, field := range strings.Fields(e.Note) {
 			out = append(out, p.T("instance."+field))

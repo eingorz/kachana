@@ -159,8 +159,10 @@ func TestReportsHidePeople(t *testing.T) {
 	mask := regexp.MustCompile(`value="[\w-]{32}"|<time.*?</time>|/invite/[\w-]+|data-csrf="[\w-]{32}"|data-key="[\w-]{87}"`)
 	blank := regexp.MustCompile(`\s*\n\s*`)
 	var want []string
+	now := time.Now()
 	for _, c := range []struct{ author, reporter string }{{"alice", "alice"}, {"bob", "alice"}, {"alice", "bob"}, {"moda", "bob"}, {"sef", "moda"}} {
 		e := newEnv(t)
+		e.clock = now // the statistics would differ when the hour strikes in between
 		admin := e.setup()
 		admin.board("b", "10")
 		mod := admin.member("moda", store.RoleMod)

@@ -11,6 +11,7 @@ internal/web                       pages, login, permissions
    ├── internal/markup             >>quotes, @mentions, :reactions: and greentext to safe HTML
    ├── internal/push               notifications and the installable app
    ├── internal/media              checks and re-encodes images
+   ├── internal/emotes             packages of reactions, a zip with emotes.json
    ├── internal/video              checks videos and removes metadata, without conversion
    ├── internal/css                checks custom CSS
    ├── internal/auth               passwords, tokens, limits

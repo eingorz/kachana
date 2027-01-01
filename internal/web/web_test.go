@@ -429,8 +429,10 @@ func TestAnonymousAuthorIsHidden(t *testing.T) {
 		admin, mod, alice, bob, viewer *client
 		first, second, reply           string
 	}
+	now := time.Now()
 	build := func(secretive string) world {
 		e := newEnv(t)
+		e.clock = now // the statistics would differ when the hour strikes in between
 		w := world{env: e, admin: e.setup()}
 		w.admin.board("b", "10")
 		w.mod = w.admin.member("moda", store.RoleMod)

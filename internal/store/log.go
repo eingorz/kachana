@@ -33,6 +33,7 @@ const (
 	ActBoardDelete    Action = "board_delete"
 	ActReactionNew    Action = "reaction_new"
 	ActReactionEdit   Action = "reaction_edit"
+	ActReactionImport Action = "reaction_import"
 	ActInstanceEdit   Action = "instance_edit"
 	ActBrandLogo      Action = "brand_logo"
 	ActBrandMascot    Action = "brand_mascot"
@@ -47,7 +48,7 @@ const (
 // Actions lists all of them; each has a text in the interface.
 var Actions = []Action{ActPostDelete, ActThreadDelete, ActThreadLock, ActThreadUnlock, ActReportClose, ActBan, ActUnban,
 	ActRoleUser, ActRoleMod, ActRoleAdmin, ActPasswordLink, ActInviteNew, ActInviteRevoke, ActCategoryNew, ActCategoryEdit,
-	ActCategoryDelete, ActBoardNew, ActBoardEdit, ActBoardDelete, ActReactionNew, ActReactionEdit, ActInstanceEdit, ActBrandLogo,
+	ActCategoryDelete, ActBoardNew, ActBoardEdit, ActBoardDelete, ActReactionNew, ActReactionEdit, ActReactionImport, ActInstanceEdit, ActBrandLogo,
 	ActBrandMascot, ActBrandIcon, ActBrandCSS, ActMascotOn, ActMascotOff, ActCSSOn, ActCSSOff}
 
 type actorKey struct{}

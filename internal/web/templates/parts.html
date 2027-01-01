@@ -40,7 +40,7 @@
 
 {{/* the head of every page of the administration */}}
 {{define "manage"}}<h1>{{.T "nav.manage"}}</h1>
-<nav class="tabs" aria-label="{{.T "nav.manage"}}">{{range .Sections}}<a href="{{.Href}}"{{if eq .Key $.Name}} aria-current="page"{{end}}>{{$.T (printf "%s.title" .Key)}}{{if and $.Reports (eq .Key "reports")}} {{$.Reports}}{{end}}</a>{{end}}</nav>{{end}}
+<nav class="tabs" aria-label="{{.T "nav.manage"}}">{{range .Sections}}<a href="{{.Href}}"{{if eq .Key $.Section}} aria-current="page"{{end}}>{{$.T (printf "%s.title" .Key)}}{{if and $.Reports (eq .Key "reports")}} {{$.Reports}}{{end}}</a>{{end}}</nav>{{end}}
 
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.CSRF}}">{{end}}
 

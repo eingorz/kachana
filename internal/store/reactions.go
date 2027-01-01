@@ -244,6 +244,73 @@ func (s *Store) SaveReaction(ctx context.Context, r Reaction) error {
 	})
 }
 
+// ReactionChange adds a reaction, or changes the one with the ID.
+type ReactionChange struct {
+	Reaction
+	Image *media.Image // nil leaves the one that is there
+}
+
+// ChangeReactions makes all changes or none. What people used stays with their
+// posts, also when the image is replaced.
+func (s *Store) ChangeReactions(ctx context.Context, list []ReactionChange) (err error) {
+	var written, old []string
+	defer func() {
+		if err != nil {
+			s.removeFiles(written...)
+		} else {
+			s.removeFiles(old...)
+		}
+	}()
+	keys := make([]string, len(list))
+	for i, c := range list {
+		if c.Image == nil {
+			continue
+		}
+		if keys[i], err = s.writeFile(upload{image: c.Image}); err != nil {
+			return err
+		}
+		written = append(written, keys[i])
+	}
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		added, replaced := 0, 0
+		for i, c := range list {
+			if c.ID == 0 {
+				if err := insertReaction(ctx, tx, c.Name, c.Position, keys[i], c.Image); err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx, "UPDATE reactions SET retired = ? WHERE name = ?", c.Retired, c.Name); err != nil {
+					return err
+				}
+				added++
+				continue
+			}
+			var file int64
+			if err := tx.QueryRowContext(ctx, "SELECT file_id FROM reactions WHERE id = ?", c.ID).Scan(&file); err != nil {
+				return notFound(err)
+			}
+			if _, err := tx.ExecContext(ctx, "UPDATE reactions SET position = ?, retired = ? WHERE id = ?", c.Position, c.Retired, c.ID); err != nil {
+				return err
+			}
+			if c.Image != nil {
+				next, err := insertFile(ctx, tx, keys[i], upload{image: c.Image})
+				if err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx, "UPDATE reactions SET file_id = ? WHERE id = ?", next, c.ID); err != nil {
+					return err
+				}
+				gone, err := deleteFileRows(ctx, tx, "id = ?", file)
+				if err != nil {
+					return err
+				}
+				old = append(old, gone...)
+			}
+			replaced++
+		}
+		return s.record(ctx, tx, ActReactionImport, "", fmt.Sprintf("%d %d", added, replaced), time.Time{})
+	})
+}
+
 // React adds or removes a reaction of one user; repeating it changes nothing.
 // A retired reaction can only be removed.
 func (s *Store) React(ctx context.Context, post, user, reaction int64, on bool) error {

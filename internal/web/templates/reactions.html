@@ -13,4 +13,10 @@
 <label class="file"><input type="file" name="image" data-crop="20" data-crop-whole accept="image/png,image/webp,image/gif" required><span data-empty="{{.T "reactions.pick"}}">{{.T "reactions.pick"}}</span></label>
 <input name="name" maxlength="24" placeholder="{{.T "reactions.name"}}" aria-label="{{.T "reactions.name"}}" autocomplete="off" required>
 <button class="primary">{{.T "reactions.add"}}</button></form>
+<h2>{{.T "pack.head"}}</h2>
+<p class="muted">{{.T "pack.note"}}</p>
+<p><a class="button" href="/admin/reactions/export" download>{{.T "pack.export"}}</a></p>
+<form class="inline" method="post" action="/admin/reactions/import" enctype="multipart/form-data">{{template "csrf" .}}
+<label class="file"><input type="file" name="pack" accept=".zip,application/zip" required><span data-empty="{{.T "pack.pick"}}">{{.T "pack.pick"}}</span></label>
+<button>{{.T "pack.check"}}</button></form>
 </div>{{template "cropper" .}}{{end}}
