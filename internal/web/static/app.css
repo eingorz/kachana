@@ -84,8 +84,8 @@ main:has(> .narrow) { display: flex; flex-direction: column; }
 .top > .menu { display: block; }
 .top .menu summary { line-height: calc(var(--bar) - 1px); }
 .brand { flex: 0 1 auto; max-width: 260px; font: 800 13.5px/1.6 Syne, sans-serif; color: var(--strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mark { display: inline-block; width: 22px; height: 22px; margin-right: 9px; vertical-align: middle; }
-.mark svg { display: block; }
+.mark { display: inline-block; width: 26px; height: 26px; margin-right: 8px; vertical-align: middle; }
+.mark svg { display: block; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; } /* bolder, or it would get lost */
 .brand:hover { text-decoration: none; }
 .quick { display: flex; flex: 1; min-width: 0; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .quick a, .tabs a { flex: none; padding: 1px 9px; }
@@ -176,14 +176,14 @@ section > .empty { padding: 10px 18px; }
 .narrow > .mascot { width: 132px; height: 132px; margin-left: -10px; }
 .hero { display: flex; align-items: flex-end; justify-content: center; gap: 34px; min-height: 320px; padding: 20px var(--pad) 32px; }
 .hero h1 { flex: 0 1 auto; min-width: 0; margin-bottom: -4px; }
-/* The default mascot stands on the line the name is written on. Its feet end 2.5
+/* The default mascot stands on the line the name is written on. Its feet end 2
    of 64 above its edge, the name 18 of 100 in each of its lines, see wordmark. */
-.hero .drawn { --size: 224px; width: var(--size); height: var(--size); margin-bottom: calc(var(--size) * -2.5 / 64); }
+.hero .drawn { --size: 256px; width: var(--size); height: var(--size); margin: 0 -22px calc(var(--size) * -2 / 64); }
 .hero .drawn + h1 { margin-bottom: 0; }
 .hero .drawn + h1 .wordmark { transform: translateY(18%); }
 .hero .drawn + h1 .wordmark:has(text + text) { transform: translateY(8.5%); }
 .hero .drawn + h1 .wordmark:has(text + text + text) { transform: translateY(5.6%); }
-.narrow > .drawn { width: 112px; height: 112px; margin-left: -6px; }
+.narrow > .drawn { width: 112px; height: 112px; margin-left: -12px; }
 .wordmark { display: block; max-width: 100%; height: auto; overflow: visible; }
 .wordmark text { font: 800 100px Syne, sans-serif; letter-spacing: -.05em; fill: currentColor; white-space: pre; }
 .cols { display: grid; grid-template-columns: 250px minmax(0, 1fr) 372px; border-top: 1px solid var(--line); }
@@ -623,7 +623,7 @@ textarea.code { font-size: 13px; white-space: pre; overflow-x: auto; }
   .hero { flex-direction: column; align-items: center; gap: 12px; min-height: 0; padding: 40px 16px 24px; }
   .hero h1 { max-width: 100%; margin: 0; }
   .mascot { width: 208px; height: 208px; }
-  .hero .drawn { --size: 168px; }
+  .hero .drawn { --size: 200px; }
   .hero .drawn + h1 .wordmark { transform: none !important; }
   .show { height: 132px; padding: 12px; gap: 8px; }
   .board-pick { grid-template-columns: 16px minmax(0, 1fr) minmax(0, 2fr); margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad) 12px; border-bottom: 1px solid var(--row); }

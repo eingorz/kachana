@@ -61,7 +61,8 @@ scripts/test-install-real.sh    # installation, backup, update and certificate w
 
 The logo is one file, `internal/web/static/mark.svg`. To change it, replace the file and run `scripts/logo.sh` (needs
 `rsvg-convert` and ImageMagick). It draws the icon of the browser tab, all icons of the app, `docs/logo.svg`, `docs/banner.png`
-and `docs/social-preview.png`. The drawing needs a `viewBox`, no `width` and `height`, and `currentColor` as its color.
+and `docs/social-preview.png`. The drawing needs a `viewBox`, no `width` and `height`, and `currentColor` as its color; the script makes its lines bolder
+where it is small.
 
 The top bar shows the logo only in an instance that has the default name and no logo or icon of its own. The same drawing is the default
 mascot, large on the main page, until the admin uploads another one or turns it off.

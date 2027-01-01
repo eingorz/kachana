@@ -1,9 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- The logo of Kachana is the default mascot, on the main page and everywhere else; an uploaded or turned off mascot stays
-
 ## 0.2.0
 
 - Administration in one place, with tabs and a single link in the menu; the addresses of its pages stay
@@ -20,6 +16,7 @@
 - Reactions can be animated WebP files
 - All reactions can be downloaded as a [package](docs/emotes.md) and imported to another instance
 - Thin lines divide all pages into a visible grid
+- New logo, drawn by hand. It is also the default mascot on the main page and everywhere else; an uploaded or turned off mascot stays
 - `kachana demo` is in English or Czech, by the language of the terminal
 
 Known limits:
