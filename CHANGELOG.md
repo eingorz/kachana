@@ -1,10 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - The logo and the mascot can be a picture whose colours are inverted in one of the themes, so that a black logo is white on the dark
   background. Which theme it is, is found out from the picture and can be changed by hand
 - The settings show a logo or a mascot in both themes before it is saved
+
+Known limits:
+
+- This is an early version.
+- The program runs only on Linux, on amd64 and arm64. The installer supports Debian and Ubuntu.
+- The feed and the first post of a thread load the picture in its full resolution, so large photos can use a lot of mobile data.
+- Pictures uploaded to 0.1.0 stay as they are, at most 2560 pixels; their originals were not kept.
+- A picture can have 20 MB and 50 megapixels. Processing the largest ones takes a few seconds and up to about 450 MB of memory, one at a time.
+- Animated WebP is accepted only for reactions and cannot be cropped.
+- Videos in HEVC (H.265), which some phones record by default, are not accepted. Videos are not converted.
+- Notifications need HTTPS, and on an iPhone also adding Kachana to the home screen first.
 
 ## 0.3.1
 
