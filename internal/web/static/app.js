@@ -288,7 +288,7 @@ function showPicked(input) {
   span.textContent = file ? file.name : span.dataset.empty;
   // A picked logo or mascot is there to be used.
   const own = file && input.form.querySelector(".uses [data-own]");
-  if (own && !/outline|colour/.test(input.form.elements.use.value)) own.checked = true;
+  if (own && !/outline|colour|invert/.test(input.form.elements.use.value)) own.checked = true;
   if (file && input.dataset.crop && window.cropImage) cropImage(input);
   const form = input.closest(".compose");
   if (!form) return;
@@ -358,30 +358,105 @@ document.querySelectorAll(".plot").forEach((plot) => {
   });
 });
 
-// The text in place of the logo, drawn by the server as it will look.
+// The logo and the mascot as they will look in both themes, before they are
+// saved. A text is drawn by the server.
 
-document.querySelectorAll("[data-wordmark]").forEach((shows) => {
-  const form = shows.closest("form"), { use, logo_text: text } = form.elements;
-  const panes = [...shows.children], saved = panes.map((p) => [...p.childNodes]), was = use.value;
-  let wait = 0, asked = 0;
-  const show = async () => {
-    const n = ++asked;
-    if (use.value !== "text" && use.value !== "default" || use.value === was && text.value === text.defaultValue) {
-      panes.forEach((p, i) => p.replaceChildren(...saved[i]));
+// belongsToLight is Dark in internal/media/brand.go, which has the last word.
+function belongsToLight(img) {
+  const canvas = document.createElement("canvas"), scale = Math.min(1, 800 / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = canvas.width = Math.max(1, Math.round(img.naturalWidth * scale)), h = canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  const context = canvas.getContext("2d");
+  context.drawImage(img, 0, 0, w, h);
+  const { data } = context.getImageData(0, 0, w, h);
+  let [left, top, right, bottom] = [w, h, -1, -1];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (data[(y * w + x) * 4 + 3] <= 12) continue;
+      [left, top, right, bottom] = [Math.min(left, x), Math.min(top, y), Math.max(right, x), Math.max(bottom, y)];
+    }
+  }
+  let all = 0, weight = 0, edge = 0, filled = 0, around = 0;
+  for (let y = top; y <= bottom; y++) {
+    for (let x = left; x <= right; x++) {
+      const i = (y * w + x) * 4, a = data[i + 3], l = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      all += a * l;
+      weight += a;
+      if (x !== left && x !== right && y !== top && y !== bottom) continue;
+      around++;
+      if (a > 127) {
+        edge += l;
+        filled++;
+      }
+    }
+  }
+  const mean = all / weight, back = edge / Math.max(filled, 1);
+  return filled > 0.9 * around && Math.abs(back - mean) > 1 ? back >= 128 : mean < 128;
+}
+
+document.querySelectorAll("[data-shows]").forEach((shows) => {
+  const kind = shows.dataset.shows, form = shows.closest("form");
+  const { use, logo_text: text, invert, image } = form.elements;
+  const panes = [...shows.children], saved = panes.map((p) => [...p.childNodes]);
+  const state = () => [use.value, text && text.value, invert.value, image.files.length].join("\n"), was = state();
+  let wait = 0, asked = 0, picked = "";
+
+  const load = (src) => new Promise((done) => {
+    const img = new Image();
+    img.onload = () => done(img);
+    img.onerror = () => done(null);
+    img.src = src;
+  });
+  // Like the templates "logo" and "mascot-image".
+  function tint(src, img) {
+    const e = document.createElement("span");
+    e.className = `${kind} tint`;
+    e.style.mask = `url("${src}") center / contain no-repeat`;
+    if (img) e.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
+    return e;
+  }
+  async function draw() {
+    if (use.value === "off") return () => [];
+    if (kind === "logo" && /text|default/.test(use.value)) {
+      const written = use.value === "text" ? text.value : "";
+      const r = await fetch(`/admin/instance/wordmark?text=${encodeURIComponent(written)}`).catch(() => null);
+      if (!r || !r.ok || r.redirected) return null;
+      const html = await r.text();
+      return () => [fragment(html)];
+    }
+    if (use.value === "default") return () => [tint("/static/mark.svg")];
+    const src = picked || shows.dataset.picture, img = src && await load(src);
+    if (!img) return null;
+    if (use.value === "outline") return () => [tint(src, img)];
+    const theme = use.value !== "invert" ? "" : invert.value !== "auto" ? invert.value : belongsToLight(img) ? "dark" : "light";
+    return () => {
+      const e = img.cloneNode();
+      e.className = theme ? `${kind} invert-${theme}` : kind;
+      e.alt = "";
+      e.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
+      return [e];
+    };
+  }
+  async function show() {
+    const n = ++asked, make = state() === was ? null : await draw();
+    if (n === asked) panes.forEach((p, i) => p.replaceChildren(...(make ? make() : saved[i])));
+  }
+  if (text) {
+    text.addEventListener("input", () => {
+      use.value = "text";
+      clearTimeout(wait);
+      wait = setTimeout(show, 150);
+    });
+  }
+  form.addEventListener("change", (e) => {
+    if (e.target === invert) use.value = "invert";
+    if (e.target === image) {
+      URL.revokeObjectURL(picked);
+      picked = image.files[0] ? URL.createObjectURL(image.files[0]) : "";
+      setTimeout(show); // showPicked may choose how to use it
       return;
     }
-    const written = use.value === "text" ? text.value : "";
-    const r = await fetch(`${shows.dataset.wordmark}?text=${encodeURIComponent(written)}`).catch(() => null);
-    if (!r || !r.ok || r.redirected || n !== asked) return;
-    const html = await r.text();
-    if (n === asked) panes.forEach((p) => p.replaceChildren(fragment(html)));
-  };
-  text.addEventListener("input", () => {
-    use.value = "text";
-    clearTimeout(wait);
-    wait = setTimeout(show, 150);
+    if (e.target !== text) show();
   });
-  form.addEventListener("change", (e) => { if (e.target.name === "use") show(); });
 });
 
 // Live thread: the server sends posts as it would render them for this user.

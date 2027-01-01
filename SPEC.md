@@ -136,7 +136,9 @@ titulek, notifikace a ikona na ploše se řídí názvem. Nahraný obrázek se p
 
 **Maskot:** vedle názvu stojí jako výchozí logo Kachany, stejné jako v liště a v ikoně appky. Tvar má jediný zdroj,
 `internal/web/static/mark.svg`; vkládá se do stránky a obarví se podle motivu.
-Admin může na své instanci nahrát vlastního maskota (obrys k obarvení, nebo hotový barevný obrázek), nebo ho vypnout.
+Admin může na své instanci nahrát vlastního maskota (obrys k obarvení, hotový barevný obrázek, nebo obrázek, který se v jednom z motivů invertuje), nebo ho vypnout.
+Stejné volby má logo. Ve kterém motivu se obrázek převrátí, pozná server: tmavá kresba v tmavém, světlá ve světlém. U neprůhledného
+obrázku rozhoduje pozadí, takže černá na bílém je v tmavém motivu bílá na černém. Admin to může přehodit.
 
 ### Ctrl K
 

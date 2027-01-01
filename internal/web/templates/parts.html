@@ -1,8 +1,8 @@
 {{define "mascot"}}{{if not .Settings.MascotOff}}{{template "mascot-image" .}}{{end}}{{end}}
 
-{{define "mascot-image"}}{{$m := .Settings.Brand.Mascot}}{{if and $m.Set (not $m.Outline)}}<img class="mascot" src="/brand/mascot?v={{$m.Version}}" alt="{{.T "home.mascot"}}" width="{{$m.Width}}" height="{{$m.Height}}">{{else if $m.Set}}<div class="mascot tint tint-mascot" role="img" aria-label="{{.T "home.mascot"}}"></div>{{else}}<div class="mascot drawn" role="img" aria-label="{{.T "home.mascot"}}">{{.Drawing}}</div>{{end}}{{end}}
+{{define "mascot-image"}}{{$m := .Settings.Brand.Mascot}}{{if and $m.Set (not $m.Outline)}}<img class="mascot{{with $m.Invert}} invert-{{.}}{{end}}" src="/brand/mascot?v={{$m.Version}}" alt="{{.T "home.mascot"}}" width="{{$m.Width}}" height="{{$m.Height}}">{{else if $m.Set}}<div class="mascot tint tint-mascot" role="img" aria-label="{{.T "home.mascot"}}"></div>{{else}}<div class="mascot drawn" role="img" aria-label="{{.T "home.mascot"}}">{{.Drawing}}</div>{{end}}{{end}}
 
-{{define "logo"}}{{with .Settings.Brand.Logo}}{{if .Outline}}<span class="logo tint tint-logo" role="img" aria-label="{{$.Settings.Name}}"></span>{{else}}<img class="logo" src="/brand/logo?v={{.Version}}" alt="{{$.Settings.Name}}" width="{{.Width}}" height="{{.Height}}">{{end}}{{end}}{{end}}
+{{define "logo"}}{{with .Settings.Brand.Logo}}{{if .Outline}}<span class="logo tint tint-logo" role="img" aria-label="{{$.Settings.Name}}"></span>{{else}}<img class="logo{{with .Invert}} invert-{{.}}{{end}}" src="/brand/logo?v={{.Version}}" alt="{{$.Settings.Name}}" width="{{.Width}}" height="{{.Height}}">{{end}}{{end}}{{end}}
 
 {{define "wordmark"}}{{wordmark .V}}{{end}}
 
@@ -10,12 +10,14 @@
 {{define "brand-preview"}}{{$b := .P.Settings.Brand}}{{range $on := oneach "dark" "light"}}<div class="show {{$on}}">{{if eq $.V "mascot"}}{{template "mascot-image" $.P}}{{else if eq $.V "logo"}}{{if $.P.LogoText}}{{wordmark $.P.LogoText}}{{else if $b.Logo.Set}}{{template "logo" $.P}}{{else}}{{wordmark $.P.Settings.Name}}{{end}}{{else if $b.Icon.Set}}<img src="/brand/icon-192?v={{$b.Icon.Version}}" alt="" width="64" height="64"><img class="cut" src="/brand/maskable-192?v={{$b.Icon.Version}}" alt="" width="64" height="64">{{else}}<img src="/pwa/icon-192.png" alt="" width="64" height="64"><img class="cut" src="/pwa/maskable-192.png" alt="" width="64" height="64">{{end}}</div>{{end}}{{end}}
 
 {{/* the choice between the default, an upload and nothing; .V is a kind */}}
-{{define "brand-choice"}}{{$p := .P}}{{$use := .P.BrandUse .V}}<fieldset class="uses"><legend class="sr">{{$p.T "brand.use"}}</legend>
+{{define "brand-choice"}}{{$p := .P}}{{$use := .P.BrandUse .V}}{{$theme := .P.InvertTheme .V}}<fieldset class="uses"><legend class="sr">{{$p.T "brand.use"}}</legend>
 <label class="check"><input type="radio" name="use" value="default"{{if eq $use "default"}} checked{{end}}>{{if eq .V "logo"}}{{$p.T "brand.default_logo"}}{{else if eq .V "mascot"}}{{$p.T "brand.default_mascot"}}{{else}}{{$p.T "brand.default_icon"}}{{end}}</label>
 {{if eq .V "logo"}}<label class="check"><input type="radio" name="use" value="text"{{if eq $use "text"}} checked{{end}}>{{$p.T "brand.text"}}</label>
 <input class="logo-text" name="logo_text" value="{{$p.Data.LogoText}}" maxlength="40" autocomplete="off" placeholder="{{$p.Settings.Name}}" aria-label="{{$p.T "brand.text"}}">{{end}}
 {{if ne .V "icon"}}<label class="check"><input type="radio" name="use" value="outline"{{if eq .V "mascot"}} data-own{{end}}{{if eq $use "outline"}} checked{{end}}>{{$p.T "brand.outline"}}</label>{{end}}
 <label class="check"><input type="radio" name="use" value="colour"{{if ne .V "mascot"}} data-own{{end}}{{if eq $use "colour"}} checked{{end}}>{{if eq .V "icon"}}{{$p.T "brand.own"}}{{else}}{{$p.T "brand.colour"}}{{end}}</label>
+{{if ne .V "icon"}}<label class="check"><input type="radio" name="use" value="invert"{{if eq $use "invert"}} checked{{end}}>{{$p.T "brand.invert"}}</label>
+<label class="invert-theme"><span>{{$p.T "brand.invert_theme"}}</span> <select name="invert">{{range oneach "auto" "dark" "light"}}<option value="{{.}}"{{if eq . $theme}} selected{{end}}>{{if eq . "auto"}}{{$p.T "brand.invert_auto"}}{{else if eq . "dark"}}{{$p.T "brand.invert_dark"}}{{else}}{{$p.T "brand.invert_light"}}{{end}}</option>{{end}}</select></label>{{end}}
 {{if eq .V "mascot"}}<label class="check"><input type="radio" name="use" value="off"{{if eq $use "off"}} checked{{end}}>{{$p.T "brand.no_mascot"}}</label>{{end}}
 </fieldset>
 <label class="file"><input type="file" name="image" accept="image/png,image/webp,image/jpeg"><span data-empty="{{$p.T "brand.pick"}}">{{$p.T "brand.pick"}}</span></label>{{end}}

@@ -250,7 +250,7 @@ func TestCSSCommandAndBrandInBackup(t *testing.T) {
 		t.Errorf("%d %s", code, out)
 	}
 	for kind, name := range map[string]string{store.BrandLogo: "logo", store.BrandMascot: "mascot", store.BrandIcon: "icon-192", store.BrandCSS: "css"} {
-		if err := st.SetBrand(ctx, kind, map[string]media.File{name: {Data: []byte("data " + name), Mime: "x/" + name}}, kind == store.BrandMascot); err != nil {
+		if err := st.SetBrand(ctx, kind, map[string]media.File{name: {Data: []byte("data " + name), Mime: "x/" + name}}, store.Paint{Outline: kind == store.BrandMascot, Invert: map[string]string{store.BrandLogo: "light"}[kind], Chosen: kind == store.BrandLogo}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -284,7 +284,7 @@ func TestCSSCommandAndBrandInBackup(t *testing.T) {
 	}
 	defer b.Close()
 	was, _ := st.Settings(ctx)
-	if now, err := b.Settings(ctx); err != nil || now != was || now.LogoText != "Řízek <b>" || !now.LogoOn || !now.Brand.Mascot.Outline || !now.Brand.Icon.Set() {
+	if now, err := b.Settings(ctx); err != nil || now != was || now.LogoText != "Řízek <b>" || !now.LogoOn || !now.Brand.Mascot.Outline || now.Brand.Logo.Invert != "light" || !now.Brand.Logo.Chosen || !now.Brand.Icon.Set() {
 		t.Errorf("%+v\n%+v %v", was, now, err)
 	}
 	if data, mime, _, err := b.BrandFile(ctx, "logo"); err != nil || string(data) != "data logo" || mime != "x/logo" {

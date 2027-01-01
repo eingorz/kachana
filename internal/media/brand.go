@@ -3,6 +3,7 @@ package media
 import (
 	"image"
 	"image/color"
+	"math"
 	"net/http"
 
 	"golang.org/x/image/draw"
@@ -62,6 +63,50 @@ func brand(data []byte, outline bool) (File, error) {
 	return encode(fit(img, brandSide), !outline)
 }
 
+// Dark tells whether a logo or a mascot belongs on a light page. A drawing
+// with a transparent background does when it is dark. A picture that fills its
+// edges brings a background of its own, and then that has to be light.
+// app.js makes the same guess for the preview.
+func Dark(src Source) (bool, error) {
+	return inTurn(src, MaxBytes, func(data []byte) (bool, error) {
+		img, _, err := picture(data)
+		if err != nil {
+			return false, err
+		}
+		return dark(img), nil
+	})
+}
+
+func luma(c color.NRGBA) float64 {
+	return 0.299*float64(c.R) + 0.587*float64(c.G) + 0.114*float64(c.B)
+}
+
+func dark(img *image.NRGBA) bool {
+	b := img.Bounds()
+	var all, weight, edge, filled, around float64
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			c := img.NRGBAAt(x, y)
+			l, a := luma(c), float64(c.A)
+			all += a * l
+			weight += a
+			if x == b.Min.X || x == b.Max.X-1 || y == b.Min.Y || y == b.Max.Y-1 {
+				around++
+				if c.A > 127 {
+					edge += l
+					filled++
+				}
+			}
+		}
+	}
+	mean := all / weight
+	// A plain block has nothing in front of its background: it is a drawing.
+	if back := edge / max(filled, 1); filled > 0.9*around && math.Abs(back-mean) > 1 {
+		return back >= 128
+	}
+	return mean < 128
+}
+
 var (
 	iconDark  = color.NRGBA{0, 0, 0, 255}
 	iconLight = color.NRGBA{0xfa, 0xfa, 0xf6, 255}
@@ -85,7 +130,7 @@ func icons(data []byte) (map[string]File, error) {
 			for x := b.Min.X; x < b.Max.X; x++ {
 				c := img.NRGBAAt(x, y)
 				a := float64(c.A)
-				sum += a * (0.299*float64(c.R) + 0.587*float64(c.G) + 0.114*float64(c.B))
+				sum += a * luma(c)
 				weight += a
 			}
 		}

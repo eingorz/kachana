@@ -3,7 +3,8 @@
 <p class="muted">{{.T "setup.mascot_intro"}}</p>
 {{template "error" .}}
 <form method="post" action="/setup/mascot" enctype="multipart/form-data" class="fields brand-form">{{template "csrf" .}}
-<div class="shows">{{template "brand-preview" pair . "mascot"}}</div>
+<div class="shows" data-shows="mascot" data-picture="{{.BrandPicture "mascot"}}">{{template "brand-preview" pair . "mascot"}}</div>
+<p class="muted">{{.T "brand.invert_note"}}</p>
 {{template "brand-choice" pair . "mascot"}}
 <button class="primary">{{.T "setup.next"}}</button>
 </form>

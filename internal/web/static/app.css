@@ -12,18 +12,21 @@
   color-scheme: light;
   --bg: #fafaf6; --surface: #edede6; --line: #b4b4ac; --edge: #8a8a84;
   --strong: #0b0b0c; --fg: #35353a; --muted: #63635f; --danger: #b3231f; --green: #4a6d12;
+  --in-dark: 0; --in-light: 1; /* see .invert-dark */
   --bar: 44px; --keys: 38px; --pad: 24px;
 }
 :root[data-theme=dark] {
   color-scheme: dark;
   --bg: #000; --surface: #131315; --line: #48484d; --edge: #66666a;
   --strong: #f2f2eb; --fg: #b9b9b4; --muted: #828280; --danger: #ff7b76; --green: #9ec25a;
+  --in-dark: 1; --in-light: 0;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme=system] {
     color-scheme: dark;
     --bg: #000; --surface: #131315; --line: #48484d; --edge: #66666a;
     --strong: #f2f2eb; --fg: #b9b9b4; --muted: #828280; --danger: #ff7b76; --green: #9ec25a;
+    --in-dark: 1; --in-light: 0;
   }
 }
 /* Follows --line and --bg, also when the stylesheet of the instance sets them. */
@@ -182,6 +185,9 @@ section > .empty { padding: 10px 18px; }
 .page-home .cols { flex: 1; }
 /* An image painted in the colour of the text; the mask is in /brand.css. */
 .tint { background: currentColor; }
+/* A picture whose colours turn over in one of the themes. */
+.invert-dark { filter: invert(var(--in-dark)); }
+.invert-light { filter: invert(var(--in-light)); }
 .mascot { flex: none; width: 256px; height: 256px; color: var(--strong); object-fit: contain; object-position: center bottom; }
 .logo { display: block; width: auto; height: auto; max-width: 100%; color: var(--strong); object-fit: contain; object-position: left center; }
 .brand .logo { height: 24px; max-width: 200px; }
@@ -462,6 +468,7 @@ dialog { color: var(--fg); background: var(--bg); border: 0; padding: 0; }
 .brand-form > :not(h2), .push > :not(h2, form) { margin: 14px var(--pad) 0; }
 .brand-form > textarea { width: auto; }
 .uses .logo-text { max-width: 420px; margin-left: 25px; width: calc(100% - 25px) !important; }
+.invert-theme { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-left: 25px; color: var(--muted); }
 .show .wordmark { max-height: 100%; }
 .brand-form > :last-child { margin-bottom: 18px; }
 .avatar-field, .accent-field { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
@@ -474,8 +481,8 @@ input[type=color] { width: 46px; height: 34px; padding: 3px; border: 1px solid v
 .brand-form > :is(button, .file) { justify-self: start; }
 .shows { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); }
 .show { display: flex; align-items: center; justify-content: center; gap: 16px; min-width: 0; height: 168px; padding: 16px; }
-.show.dark { --strong: #f2f2eb; background: #000; color: #f2f2eb; }
-.show.light { --strong: #0b0b0c; background: #fafaf6; color: #0b0b0c; }
+.show.dark { --in-dark: 1; --in-light: 0; --strong: #f2f2eb; background: #000; color: #f2f2eb; }
+.show.light { --in-dark: 0; --in-light: 1; --strong: #0b0b0c; background: #fafaf6; color: #0b0b0c; }
 .show .mascot { width: 100%; height: 100%; }
 .show .logo { max-height: 100%; }
 .show .logo.tint { width: 100%; }

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The logo and the mascot can be a picture whose colours are inverted in one of the themes, so that a black logo is white on the dark
+  background. Which theme it is, is found out from the picture and can be changed by hand
+- The settings show a logo or a mascot in both themes before it is saved
+
 ## 0.3.1
 
 - Invites, password links and the link of the first setup have one address again, the public one. The setting `local-url` from 0.3.0 is

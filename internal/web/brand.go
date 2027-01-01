@@ -166,8 +166,34 @@ func (p page) BrandUse(kind string) string {
 		return "default"
 	case a.Outline:
 		return "outline"
+	case a.Invert != "":
+		return "invert"
 	}
 	return "colour"
+}
+
+// InvertTheme is what is chosen about the theme with turned over colours.
+func (p page) InvertTheme(kind string) string {
+	a := p.settings.Brand.Logo
+	if kind == store.BrandMascot {
+		a = p.settings.Brand.Mascot
+	}
+	if a.Chosen {
+		return a.Invert
+	}
+	return "auto"
+}
+
+// BrandPicture is the address of the uploaded logo or mascot, or "".
+func (p page) BrandPicture(kind string) string {
+	a := p.settings.Brand.Logo
+	if kind == store.BrandMascot {
+		a = p.settings.Brand.Mascot
+	}
+	if !a.Set() {
+		return ""
+	}
+	return brandURL(kind, a.Version)
 }
 
 // Settings of the instance
@@ -296,14 +322,14 @@ func (q *request) saveCSS(text string) error {
 	if strings.TrimSpace(text) != "" {
 		files = map[string]media.File{store.BrandCSS: {Data: []byte(text), Mime: "text/css; charset=utf-8"}}
 	}
-	if err := q.s.store.SetBrand(q.Context(), store.BrandCSS, files, false); err != nil {
+	if err := q.s.store.SetBrand(q.Context(), store.BrandCSS, files, store.Paint{}); err != nil {
 		return err
 	}
 	return q.s.store.SetCSSOff(q.Context(), q.PostFormValue("on") == "")
 }
 
 // saveImage follows the choice in "use". An image that is already there can
-// change between an outline and a picture without a new upload.
+// change the way it is used without a new upload.
 func (q *request) saveImage(kind string) (failed error) {
 	ctx, st := q.Context(), q.s.store
 	use := q.PostFormValue("use")
@@ -335,9 +361,11 @@ func (q *request) saveImage(kind string) (failed error) {
 			}
 		}()
 	}
-	own := oneOf(use, "outline", "colour")
+	own := oneOf(use, "outline", "colour", "invert")
+	theme := cmp.Or(q.PostFormValue("invert"), "auto")
 	switch {
-	case !own && use != "default" && (use != "off" || kind != store.BrandMascot), use == "outline" && kind == store.BrandIcon:
+	case !own && use != "default" && (use != "off" || kind != store.BrandMascot), use != "colour" && own && kind == store.BrandIcon,
+		!oneOf(theme, "auto", "dark", "light"):
 		return errBadInput
 	case !own && data != nil:
 		return invalid("error.brand_use")
@@ -345,40 +373,70 @@ func (q *request) saveImage(kind string) (failed error) {
 		return st.SetMascotOff(ctx, true)
 	}
 	var files map[string]media.File
-	if own {
-		if data == nil && kind != store.BrandIcon {
-			now, _, _, err := st.BrandFile(ctx, kind)
-			if err == nil {
-				data = bytes.NewReader(now)
-			} else if !errors.Is(err, store.ErrNotFound) {
-				return err
-			}
-		}
+	paint := store.Paint{Outline: use == "outline"}
+	if own && kind == store.BrandIcon {
 		if data == nil {
-			if kind == store.BrandIcon && q.settings.Brand.Icon.Set() {
+			if q.settings.Brand.Icon.Set() {
 				return nil
 			}
 			return invalid("error.brand_pick")
 		}
-		if kind == store.BrandIcon {
-			files, err = processed(q, data, media.Icons)
-		} else {
-			var f media.File
-			f, err = processed(q, data, func(src media.Source) (media.File, error) { return media.Brand(src, use == "outline") })
-			files = map[string]media.File{kind: f}
+		if files, err = processed(q, data, media.Icons); err != nil {
+			return brandError(err)
 		}
-		if errors.Is(err, media.ErrType) {
-			return invalid("error.brand_type")
-		}
+	} else if own {
+		f, err := q.brandPicture(kind, data, paint.Outline)
 		if err != nil {
-			return imageError(err)
+			return err
+		}
+		files = map[string]media.File{kind: f}
+		if use == "invert" {
+			paint.Invert, paint.Chosen = theme, theme != "auto"
+			if theme == "auto" {
+				dark, err := processed(q, bytes.NewReader(f.Data), media.Dark)
+				if err != nil {
+					return brandError(err)
+				}
+				paint.Invert = map[bool]string{true: "dark", false: "light"}[dark]
+			}
 		}
 	}
-	if err := st.SetBrand(ctx, kind, files, use == "outline"); err != nil {
+	if err := st.SetBrand(ctx, kind, files, paint); err != nil {
 		return err
 	}
 	if kind == store.BrandMascot {
 		return st.SetMascotOff(ctx, false)
 	}
 	return nil
+}
+
+// brandPicture prepares an upload. Without one it returns the file that is there,
+// which has been through this already.
+func (q *request) brandPicture(kind string, data media.Source, outline bool) (media.File, error) {
+	if data == nil {
+		now, mime, _, err := q.s.store.BrandFile(q.Context(), kind)
+		if errors.Is(err, store.ErrNotFound) {
+			return media.File{}, invalid("error.brand_pick")
+		}
+		if err != nil {
+			return media.File{}, err
+		}
+		a := map[string]store.Asset{store.BrandLogo: q.settings.Brand.Logo, store.BrandMascot: q.settings.Brand.Mascot}[kind]
+		if !outline {
+			return media.File{Data: now, Mime: mime, Width: a.Width, Height: a.Height}, nil
+		}
+		data = bytes.NewReader(now)
+	}
+	f, err := processed(q, data, func(src media.Source) (media.File, error) { return media.Brand(src, outline) })
+	if err != nil {
+		err = brandError(err)
+	}
+	return f, err
+}
+
+func brandError(err error) error {
+	if errors.Is(err, media.ErrType) {
+		return invalid("error.brand_type")
+	}
+	return imageError(err)
 }

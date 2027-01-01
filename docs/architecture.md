@@ -45,6 +45,8 @@ data directory: kachana.db (SQLite), uploads/, kachana.conf
   removed; the browser makes the preview while uploading.
   Crops of avatars and reactions are chosen in `static/crop.js`; the browser sends the original and five numbers, `internal/media/crop.go`
   checks them and does the cropping. Animated WebP has no encoder in Go, so its frames are decoded as a check and copied.
+- **Inverted logo and mascot:** `internal/media/brand.go` guesses the theme, the database keeps it and a CSS filter does the rest, so there is only
+  one file. `static/app.js` makes the same guess for the preview.
 - **Look of an instance:** the logo, icon, mascot and CSS are in the database, so they are in backups too. The default mascot is the
   logo of Kachana.
 - **Migrations** are in `internal/store/migrations` and run at start.

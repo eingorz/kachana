@@ -98,7 +98,7 @@ func TestCleanUploads(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, kind := range []string{BrandLogo, BrandMascot, "icon-192"} {
-		if err := s.SetBrand(ctx, map[bool]string{true: BrandIcon, false: kind}[kind == "icon-192"], map[string]media.File{kind: im.Full}, false); err != nil {
+		if err := s.SetBrand(ctx, map[bool]string{true: BrandIcon, false: kind}[kind == "icon-192"], map[string]media.File{kind: im.Full}, Paint{}); err != nil {
 			t.Fatal(err)
 		}
 	}

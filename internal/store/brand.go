@@ -18,7 +18,15 @@ import (
 type Asset struct {
 	Version       string // changes with the content
 	Width, Height int
-	Outline       bool // painted in the colour of the text
+	Paint
+}
+
+// Paint says how an uploaded picture follows the theme. The zero value shows it
+// as it is.
+type Paint struct {
+	Outline bool   // painted in the colour of the text
+	Invert  string // the theme with colours turned over: "dark", "light" or ""
+	Chosen  bool   // the admin chose the theme in Invert, not the picture
 }
 
 func (a Asset) Set() bool { return a.Version != "" }
@@ -44,7 +52,7 @@ const (
 func (s *Store) brand(ctx context.Context) (Brand, error) {
 	var b Brand
 	at := b.assets()
-	rows, err := s.db.QueryContext(ctx, "SELECT name, version, width, height, outline FROM brand")
+	rows, err := s.db.QueryContext(ctx, "SELECT name, version, width, height, outline, invert, invert_chosen FROM brand")
 	if err != nil {
 		return b, err
 	}
@@ -52,7 +60,7 @@ func (s *Store) brand(ctx context.Context) (Brand, error) {
 	for rows.Next() {
 		var name string
 		var a Asset
-		if err := rows.Scan(&name, &a.Version, &a.Width, &a.Height, &a.Outline); err != nil {
+		if err := rows.Scan(&name, &a.Version, &a.Width, &a.Height, &a.Outline, &a.Invert, &a.Chosen); err != nil {
 			return b, err
 		}
 		if p := at[name]; p != nil {
@@ -64,15 +72,16 @@ func (s *Store) brand(ctx context.Context) (Brand, error) {
 
 // SetBrand replaces everything of one kind; no files bring the default back.
 // Files of an icon are named after their size, others after the kind.
-func (s *Store) SetBrand(ctx context.Context, kind string, files map[string]media.File, outline bool) error {
+func (s *Store) SetBrand(ctx context.Context, kind string, files map[string]media.File, paint Paint) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		old := "name = ?"
 		if kind == BrandIcon {
 			old = "name NOT IN ('logo', 'mascot', 'css') AND ? <> ''"
 		}
 		var was, version string
-		var wasOutline bool
-		err := tx.QueryRowContext(ctx, "SELECT version, outline FROM brand WHERE "+old+" LIMIT 1", kind).Scan(&was, &wasOutline)
+		var wasPaint Paint
+		err := tx.QueryRowContext(ctx, "SELECT version, outline, invert, invert_chosen FROM brand WHERE "+old+" LIMIT 1", kind).
+			Scan(&was, &wasPaint.Outline, &wasPaint.Invert, &wasPaint.Chosen)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
@@ -84,16 +93,18 @@ func (s *Store) SetBrand(ctx context.Context, kind string, files map[string]medi
 		for _, name := range slices.Sorted(maps.Keys(files)) {
 			hash.Write(files[name].Data)
 		}
-		if len(files) > 0 {
+		if len(files) == 0 {
+			paint = Paint{}
+		} else {
 			version = hex.EncodeToString(hash.Sum(nil)[:6])
 		}
 		for name, f := range files {
-			if _, err := tx.ExecContext(ctx, "INSERT INTO brand (name, version, mime, width, height, outline, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
-				name, version, f.Mime, f.Width, f.Height, outline, f.Data); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO brand (name, version, mime, width, height, outline, invert, invert_chosen, data)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, name, version, f.Mime, f.Width, f.Height, paint.Outline, paint.Invert, paint.Chosen, f.Data); err != nil {
 				return err
 			}
 		}
-		if was == version && wasOutline == (outline && version != "") {
+		if was == version && wasPaint == paint {
 			return nil
 		}
 		return s.record(ctx, tx, map[string]Action{BrandLogo: ActBrandLogo, BrandMascot: ActBrandMascot, BrandIcon: ActBrandIcon, BrandCSS: ActBrandCSS}[kind], "", "", time.Time{})

@@ -124,3 +124,50 @@ func TestIcons(t *testing.T) {
 		}
 	}
 }
+
+func TestDark(t *testing.T) {
+	box := func(c color.Color) []byte { return drawing(200, 100, image.Rect(20, 20, 60, 80), c) }
+	framed := func(back, front color.Color) []byte {
+		img := image.NewNRGBA(image.Rect(0, 0, 200, 100))
+		draw.Draw(img, img.Bounds(), image.NewUniform(back), image.Point{}, draw.Src)
+		draw.Draw(img, image.Rect(60, 30, 140, 70), image.NewUniform(front), image.Point{}, draw.Src)
+		var b bytes.Buffer
+		png.Encode(&b, img)
+		return b.Bytes()
+	}
+	// The invisible pixels are white.
+	hidden := image.NewNRGBA(image.Rect(0, 0, 100, 100))
+	for i := 0; i < len(hidden.Pix); i += 4 {
+		copy(hidden.Pix[i:], []byte{255, 255, 255, 0})
+	}
+	for i := range 100 {
+		hidden.Set(i, i, color.Black)
+	}
+	var sly bytes.Buffer
+	png.Encode(&sly, hidden)
+	for name, c := range map[string]struct {
+		data []byte
+		want bool
+	}{
+		"black drawing":       {box(color.Black), true},
+		"white drawing":       {box(color.White), false},
+		"dark blue":           {box(color.NRGBA{20, 40, 160, 255}), true},
+		"yellow":              {box(color.NRGBA{229, 184, 0, 255}), false},
+		"black on white":      {framed(color.White, color.Black), true},
+		"white on black":      {framed(color.Black, color.White), false},
+		"hidden white pixels": {sly.Bytes(), true},
+	} {
+		f, err := Brand(bytes.NewReader(c.data), false)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		for what, data := range map[string][]byte{"upload": c.data, "stored": f.Data} {
+			if got, err := Dark(bytes.NewReader(data)); err != nil || got != c.want {
+				t.Errorf("%s, %s: %v, %v", name, what, got, err)
+			}
+		}
+	}
+	if _, err := Dark(bytes.NewReader([]byte("<svg/>"))); !errors.Is(err, ErrType) {
+		t.Error(err)
+	}
+}
