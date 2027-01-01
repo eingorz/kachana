@@ -191,6 +191,13 @@ func (w *world) wait(what string, ok func() bool) {
 	}
 }
 
+// idle tells that nothing is queued or being sent.
+func (s *Service) idle() bool {
+	s.queueMu.Lock()
+	defer s.queueMu.Unlock()
+	return len(s.queues) == 0
+}
+
 // settle waits until nothing is queued, sent or waiting for a retry.
 func (w *world) settle() {
 	w.t.Helper()
@@ -198,7 +205,7 @@ func (w *world) settle() {
 	w.wait("marker", func() bool {
 		for _, d := range w.deliveries(fmt.Sprint("/", dave)) {
 			if d.msg.Tag == "p999" {
-				return w.service.waiting.Load() == 0 && len(w.service.jobs) == 0
+				return w.service.waiting.Load() == 0 && w.service.idle()
 			}
 		}
 		return false
@@ -562,6 +569,54 @@ func TestConcurrencyIsLimited(t *testing.T) {
 	defer mu.Unlock()
 	if most > workers {
 		t.Errorf("%d requests at once, limit %d", most, workers)
+	}
+}
+
+// A person whose devices never answer must not delay the others.
+func TestSilentDevicesDelayNobodyElse(t *testing.T) {
+	w := newWorld(t)
+	var mu sync.Mutex
+	now, most := 0, 0
+	end := make(chan struct{})
+	silent := httptest.NewTLSServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		now++
+		most = max(most, now)
+		mu.Unlock()
+		io.Copy(io.Discard, r.Body)
+		select {
+		case <-end:
+		case <-r.Context().Done():
+		}
+		mu.Lock()
+		now--
+		mu.Unlock()
+	}))
+	t.Cleanup(silent.Close)
+	t.Cleanup(func() { close(end) })
+	for i := range maxDevices {
+		session := fmt.Sprint("many", i)
+		w.exec("INSERT INTO sessions (token_hash, user_id, expires_at) SELECT ?, user_id, expires_at FROM sessions WHERE token_hash = 's1'", session)
+		key, _ := ecdh.P256().GenerateKey(rand.Reader)
+		if err := w.store.Subscribe(t.Context(), session, Subscription{Endpoint: fmt.Sprint(silent.URL, "/", i), P256dh: key.PublicKey().Bytes(), Auth: w.auth}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.service.Test(alice)
+	w.wait("a silent device", func() bool { mu.Lock(); defer mu.Unlock(); return now > 0 })
+	start := time.Now()
+	w.service.Notify(Event{PostID: 999, ThreadID: 1, Quoted: []int64{100 + dave}, AuthorID: bob, AuthorName: "bob", Body: "x"})
+	w.wait("the other person", func() bool { return len(w.deliveries(fmt.Sprint("/", dave))) > 0 })
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("waited %s", d)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if most != 1 {
+		t.Errorf("%d requests at once for one person", most)
+	}
+	if sendTimeout > 10*time.Second {
+		t.Error("a silent service holds a slot for too long")
 	}
 }
 

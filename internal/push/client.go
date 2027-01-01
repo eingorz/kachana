@@ -90,7 +90,7 @@ func newClient(allowed func(netip.Addr) bool) *http.Client {
 		},
 	}
 	return &http.Client{
-		Timeout: 20 * time.Second,
+		Timeout: sendTimeout,
 		Transport: &http.Transport{
 			Proxy:                  nil,
 			DialContext:            d.DialContext,

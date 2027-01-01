@@ -20,9 +20,10 @@ import (
 )
 
 const (
-	workers     = 8
+	workers     = 8 // requests at once, at most one for each person
 	eventQueue  = 256
-	jobQueue    = 1024
+	userQueue   = 200 // messages waiting for one person, on all devices
+	sendTimeout = 7 * time.Second
 	maxWaiting  = 1024 // deliveries waiting for a retry
 	maxAttempts = 6
 	maxDelay    = time.Hour
@@ -53,8 +54,11 @@ type Service struct {
 	stop    context.CancelFunc
 	done    sync.WaitGroup
 	events  chan work
-	jobs    chan job
+	slots   chan struct{}
 	waiting atomic.Int64
+
+	queueMu sync.Mutex
+	queues  map[int64][]job // by user; present while somebody works on it
 
 	testMu sync.Mutex
 	tested map[int64]time.Time
@@ -107,7 +111,7 @@ func newService(ctx context.Context, cfg Config) (*Service, error) {
 		cfg.Log = log.Default()
 	}
 	s := &Service{Config: cfg, vapid: v, client: newClient(publicAddr), baseDelay: 10 * time.Second,
-		events: make(chan work, eventQueue), jobs: make(chan job, jobQueue), tested: map[int64]time.Time{}}
+		events: make(chan work, eventQueue), slots: make(chan struct{}, workers), queues: map[int64][]job{}, tested: map[int64]time.Time{}}
 	if cfg.Client != nil {
 		s.client = cfg.Client
 	}
@@ -128,23 +132,59 @@ func (s *Service) start() {
 			}
 		}
 	})
-	for range workers {
-		s.done.Go(func() {
-			for {
-				select {
-				case <-s.ctx.Done():
-					return
-				case j := <-s.jobs:
-					s.deliver(j)
-				}
-			}
-		})
+}
+
+// queue hands a message over for delivery. Everybody has a line of their own
+// that sends one message at a time, and all lines take turns for the slots: a
+// person whose devices do not answer delays nobody else.
+func (s *Service) queue(j job) {
+	s.queueMu.Lock()
+	defer s.queueMu.Unlock()
+	if s.ctx.Err() != nil {
+		return
+	}
+	line, working := s.queues[j.user]
+	if len(line) >= userQueue {
+		s.Log.Print("push: too many messages wait for one person, one dropped")
+		return
+	}
+	s.queues[j.user] = append(line, j)
+	if !working {
+		s.done.Go(func() { s.work(j.user) })
+	}
+}
+
+func (s *Service) work(user int64) {
+	for {
+		select {
+		case <-s.ctx.Done():
+			return
+		case s.slots <- struct{}{}:
+		}
+		s.queueMu.Lock()
+		j := s.queues[user][0]
+		s.queues[user] = s.queues[user][1:]
+		s.queueMu.Unlock()
+		s.deliver(j)
+		<-s.slots
+
+		s.queueMu.Lock()
+		empty := len(s.queues[user]) == 0
+		if empty {
+			delete(s.queues, user)
+		}
+		s.queueMu.Unlock()
+		if empty {
+			return
+		}
 	}
 }
 
 // Close stops sending. The queue lives in memory, so what waits is lost.
 func (s *Service) Close() {
+	s.queueMu.Lock() // nothing new starts after this
 	s.stop()
+	s.queueMu.Unlock()
 	s.done.Wait()
 	s.client.CloseIdleConnections()
 }
@@ -249,11 +289,7 @@ func (s *Service) dispatch(w work) error {
 			if err != nil {
 				return err
 			}
-			select {
-			case s.jobs <- job{user: user, sub: d.Subscription, body: body, urgent: kind != Thread}:
-			case <-s.ctx.Done():
-				return s.ctx.Err()
-			}
+			s.queue(job{user: user, sub: d.Subscription, body: body, urgent: kind != Thread})
 		}
 	}
 	return nil
@@ -343,10 +379,7 @@ func (s *Service) retry(j job, host string, status int, after time.Duration) {
 	delay = min(max(delay, after), maxDelay)
 	time.AfterFunc(delay, func() {
 		defer s.waiting.Add(-1)
-		select {
-		case s.jobs <- j:
-		case <-s.ctx.Done():
-		}
+		s.queue(j)
 	})
 }
 
