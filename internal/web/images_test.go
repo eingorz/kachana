@@ -1,6 +1,9 @@
 package web
 
 import (
+	"bytes"
+	"image"
+	"image/jpeg"
 	"regexp"
 	"strconv"
 	"strings"
@@ -56,7 +59,7 @@ func TestPicturesAreWhole(t *testing.T) {
 	for _, c := range []struct {
 		w, h        int
 		first, post string
-	}{{200, 150, "200 150", "200 150"}, {900, 800, "900 800", "293 260"}, {3000, 1500, "2560 1280", "520 260"}, {80, 1200, "80 1200", "17 260"}, {1, 1, "1 1", "1 1"}} {
+	}{{200, 150, "200 150", "200 150"}, {900, 800, "900 800", "293 260"}, {3000, 1500, "3000 1500", "520 260"}, {80, 1200, "80 1200", "17 260"}, {1, 1, "1 1", "1 1"}} {
 		op := admin.thread("b", "subject", "s", "@image", picture(c.w, c.h))
 		re := admin.reply(op, "@image", picture(c.w, c.h))
 		page := admin.get("/t/" + op).body
@@ -75,4 +78,43 @@ func TestPicturesAreWhole(t *testing.T) {
 			t.Errorf("%d×%d: %.20q", c.w, c.h, first)
 		}
 	}
+}
+
+func TestPicturesKeepTheirSize(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	admin := e.setup()
+	admin.board("b", "50")
+	for _, size := range []image.Point{{4000, 3000}, {800, 3000}} {
+		// Stored on its side with a note to turn it and a place.
+		var b bytes.Buffer
+		if err := jpeg.Encode(&b, image.NewGray(image.Rect(0, 0, size.Y, size.X)), nil); err != nil {
+			t.Fatal(err)
+		}
+		exif := "Exif\x00\x00II*\x00\x08\x00\x00\x00\x01\x00\x12\x01\x03\x00\x01\x00\x00\x00\x06\x00\x00\x00\x00\x00\x00\x00TAJNAPOLOHA"
+		photo := "\xff\xd8\xff\xe1\x00" + string(rune(len(exif)+2)) + exif + b.String()[2:]
+		op := admin.thread("b", "@image", photo)
+		re := admin.reply(op, "@image", photo)
+		for _, id := range []string{op, re} {
+			part := article(t, admin.get("/t/"+op).body, id)
+			link := regexp.MustCompile(`data-full="(/file/[\w-]{32})"`).FindStringSubmatch(part)
+			if link == nil {
+				t.Fatal("no link to the full picture")
+			}
+			if id == re {
+				contains(t, part, `src="`+link[1]+`?thumb"`) // the page itself takes only the preview
+			}
+			full := admin.must(admin.get(link[1]), 200).body
+			cfg, err := jpeg.DecodeConfig(strings.NewReader(full))
+			if err != nil || cfg.Width != size.X || cfg.Height != size.Y {
+				t.Errorf("%v: %d×%d %v", size, cfg.Width, cfg.Height, err)
+			}
+			lacks(t, full, "TAJNA", "Exif")
+		}
+	}
+	var big bytes.Buffer
+	if err := jpeg.Encode(&big, image.NewGray(image.Rect(0, 0, 8000, 6400)), nil); err != nil {
+		t.Fatal(err)
+	}
+	contains(t, admin.must(admin.post("/b/b", "@image", big.String()), 422).body, "moc velké rozměry")
 }

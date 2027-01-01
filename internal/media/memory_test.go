@@ -49,15 +49,17 @@ func allocated(fn func()) int64 {
 }
 
 // Everything that is ever allocated for a photo from a phone has to fit, even
-// if the garbage collector never ran.
+// if the garbage collector never ran. This one was shot on its side, which
+// takes the most work.
 func TestPhonePhotoFitsIntoMemory(t *testing.T) {
 	var photo bytes.Buffer
 	jpeg.Encode(&photo, image.NewYCbCr(image.Rect(0, 0, 8064, 6048), image.YCbCrSubsampleRatio420), nil)
+	data := withEXIF(photo.Bytes(), 6)
 	var im *Image
 	var err error
-	n := allocated(func() { im, err = Process(bytes.NewReader(photo.Bytes())) })
-	if err != nil || im.Full.Width != fullSide {
-		t.Fatalf("%v %v", im, err)
+	n := allocated(func() { im, err = Process(bytes.NewReader(data)) })
+	if err != nil || im.Full.Width != 6048 || im.Full.Height != 8064 {
+		t.Fatalf("%v", err)
 	}
 	if n > 250e6 {
 		t.Errorf("%d MB for a 48 Mpx photo", n/1e6)

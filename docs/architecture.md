@@ -37,7 +37,8 @@ data directory: kachana.db (SQLite), uploads/, kachana.conf
   screen. The cursor is encrypted, because it contains a counter shared by everyone.
 - **Live replies:** server-sent events in `internal/web/live.go`. Each connection renders the thread as the page would for that
   person and sends only the differences.
-- **Images** are always re-encoded, so EXIF and GPS are gone. **Videos** in MP4 and WebM keep their picture and sound, only metadata is
+- **Images** are always re-encoded in their full resolution, so EXIF and GPS are gone. Only one is processed at a time and it is turned in
+  place, so the server needs at most about 450 MB of memory, whoever uploads. **Videos** in MP4 and WebM keep their picture and sound, only metadata is
   removed; the browser makes the preview while uploading.
   Crops of avatars and reactions are chosen in `static/crop.js`; the browser sends the original and five numbers, `internal/media/crop.go`
   checks them and does the cropping. Animated WebP has no encoder in Go, so its frames are decoded as a check and copied.

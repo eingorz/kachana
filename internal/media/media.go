@@ -8,7 +8,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"image"
-	"image/color"
 	"image/gif"
 	"image/jpeg"
 	"image/png"
@@ -22,7 +21,6 @@ const (
 	MaxBytes  = 20 << 20
 	maxPixels = 50_000_000
 	maxSide   = 20_000
-	fullSide  = 2560
 	thumbSide = 480
 	// Animated GIFs keep every frame in memory while re-encoding.
 	maxGIFFrames = 1000
@@ -133,17 +131,31 @@ func process(data []byte) (*Image, error) {
 	if d.anim != nil {
 		return encodeAnimation(d.anim)
 	}
-	// Shrink first: rotating the smaller image is cheaper.
-	img := orient(fit(d.img, fullSide), d.turn)
-	full, err := encode(img, d.kind == "image/jpeg")
+	kind, turn, img := d.kind, d.turn, d.img
+	d = nil
+	// What the decoder needed on the way can be as much as everything that follows.
+	defer tidy(img)()
+	thumb, err := encode(orient(own(img, fit(img, thumbSide), turn), turn), true)
 	if err != nil {
 		return nil, err
 	}
-	thumb, err := encode(fit(img, thumbSide), true)
+	full, err := encode(orient(img, turn), kind == "image/jpeg")
 	if err != nil {
 		return nil, err
 	}
 	return &Image{Full: full, Thumb: thumb}, nil
+}
+
+// own returns small, or a copy of it when it is the same image as img and orient
+// is going to change it.
+func own(img, small image.Image, turn int) image.Image {
+	if small != img || turn == 1 {
+		return small
+	}
+	b := img.Bounds()
+	c := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+	draw.Draw(c, c.Bounds(), img, b.Min, draw.Src)
+	return c
 }
 
 // Square makes an avatar from the chosen square, or from the middle of the
@@ -247,23 +259,36 @@ func opaque(img image.Image) bool {
 	return ok && o.Opaque()
 }
 
+// encode makes a PNG, or a JPEG of an image without transparency that is a photo.
 func encode(img image.Image, preferJPEG bool) (File, error) {
-	var buf bytes.Buffer
 	b := img.Bounds()
 	solid := opaque(img)
+	done := func(o *output, mime string) File { return File{o.bytes(), mime, b.Dx(), b.Dy()} }
 	if !(preferJPEG && solid) {
-		if err := png.Encode(&buf, img); err != nil {
+		out := &output{max: maxOutput}
+		if solid {
+			out.max = maxPNGBytes
+		}
+		err := png.Encode(out, img)
+		if err == nil {
+			return done(out, "image/png"), nil
+		}
+		if !errors.Is(err, errOutput) {
 			return File{}, err
 		}
-		if !solid || buf.Len() <= maxPNGBytes {
-			return File{buf.Bytes(), "image/png", b.Dx(), b.Dy()}, nil
+		if !solid {
+			return File{}, ErrPixels
 		}
-		buf.Reset()
 	}
-	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 86}); err != nil {
+	out := &output{max: maxOutput}
+	err := jpeg.Encode(out, img, &jpeg.Options{Quality: 86})
+	if errors.Is(err, errOutput) {
+		return File{}, ErrPixels
+	}
+	if err != nil {
 		return File{}, err
 	}
-	return File{buf.Bytes(), "image/jpeg", b.Dx(), b.Dy()}, nil
+	return done(out, "image/jpeg"), nil
 }
 
 func encodePNG(img image.Image) (File, error) {
@@ -271,45 +296,6 @@ func encodePNG(img image.Image) (File, error) {
 	err := png.Encode(&buf, img)
 	b := img.Bounds()
 	return File{buf.Bytes(), "image/png", b.Dx(), b.Dy()}, err
-}
-
-// orient applies an EXIF orientation (1-8) to the pixels.
-func orient(src image.Image, o int) image.Image {
-	if o < 2 || o > 8 {
-		return src
-	}
-	b := src.Bounds()
-	w, h := b.Dx(), b.Dy()
-	in := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.Draw(in, in.Bounds(), src, b.Min, draw.Src)
-	dw, dh := w, h
-	if o >= 5 {
-		dw, dh = h, w
-	}
-	out := image.NewRGBA(image.Rect(0, 0, dw, dh))
-	for y := range h {
-		for x := range w {
-			var dx, dy int
-			switch o {
-			case 2:
-				dx, dy = w-1-x, y
-			case 3:
-				dx, dy = w-1-x, h-1-y
-			case 4:
-				dx, dy = x, h-1-y
-			case 5:
-				dx, dy = y, x
-			case 6:
-				dx, dy = h-1-y, x
-			case 7:
-				dx, dy = h-1-y, w-1-x
-			case 8:
-				dx, dy = y, w-1-x
-			}
-			out.SetRGBA(dx, dy, color.RGBA(in.RGBAAt(x, y)))
-		}
-	}
-	return out
 }
 
 // orientation finds the EXIF orientation tag; 1 when there is none.

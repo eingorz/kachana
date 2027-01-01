@@ -46,6 +46,19 @@ func inTurn[T any](src Source, limit int64, fn func([]byte) (T, error)) (T, erro
 	return fn(data)
 }
 
+// tidy gives back what decoding a large image left behind. Until the returned
+// function is called, garbage is collected early: encoders make a lot of it for
+// some kinds of pixels, and by default it may grow as large as the image itself.
+// Only one image is in work, so nobody else changes the setting.
+func tidy(img image.Image) (done func()) {
+	if b := img.Bounds(); b.Dx()*b.Dy() < 8_000_000 {
+		return func() {}
+	}
+	was := debug.SetGCPercent(10)
+	debug.FreeOSMemory()
+	return func() { debug.SetGCPercent(was) }
+}
+
 // allocatedBytes is everything allocated since the start.
 func allocatedBytes() uint64 {
 	s := []metrics.Sample{{Name: "/gc/heap/allocs:bytes"}}

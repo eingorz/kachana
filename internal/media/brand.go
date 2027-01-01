@@ -1,7 +1,6 @@
 package media
 
 import (
-	"bytes"
 	"image"
 	"image/color"
 	"net/http"
@@ -9,7 +8,10 @@ import (
 	"golang.org/x/image/draw"
 )
 
-const brandSide = 1600
+const (
+	brandSide   = 1600
+	pictureSide = 2560 // the largest a picture is worked with
+)
 
 // picture decodes an upload for the look of the instance: PNG, WebP or JPEG,
 // checked and re-encoded like any other image, without transparent margins.
@@ -20,14 +22,11 @@ func picture(data []byte) (img *image.NRGBA, solid bool, err error) {
 	default:
 		return nil, false, ErrType
 	}
-	im, err := process(data)
+	d, err := decode(data)
 	if err != nil {
 		return nil, false, err
 	}
-	src, _, err := image.Decode(bytes.NewReader(im.Full.Data))
-	if err != nil {
-		return nil, false, ErrBroken
-	}
+	src := orient(fit(d.img, pictureSide), d.turn)
 	b := src.Bounds()
 	img = image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
 	draw.Draw(img, img.Bounds(), src, b.Min, draw.Src)

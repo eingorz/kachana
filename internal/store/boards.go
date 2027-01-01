@@ -413,6 +413,11 @@ func (s *Store) CreateReply(ctx context.Context, thread int64, np NewPost) (int6
 func (s *Store) create(ctx context.Context, np NewPost, place func(tx *sql.Tx, post int64) (thread int64, err error)) (id int64, err error) {
 	var key string
 	up := upload{image: np.Image}
+	if np.Image != nil {
+		if err := s.Room(int64(len(np.Image.Full.Data))); err != nil {
+			return 0, err
+		}
+	}
 	if np.Video != nil {
 		up = upload{image: np.Poster, video: np.Video}
 		if err := s.Room(np.Video.Size()); err != nil { // the cleaned copy

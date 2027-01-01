@@ -10,6 +10,8 @@ import (
 	"image/jpeg"
 	"image/png"
 	"testing"
+
+	"golang.org/x/image/draw"
 )
 
 // jpegWithEXIF is 80×40, red on the left and blue on the right.
@@ -117,14 +119,179 @@ func TestAnimatedGIFKeepsFrames(t *testing.T) {
 	}
 }
 
-func TestLargeImageIsShrunk(t *testing.T) {
-	var b bytes.Buffer
-	png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 4000, 1000)))
-	im, err := Process(bytes.NewReader(b.Bytes()))
-	if err != nil {
-		t.Fatal(err)
+// fields is a w×h photo of 4×3 coloured fields, as people are to see it.
+func fields(w, h int) *image.YCbCr {
+	m := image.NewYCbCr(image.Rect(0, 0, w, h), image.YCbCrSubsampleRatio420)
+	for y := range h {
+		for x := range w {
+			c := fieldColor(x*4/w, y*3/h)
+			m.Y[m.YOffset(x, y)], m.Cb[m.COffset(x, y)], m.Cr[m.COffset(x, y)] = c.Y, c.Cb, c.Cr
+		}
 	}
-	if im.Full.Width != fullSide || im.Full.Height != 640 || im.Thumb.Width != thumbSide {
-		t.Errorf("full %d×%d, thumb %d", im.Full.Width, im.Full.Height, im.Thumb.Width)
+	return m
+}
+
+func fieldColor(i, j int) color.YCbCr {
+	return color.YCbCr{Y: uint8(70 + 15*i + 20*j), Cb: uint8(60 + 40*i), Cr: uint8(80 + 45*j)}
+}
+
+// withEXIF puts an orientation and a place into a JPEG.
+func withEXIF(b []byte, orientation byte) []byte {
+	seg := append([]byte("Exif\x00\x00II*\x00\x08\x00\x00\x00\x01\x00\x12\x01\x03\x00\x01\x00\x00\x00"), orientation, 0, 0, 0, 0, 0, 0, 0)
+	seg = append(seg, "GPS-TAJNA-POLOHA"...)
+	out := binary.BigEndian.AppendUint16([]byte{0xFF, 0xD8, 0xFF, 0xE1}, uint16(len(seg)+2))
+	return append(append(out, seg...), b[2:]...)
+}
+
+func TestFullSizeIsKept(t *testing.T) {
+	for size, turns := range map[image.Point][]byte{{4000, 3000}: {1, 6}, {800, 3000}: {8}, {1001, 999}: {1, 2, 3, 4, 5, 6, 7, 8}} {
+		for _, o := range turns {
+			var b bytes.Buffer
+			if err := jpeg.Encode(&b, stored(fields(size.X, size.Y), int(o)), &jpeg.Options{Quality: 95}); err != nil {
+				t.Fatal(err)
+			}
+			im, err := Process(bytes.NewReader(withEXIF(b.Bytes(), o)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if bytes.Contains(im.Full.Data, []byte("TAJNA")) || bytes.Contains(im.Full.Data, []byte("Exif")) {
+				t.Error("metadata survived")
+			}
+			got, err := jpeg.Decode(bytes.NewReader(im.Full.Data))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Bounds().Size() != size || im.Full.Width != size.X || im.Full.Height != size.Y || max(im.Thumb.Width, im.Thumb.Height) != thumbSide {
+				t.Fatalf("%v, orientation %d: %v, thumb %d×%d", size, o, got.Bounds(), im.Thumb.Width, im.Thumb.Height)
+			}
+			small, _, err := image.Decode(bytes.NewReader(im.Thumb.Data))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for j := range 3 {
+				for i := range 4 {
+					for _, m := range []image.Image{got, small} {
+						if c := m.At(m.Bounds().Dx()*(2*i+1)/8, m.Bounds().Dy()*(2*j+1)/6); !near(c, fieldColor(i, j)) {
+							t.Errorf("%v, orientation %d, field %d,%d: %v", size, o, i, j, c)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// Every kind of image turns the same as pixel by pixel.
+func TestTurningInPlace(t *testing.T) {
+	kinds := map[string]func(image.Rectangle) draw.Image{
+		"RGBA": func(r image.Rectangle) draw.Image { return image.NewRGBA(r) }, "NRGBA": func(r image.Rectangle) draw.Image { return image.NewNRGBA(r) },
+		"RGBA64": func(r image.Rectangle) draw.Image { return image.NewRGBA64(r) }, "NRGBA64": func(r image.Rectangle) draw.Image { return image.NewNRGBA64(r) },
+		"Gray": func(r image.Rectangle) draw.Image { return image.NewGray(r) }, "Gray16": func(r image.Rectangle) draw.Image { return image.NewGray16(r) },
+		"CMYK": func(r image.Rectangle) draw.Image { return image.NewCMYK(r) },
+	}
+	place := func(o, x, y, w, h int) (int, int) {
+		switch o {
+		case 2:
+			return w - 1 - x, y
+		case 3:
+			return w - 1 - x, h - 1 - y
+		case 4:
+			return x, h - 1 - y
+		case 5:
+			return y, x
+		case 6:
+			return h - 1 - y, x
+		case 7:
+			return h - 1 - y, w - 1 - x
+		case 8:
+			return y, w - 1 - x
+		}
+		return x, y
+	}
+	compare := func(name string, o int, was []color.Color, w, h int, got image.Image) {
+		t.Helper()
+		gw, gh := w, h
+		if o >= 5 {
+			gw, gh = h, w
+		}
+		if got.Bounds().Dx() != gw || got.Bounds().Dy() != gh {
+			t.Fatalf("%s, orientation %d: %v", name, o, got.Bounds())
+		}
+		for y := range h {
+			for x := range w {
+				dx, dy := place(o, x, y, w, h)
+				if c := got.At(got.Bounds().Min.X+dx, got.Bounds().Min.Y+dy); c != was[y*w+x] {
+					t.Fatalf("%s %d×%d, orientation %d, pixel %d,%d: %v, want %v", name, w, h, o, x, y, c, was[y*w+x])
+				}
+			}
+		}
+	}
+	all := func(m image.Image) (out []color.Color) {
+		b := m.Bounds()
+		for y := b.Min.Y; y < b.Max.Y; y++ {
+			for x := b.Min.X; x < b.Max.X; x++ {
+				out = append(out, m.At(x, y))
+			}
+		}
+		return
+	}
+	// Parts of a larger image, at even and odd places.
+	for _, r := range []image.Rectangle{image.Rect(0, 0, 7, 5), image.Rect(2, 3, 9, 7), image.Rect(1, 1, 2, 9), image.Rect(3, 2, 11, 10), image.Rect(4, 4, 5, 5)} {
+		for o := 1; o <= 8; o++ {
+			for name, make := range kinds {
+				m := make(image.Rect(0, 0, 12, 11))
+				for y := range 11 {
+					for x := range 12 {
+						m.Set(x, y, color.NRGBA{uint8(x * 20), uint8(y * 20), uint8(x*y + 3), 255})
+					}
+				}
+				sub := m.(interface {
+					SubImage(image.Rectangle) image.Image
+				}).SubImage(r)
+				was := all(sub)
+				compare(name, o, was, r.Dx(), r.Dy(), orient(sub, o))
+			}
+			for _, ratio := range []image.YCbCrSubsampleRatio{image.YCbCrSubsampleRatio444, image.YCbCrSubsampleRatio422, image.YCbCrSubsampleRatio420, image.YCbCrSubsampleRatio440} {
+				m := image.NewNYCbCrA(image.Rect(0, 0, 12, 11), ratio)
+				for i := range m.Y {
+					m.Y[i], m.A[i] = uint8(i), uint8(i*3)
+				}
+				for i := range m.Cb {
+					m.Cb[i], m.Cr[i] = uint8(i*7), uint8(255-i*5)
+				}
+				sub := m.SubImage(r).(*image.NYCbCrA)
+				was := all(&sub.YCbCr)
+				plain := image.NewYCbCr(image.Rect(0, 0, 12, 11), ratio)
+				copy(plain.Y, m.Y)
+				copy(plain.Cb, m.Cb)
+				copy(plain.Cr, m.Cr)
+				compare(ratio.String(), o, was, r.Dx(), r.Dy(), orient(plain.SubImage(r), o))
+				was = all(sub)
+				compare("A "+ratio.String(), o, was, r.Dx(), r.Dy(), orient(sub, o))
+			}
+		}
+	}
+	// One without a name for its turned shape takes the longer way.
+	m := image.NewYCbCr(image.Rect(0, 0, 9, 6), image.YCbCrSubsampleRatio411)
+	if b := orient(m, 6).Bounds(); b.Dx() != 6 || b.Dy() != 9 {
+		t.Error(b)
+	}
+}
+
+func TestOutputIsLimited(t *testing.T) {
+	o := &output{max: 3 << 20}
+	var want []byte
+	for i := range 2500 {
+		p := bytes.Repeat([]byte{byte(i)}, 1000)
+		if _, err := o.Write(p); err != nil {
+			t.Fatal(err)
+		}
+		want = append(want, p...)
+	}
+	if !bytes.Equal(o.bytes(), want) {
+		t.Error("the parts do not fit together")
+	}
+	if _, err := o.Write(make([]byte, 1<<20)); !errors.Is(err, errOutput) {
+		t.Error(err)
 	}
 }

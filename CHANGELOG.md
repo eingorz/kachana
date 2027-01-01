@@ -9,6 +9,7 @@
 - Log of what moderators and the admin did, for the admin only
 - A new thread needs an image or a video; replies do not, and threads from before stay as they are
 - Pictures are shown whole everywhere; the one that starts a thread in its full size
+- Pictures are stored in their full resolution; before, they were made smaller than 2560 pixels
 - People are offered while an @mention is being written
 - The button for adding a reaction is always under the text
 - Avatars and reactions can be cropped before they are uploaded; an animated GIF stays animated

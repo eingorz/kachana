@@ -58,7 +58,8 @@ Slogan: *Easy private social media for your friends.*
 - Obrázek, video (spouští se ztlumené) i samotný text velkým písmem. Reakce, odpověď a přechod do threadu přímo z feedu.
 
 ### Média
-- Obrázky JPEG, PNG, WebP, GIF. Zmenší se na nejvýš 2560 px a odstraní se z nich EXIF včetně GPS.
+- Obrázky JPEG, PNG, WebP, GIF. Ukládají se v plném rozlišení, otočené podle EXIF a bez EXIF včetně GPS.
+  Vedle nich je malý náhled. Limit je 20 MB, 50 megapixelů a 64 MB po novém zakódování.
 - Video MP4 a WebM bez převodu, s limitem velikosti. Formát, který prohlížeč nepřehraje, se odmítne s vysvětlením.
 - Soubory jsou dostupné jen přihlášeným.
 
