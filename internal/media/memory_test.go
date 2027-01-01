@@ -17,12 +17,13 @@ import (
 	"golang.org/x/image/draw"
 )
 
-// pngOf makes a PNG of any kind whose pixels are all the same.
+// pngOf makes a PNG of any kind whose pixels are all the same. Of a large one
+// only the beginning is there.
 func pngOf(w, h int, depth, colour, interlace byte, pixel int) []byte {
 	var idat bytes.Buffer
 	z := zlib.NewWriter(&idat)
 	row := make([]byte, 1+w*pixel)
-	for range h {
+	for range min(h, 1000) {
 		z.Write(row)
 	}
 	z.Close()
@@ -74,8 +75,11 @@ func TestLargeDecodedImagesAreRefused(t *testing.T) {
 			t.Errorf("%s: %v after %d MB", name, err, n/1e6)
 		}
 	}
-	// The same number of pixels in 8 bits is fine.
-	if _, err := Process(bytes.NewReader(pngOf(7071, 7071, 8, 2, 0, 3))); err != nil {
+	// The same number of pixels in 8 bits is fine, and so are 16 bits of fewer.
+	if n := decodedBytes("image/png", pngOf(7071, 7071, 8, 2, 0, 3), image.Config{Width: 7071, Height: 7071}); n > maxDecoded {
+		t.Errorf("%d MB for 8 bits", n/1e6)
+	}
+	if _, err := Process(bytes.NewReader(pngOf(1000, 1000, 16, 6, 0, 8))); err != nil {
 		t.Error(err)
 	}
 }
