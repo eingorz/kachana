@@ -505,6 +505,11 @@ textarea.code { font-size: 13px; white-space: pre; overflow-x: auto; }
 .list > li { padding: 14px var(--pad); border-bottom: 1px solid var(--row); }
 .copy { display: flex; gap: 8px; margin-bottom: 8px; }
 .copy button { height: auto; flex: none; }
+.links { margin-bottom: 8px; }
+.links .copy { display: grid; grid-template-columns: 210px minmax(0, 1fr) auto; align-items: center; }
+.links .copy .muted { font-weight: 400; }
+.invited summary { color: var(--muted); cursor: pointer; }
+.invited .stack { margin-top: 14px; }
 .list .inline { align-items: center; gap: 6px 16px; }
 .users li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .users .name { flex: 1; min-width: 150px; }
@@ -692,6 +697,8 @@ button:disabled { opacity: .5; cursor: default; }
   .brd .about { display: none; }
   .brd .slug { min-width: 92px; }
   .brd b { flex: 1; }
+  .links .copy { grid-template-columns: minmax(0, 1fr) auto; }
+  .links .copy .muted { grid-column: 1 / -1; }
   .board-form { grid-template-columns: minmax(0, 1fr); padding-left: var(--pad); }
   .pick { grid-template-columns: 16px minmax(0, 1fr) 124px; gap: 8px; }
   .affix input:not([type=checkbox]) { height: 40px; }

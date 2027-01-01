@@ -222,11 +222,19 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	}
 	srv.RegisterOnShutdown(app.EndStreams)
 	lg.Print(t("cli.running", cfg.PublicURL, cfg.Listen(), cfg.DataDir))
+	if u := cfg.Local(); u != nil {
+		lg.Print(t("cli.local", u))
+	} else if cfg.LocalURL != nil && cfg.Secure() && cfg.LocalURL.Scheme == "http" {
+		lg.Print(t("cli.local_http", cfg.LocalURL))
+	}
 	if ip, err := netip.ParseAddr(cfg.Addr); cfg.URLIsDefault && (err != nil || !ip.IsLoopback()) {
 		lg.Print(t("cli.no_url", cfg.PublicURL))
 	}
 	if u := app.SetupURL(); u != "" {
 		lg.Print(t("cli.setup", u))
+		if u := app.LocalSetupURL(); u != "" {
+			lg.Print(t("cli.setup_local", u))
+		}
 	}
 
 	served := make(chan error, 2)

@@ -52,7 +52,7 @@ func runConfig(lang string, args []string, getenv func(string) string, stdout, s
 	}
 	fs := flag.NewFlagSet("config", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	data, port, public := fs.String("data", getenv("KACHANA_DATA"), ""), fs.String("port", "", ""), fs.String("url", "", "")
+	data, port, public, local := fs.String("data", getenv("KACHANA_DATA"), ""), fs.String("port", "", ""), fs.String("url", "", ""), fs.String("local-url", "", "")
 	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(stdout, t("cli.config_help"))
 		return 0
@@ -71,8 +71,14 @@ func runConfig(lang string, args []string, getenv func(string) string, stdout, s
 	}
 	given := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
-	if !given["port"] && !given["url"] {
-		fmt.Fprintln(stdout, t("cli.config_now", now.Port, now.Addr, now.PublicURL, now.File))
+	shown := func(c *config.Config) string {
+		if u := c.Local(); u != nil {
+			return u.String()
+		}
+		return "–"
+	}
+	if !given["port"] && !given["url"] && !given["local-url"] {
+		fmt.Fprintln(stdout, t("cli.config_now", now.Port, now.Addr, now.PublicURL, shown(now), now.File))
 		return 0
 	}
 
@@ -82,11 +88,28 @@ func runConfig(lang string, args []string, getenv func(string) string, stdout, s
 		set = append(set, ops.Setting{Key: "port", Value: *port})
 		next = append(next, "--port="+*port)
 	}
+	// An address like http://192.168.1.5:8080 has to follow the port.
+	follow := func(u *url.URL) string {
+		if u == nil || u.Port() != strconv.Itoa(now.Port) {
+			return ""
+		}
+		return (&url.URL{Scheme: u.Scheme, Host: net.JoinHostPort(u.Hostname(), *port)}).String()
+	}
+	if given["port"] && !given["local-url"] {
+		if u := follow(now.LocalURL); u != "" {
+			*local, given["local-url"] = u, true
+		}
+	}
+	if given["local-url"] {
+		*local = strings.TrimRight(*local, "/")
+		set = append(set, ops.Setting{Key: "local-url", Value: *local})
+		next = append(next, "--local-url="+*local)
+	}
 	followed := false
-	if !given["url"] && !now.URLIsDefault && now.PublicURL.Port() == strconv.Itoa(now.Port) {
-		// An address like http://192.168.1.5:8080 has to follow the port.
-		u := url.URL{Scheme: now.PublicURL.Scheme, Host: net.JoinHostPort(now.PublicURL.Hostname(), *port)}
-		*public, followed = u.String(), true
+	if given["port"] && !given["url"] && !now.URLIsDefault {
+		if u := follow(now.PublicURL); u != "" {
+			*public, followed = u, true
+		}
 	}
 	if given["url"] || followed {
 		*public = strings.TrimRight(*public, "/")
@@ -124,7 +147,7 @@ func runConfig(lang string, args []string, getenv func(string) string, stdout, s
 		return fail(opsText(lang, err))
 	}
 
-	fmt.Fprintln(stdout, t("cli.config_saved", cfg.Port, cfg.Addr, cfg.PublicURL, cfg.File))
+	fmt.Fprintln(stdout, t("cli.config_saved", cfg.Port, cfg.Addr, cfg.PublicURL, shown(cfg), cfg.File))
 	for _, k := range config.Keys {
 		if given[k.Name] && getenv(k.Env) != "" {
 			fmt.Fprintln(stdout, t("cli.config_env", k.Env))

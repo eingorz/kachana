@@ -7,5 +7,6 @@
 <label>{{.T "field.password"}}<input type="password" name="password" autocomplete="current-password" required></label>
 <button class="primary">{{.T "login.submit"}}</button>
 </form>
+<details class="invited"><summary>{{.T "invite.have"}}</summary>{{template "invite-form" pair . ""}}</details>
 <p class="muted">{{.T "login.help"}}</p>
 </div>{{end}}

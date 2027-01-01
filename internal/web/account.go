@@ -141,34 +141,80 @@ func (s *Server) logout(q *request) error {
 
 // Registration
 
-func (s *Server) registerPage(q *request) error {
+// inviteCode finds the code in what somebody opened or pasted: a whole link,
+// whatever its address, or the code alone. Chats add dots, brackets and spaces.
+func inviteCode(s string) string {
+	if i := strings.LastIndex(s, "/invite/"); i >= 0 {
+		s = s[i+len("/invite/"):]
+	}
+	return inviteToken.FindString(s)
+}
+
+var inviteToken = regexp.MustCompile(`[A-Za-z0-9_-]{32}`) // as made by auth.Token
+
+// showInvite is the page for everybody whose invite did not open the
+// registration.
+func (q *request) showInvite(written string, err error) error {
+	status := http.StatusOK
+	var fe formError
+	if errors.As(err, &fe) {
+		switch status = http.StatusUnprocessableEntity; fe.key {
+		case "error.invite":
+			status = http.StatusNotFound
+		case "error.login_limit":
+			status = http.StatusTooManyRequests
+		}
+	}
+	return q.renderErr(status, "invite", q.T("invite.title"), written, err)
+}
+
+func (s *Server) invitePage(q *request) error { return q.showInvite("", nil) }
+
+// openInvite leads to the registration at the address the visitor came to.
+func (s *Server) openInvite(q *request) error {
+	written := strings.TrimSpace(q.PostFormValue("link"))
+	code := inviteCode(written)
+	if code == "" {
+		return q.showInvite(written[:min(len(written), 2000)], invalid("invite.unknown"))
+	}
+	return q.redirect("/invite/" + code)
+}
+
+// invited returns the code from the address when it works. Otherwise it
+// answers the request.
+func (q *request) invited() (code string, err error) {
 	if q.user != nil {
-		return q.redirect("/")
+		return "", q.showInvite("", nil)
 	}
-	ok, err := s.store.InviteValid(q.Context(), q.PathValue("token"))
-	if err != nil {
+	key := "invite\x00" + q.s.clientIP(q.Request)
+	if !q.s.logins.Take(key, loginsPerIP) {
+		return "", q.showInvite("", invalid("error.login_limit"))
+	}
+	code = inviteCode(q.PathValue("token"))
+	if ok, err := q.s.store.InviteValid(q.Context(), code); err != nil {
+		return "", err
+	} else if !ok {
+		return "", q.showInvite("", invalid("error.invite"))
+	}
+	q.s.logins.Release(key)
+	return code, nil
+}
+
+func (s *Server) registerPage(q *request) error {
+	if code, err := q.invited(); code == "" {
 		return err
-	}
-	if !ok {
-		return httpError{http.StatusNotFound, "error.invite"}
 	}
 	return q.render(http.StatusOK, "register", q.T("register.title"), accountForm{})
 }
 
 func (s *Server) register(q *request) error {
-	if q.user != nil {
-		return q.redirect("/")
-	}
-	token, name := q.PathValue("token"), q.text("name")
-	again := func(err error) error {
-		return q.renderErr(http.StatusUnprocessableEntity, "register", q.T("register.title"), accountForm{Name: name}, err)
-	}
-	ok, err := s.store.InviteValid(q.Context(), token)
-	if err != nil {
+	token, err := q.invited()
+	if token == "" {
 		return err
 	}
-	if !ok {
-		return httpError{http.StatusNotFound, "error.invite"}
+	name := q.text("name")
+	again := func(err error) error {
+		return q.renderErr(http.StatusUnprocessableEntity, "register", q.T("register.title"), accountForm{Name: name}, err)
 	}
 	if err := q.checkName(name); err != nil {
 		return again(err)
@@ -179,7 +225,7 @@ func (s *Server) register(q *request) error {
 	id, err := s.store.Register(q.Context(), token, name, auth.HashPassword(q.PostFormValue("password")))
 	switch {
 	case errors.Is(err, store.ErrInvite):
-		return httpError{http.StatusNotFound, "error.invite"}
+		return q.showInvite("", invalid("error.invite"))
 	case errors.Is(err, store.ErrNameTaken):
 		return again(invalid("error.name_taken"))
 	case err != nil:

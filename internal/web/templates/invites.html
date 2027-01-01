@@ -7,7 +7,7 @@
 <button class="primary">{{.T "invites.create"}}</button></form>
 {{if not .Data}}<p class="empty">{{.T "invites.empty"}}</p>{{end}}
 <ul class="list">{{range .Data}}<li>
-<div class="copy"><input readonly value="{{.Link}}" aria-label="{{$p.T "invites.link"}}"><button type="button" class="small" data-copy data-done="{{$p.T "action.copied"}}">{{$p.T "action.copy"}}</button></div>
+{{template "links" pair $p (.Link.As ($p.T "invites.link"))}}
 <div class="inline muted"><span>{{$p.T "invites.used"}} {{.Uses}} / {{if .MaxUses}}{{.MaxUses}}{{else}}∞{{end}}</span>
 <span>{{if .ExpiresAt.IsZero}}{{$p.T "invites.no_expiry"}}{{else}}{{$p.T "invites.until"}} {{template "time" pair $p .ExpiresAt}}{{end}}</span>{{with .CreatedBy}}<span>{{.}}</span>{{end}}
 <form method="post" action="/mod/invites/{{.ID}}/revoke">{{template "csrf" $p}}<button class="plain">{{$p.T "action.revoke"}}</button></form></div>

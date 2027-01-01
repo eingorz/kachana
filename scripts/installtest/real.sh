@@ -109,6 +109,33 @@ same 'the public URL followed' "$(conf port) $(conf url | sed 's/.*://')" '8091 
 same 'the config still belongs to the service' "$(stat -c '%a %U' $DATA/kachana.conf)" '600 kachana'
 same 'the data on the new port' "$(content)" "$before"
 
+# Behind a router: the service has to find its private address with the few
+# rights it has, without anybody changing the settings.
+restart() { if [ $kind = systemd ]; then systemctl restart kachana; else down; fi; up $health; }
+far=http://198.51.100.7:8091 near=http://$(hostname -I | awk '{ print $1 }'):8091
+good 'config changes the public URL' kachana config --url $far
+restart
+! log | tail -n 5 | grep -q 'same network' || fail 'an address of a container was offered'
+ok 'no local address inside a container'
+rm -f /.dockerenv # from here on it looks like an ordinary machine
+restart
+log | tail -n 5 | grep -q 'In the same network as the server: http://[0-9.]*:8091$' || { log | tail -n 5; fail 'no local address'; }
+ok 'the running service found its private address'
+login
+send /mod/invites -F uses=1 -F days=1
+links=$(web -H 'X-Forwarded-Host: evil.test' $BASE/mod/invites | grep -o 'value="http[^"]*/invite/[^"]*"' | head -n 2)
+same 'an invite has both links' "$(echo "$links" | sed 's/.*invite//' | sort -u | wc -l) $(echo "$links" | grep -c "$far")" '1 1'
+local=$(echo "$links" | sed -n 's/value="\(.*\)"/\1/; 2p')
+good 'the local one opens the registration' sh -c "curl -fsS $local | grep -q 'name=\"password2\"'"
+[ $kind = systemd ] || down
+good 'install.sh sets the local address' inst --mode lan --port 8091 --url $far
+same 'the settings' "$(conf url) $(conf local-url)" "$far $near"
+[ $kind = systemd ] || { up $health; down; }
+good 'and leaves it out when there is no router' inst --mode lan --port 8091
+same 'the settings' "$(conf url) $(conf local-url)" "$near "
+up $health
+same 'the data is the same' "$(content)" "$before"
+
 # HTTPS with a certificate from the test authority. acme-url is in the config
 # before the switch, so nothing ever talks to Let's Encrypt.
 cp /pebble/ca.pem /usr/local/share/ca-certificates/pebble.crt

@@ -1,7 +1,7 @@
 {{define "content"}}{{$p := .}}<div class="narrow wide">
 {{template "manage" .}}
 {{template "error" .}}
-{{if .Data.Link}}<div class="notice"><p>{{.T "users.password_link" .Data.LinkFor}}</p><div class="copy"><input readonly value="{{.Data.Link}}" aria-label="{{.T "users.new_password_link"}}"><button type="button" class="small" data-copy data-done="{{.T "action.copied"}}">{{.T "action.copy"}}</button></div></div>{{end}}
+{{if .Data.Link.Public}}<div class="notice"><p>{{.T "users.password_link" .Data.LinkFor}}</p>{{template "links" pair . (.Data.Link.As (.T "users.new_password_link"))}}</div>{{end}}
 <ul class="list users">{{range .Data.Users}}<li>
 <a class="name" href="/u/{{.Name}}">{{template "avatar" pair $p .AvatarKey}}{{.Name}}</a>
 {{if $p.User.IsAdmin}}<form class="inline" method="post" action="/admin/users/{{.ID}}/role">{{template "csrf" $p}}<select name="role" aria-label="{{$p.T "users.role"}}">

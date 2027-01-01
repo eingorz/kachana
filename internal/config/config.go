@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 // FileName is the optional config file looked up inside the data directory.
@@ -30,11 +31,15 @@ const (
 )
 
 type Config struct {
-	Addr           string
-	Port           int
-	DataDir        string
-	PublicURL      *url.URL
-	URLIsDefault   bool
+	Addr         string
+	Port         int
+	DataDir      string
+	PublicURL    *url.URL
+	URLIsDefault bool
+	// LocalURL is the address for people in the same network as the server.
+	// Without it the server may find out on its own, see Local.
+	LocalURL       *url.URL
+	NoLocalURL     bool
 	TrustedProxies []netip.Prefix
 	// TLS means that the server gets its own certificate for the host of
 	// PublicURL, from ACMEURL or, when that is empty, from Let's Encrypt.
@@ -42,6 +47,9 @@ type Config struct {
 	ACMEURL string
 	// File is the config file path, whether or not it exists.
 	File string
+
+	once   sync.Once
+	behind bool // see elsewhere
 }
 
 // Error is a bad setting. It says where the value came from, so the message
@@ -74,6 +82,7 @@ var Keys = []struct{ Name, Env string }{
 	{"port", "KACHANA_PORT"},
 	{"data", "KACHANA_DATA"},
 	{"url", "KACHANA_URL"},
+	{"local-url", "KACHANA_LOCAL_URL"},
 	{"trusted-proxy", "KACHANA_TRUSTED_PROXY"},
 	{"tls", "KACHANA_TLS"},
 	{"acme-url", "KACHANA_ACME_URL"},
@@ -172,9 +181,8 @@ func (c *Config) apply(vals map[string]value) error {
 		c.Port = n
 	}
 	if v, ok := vals["url"]; ok {
-		u, err := url.Parse(strings.TrimRight(v.val, "/"))
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" ||
-			u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+		u := site(v.val)
+		if u == nil {
 			return &Error{"url", v.val, v.source, ReasonURL}
 		}
 		c.PublicURL = u
@@ -185,6 +193,13 @@ func (c *Config) apply(vals map[string]value) error {
 			host = "localhost"
 		}
 		c.PublicURL = &url.URL{Scheme: "http", Host: net.JoinHostPort(host, strconv.Itoa(c.Port))}
+	}
+	if v, ok := vals["local-url"]; ok && v.val != "" {
+		if c.NoLocalURL = v.val == "off"; !c.NoLocalURL {
+			if c.LocalURL = site(v.val); c.LocalURL == nil {
+				return &Error{"local-url", v.val, v.source, ReasonURL}
+			}
+		}
 	}
 	if c.TLS {
 		// A certificate is only for a public name, and it is the only name the
@@ -213,6 +228,16 @@ func (c *Config) apply(vals map[string]value) error {
 		}
 	}
 	return nil
+}
+
+// site parses the address of a whole site, or returns nil.
+func site(s string) *url.URL {
+	u, err := url.Parse(strings.TrimRight(s, "/"))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" ||
+		u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+		return nil
+	}
+	return u
 }
 
 func validHost(s string) bool {

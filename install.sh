@@ -12,7 +12,7 @@ UNIT=/etc/systemd/system/kachana.service
 SVC=kachana
 USER_NAME=kachana
 
-mode='' domain='' port='' addr='' url='' proxy='' data='' release='' lang=''
+mode='' domain='' port='' addr='' url='' local='' proxy='' data='' release='' lang=''
 allow_http='' yes='' uninstall='' purge=''
 tmp='' systemd=''
 
@@ -314,6 +314,32 @@ http_ok() {
 	fi
 }
 
+# The address of this machine in its network, not one for containers or a VPN.
+local_address() {
+	route=$(ip -4 route get 192.0.2.1 2>/dev/null | head -n 1) || :
+	case $route in *' dev tun'* | *' dev tap'* | *' dev wg'* | *' dev tailscale'* | *' dev ppp'*) route='' ;; esac
+	out=$(echo "$route" | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+	for a in $out $(hostname -I 2>/dev/null); do
+		case $a in
+		*:* | 172.17.*) ;;
+		10.* | 192.168.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].*) echo "$a"; return ;;
+		esac
+	done
+}
+
+# People next to the server often cannot open the public address of its router.
+# With HTTPS they need it all the same, because of the cookies.
+fill_in_local() {
+	case $url in http://*) ;; *) return ;; esac
+	case $addr in 127.* | ::1 | localhost) return ;; esac
+	"$BIN" help 2>/dev/null | grep -q -e --local-url || return 0 # an older version
+	local=$(local_address)
+	[ -n "$local" ] || return 0
+	local=http://$local
+	[ "$port" = 80 ] || local=$local:$port
+	[ "$local" != "$url" ] || local=''
+}
+
 install_binary() {
 	# An installed version stays; only "kachana update" can go back safely.
 	if [ -x "$BIN" ] && have=$("$BIN" version 2>/dev/null); then
@@ -375,7 +401,7 @@ make_data() {
 write_conf() {
 	{
 		if [ -f "$conf" ]; then
-			grep -Ev '^[[:space:]]*(addr|port|url|tls|trusted-proxy)[[:space:]]*=' "$conf" || :
+			grep -Ev '^[[:space:]]*(addr|port|url|local-url|tls|trusted-proxy)[[:space:]]*=' "$conf" || :
 		else
 			t '# Nastavení Kachany. Po změně: sudo systemctl restart kachana' '# Kachana settings. After a change: sudo systemctl restart kachana'
 			echo
@@ -383,6 +409,7 @@ write_conf() {
 		echo "addr = $addr"
 		echo "port = $port"
 		echo "url = $url"
+		[ -z "$local" ] || echo "local-url = $local"
 		[ "$mode" != https ] || echo 'tls = auto'
 		[ -z "$proxy" ] || echo "trusted-proxy = $proxy"
 	} >"$tmp/conf"
@@ -511,8 +538,10 @@ finish() {
 		fi
 	else
 		say "Hotovo, Kachana běží na $public" "Done, Kachana is running on $public"
-		setup=$(journalctl -u "$SVC" -n 50 --no-pager -o cat 2>/dev/null | grep -F '/setup?code=' | tail -n 1) || :
-		[ -z "$setup" ] || echo "$setup"
+		# Every start has a new code, and the link can have two addresses.
+		setup=$(journalctl -u "$SVC" -n 50 --no-pager -o cat 2>/dev/null | grep -F '/setup?code=') || :
+		code=$(echo "$setup" | sed -n '$s/.*code=//p')
+		[ -z "$code" ] || echo "$setup" | grep -F -e "$code"
 	fi
 	say "Nastavení: $conf" "Settings:  $conf"
 	say "Záloha:    sudo kachana backup" "Backup:    sudo kachana backup"
@@ -581,6 +610,7 @@ main() {
 	if [ -f "$UNIT" ]; then cp "$UNIT" "$tmp/unit.old"; fi
 	if [ -z "$keep" ]; then
 		fill_in
+		fill_in_local
 		write_conf
 	fi
 	write_install_conf

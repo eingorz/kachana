@@ -1,11 +1,11 @@
 {{define "content"}}<div class="narrow wide">{{template "setup-steps" .}}
 <h1>{{.T "setup.step_invite"}}</h1>
 {{template "error" .}}
-{{if .Data.Link}}<p>{{.T "setup.invite_intro" .Settings.Name}}</p>
-<div class="copy"><input readonly value="{{.Data.Link}}" aria-label="{{.T "invites.link"}}"><button type="button" class="primary" data-copy data-done="{{.T "action.copied"}}">{{.T "action.copy"}}</button></div>
+{{if .Data.Link.Public}}<p>{{.T "setup.invite_intro" .Settings.Name}}</p>
+{{template "links" pair . (.Data.Link.As (.T "invites.link"))}}
 <p class="muted">{{.T "invites.used"}} {{.Data.Uses}} / {{if .Data.MaxUses}}{{.Data.MaxUses}}{{else}}∞{{end}}, {{if .Data.ExpiresAt.IsZero}}{{.T "invites.no_expiry"}}{{else}}{{.T "invites.until"}} {{template "time" pair . .Data.ExpiresAt}}{{end}}</p>
 {{else}}<p>{{.T "setup.invite_none"}}</p>
 <form method="post" action="/setup/invite">{{template "csrf" .}}<button class="primary" name="create" value="1">{{.T "invites.create"}}</button></form>{{end}}
 <p class="muted">{{.T "setup.invite_more"}}</p>
-<form method="post" action="/setup/invite">{{template "csrf" .}}<button{{if .Data.Link}} class="primary"{{end}}>{{.T "setup.finish"}}</button></form>
+<form method="post" action="/setup/invite">{{template "csrf" .}}<button{{if .Data.Link.Public}} class="primary"{{end}}>{{.T "setup.finish"}}</button></form>
 </div>{{end}}

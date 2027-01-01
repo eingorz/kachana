@@ -1,0 +1,10 @@
+{{define "content"}}<div class="narrow">{{template "mascot" .}}
+<h1>{{.T "invite.title"}}</h1>
+{{if .User}}<p>{{.T "invite.logged_in" .User.Name}}</p>
+<p class="muted">{{.T "invite.logged_in_note"}}</p>
+<p><a class="button primary" href="/">{{.T "error.home"}}</a></p>
+<form method="post" action="/logout">{{template "csrf" .}}<button>{{.T "nav.logout"}}</button></form>
+{{else}}{{template "error" .}}
+{{template "invite-form" pair . .Data}}
+<p class="muted">{{.T "invite.or"}} <a href="/login">{{.T "invite.login"}}</a></p>{{end}}
+</div>{{end}}

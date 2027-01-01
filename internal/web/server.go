@@ -156,6 +156,27 @@ func (s *Server) SetupURL() string {
 	return s.cfg.Link("/setup?code=" + s.setupCode)
 }
 
+// LocalSetupURL is the same link for people in the network of the server.
+func (s *Server) LocalSetupURL() string {
+	if s.ready.Load() {
+		return ""
+	}
+	return s.cfg.LocalLink("/setup?code=" + s.setupCode)
+}
+
+// siteLink is a link to pass on. Local is empty when one address is enough.
+type siteLink struct{ Public, Local string }
+
+// As gives the link a name for readers of the screen.
+func (l siteLink) As(name string) namedLink { return namedLink{l, name} }
+
+type namedLink struct {
+	siteLink
+	Name string
+}
+
+func (s *Server) link(path string) siteLink { return siteLink{s.cfg.Link(path), s.cfg.LocalLink(path)} }
+
 type level int
 
 const (
@@ -260,8 +281,10 @@ func (s *Server) Handler() http.Handler {
 	on("POST /setup/{step}", admin, s.saveSetupStep)
 	on("GET /login", public, s.loginPage)
 	on("POST /login", public, s.login)
-	on("GET /invite/{token}", public, s.registerPage)
-	on("POST /invite/{token}", public, s.register)
+	on("GET /invite", public, s.invitePage)
+	on("POST /invite", public, s.openInvite)
+	on("GET /invite/{token...}", public, s.registerPage)
+	on("POST /invite/{token...}", public, s.register)
 	on("GET /password/{token}", public, s.passwordLinkPage)
 	on("POST /password/{token}", public, s.passwordLink)
 	on("POST /logout", member, s.logout)
@@ -344,6 +367,12 @@ func (s *Server) Handler() http.Handler {
 	cross := http.NewCrossOriginProtection()
 	if err := cross.AddTrustedOrigin(s.cfg.PublicURL.String()); err != nil {
 		s.log.Print(err)
+	}
+	// A proxy can change the host, then only the origin tells where a form is from.
+	if u := s.cfg.LocalURL; u != nil {
+		if err := cross.AddTrustedOrigin(u.String()); err != nil {
+			s.log.Print(err)
+		}
 	}
 	guarded := cross.Handler(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

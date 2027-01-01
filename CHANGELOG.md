@@ -3,6 +3,10 @@
 ## Unreleased
 
 - The admin can write any text in place of the name on the main page, without changing the name of the instance
+- Invites, password links and the link of the first setup also come with an address for people in the same network as a server
+  behind a router; the server finds it, or it is set with `local-url`
+- The login page has a place for an invite, whole or just its code; an invite that does not work offers it too, and somebody who is
+  logged in is told so. Links with a slash, a dot or a space at the end work
 - Boards, categories and reactions are sorted by dragging, or with the keyboard, instead of typing numbers; the order is saved at
   once and can be undone. A new board needs only a name, and its settings open right in the list
 - The arrow keys work on every page: up and down choose a row, left and right a tab or a board, Enter opens it

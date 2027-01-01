@@ -41,7 +41,7 @@ func oneLine(v string, max int) (string, error) {
 
 type inviteView struct {
 	store.Invite
-	Link string
+	Link siteLink
 }
 
 func (s *Server) invites(q *request) error { return q.showInvites(nil) }
@@ -53,7 +53,7 @@ func (q *request) showInvites(formErr error) error {
 	}
 	views := make([]inviteView, len(list))
 	for i, inv := range list {
-		views[i] = inviteView{inv, q.s.cfg.Link("/invite/" + inv.Token)}
+		views[i] = inviteView{inv, q.s.link("/invite/" + inv.Token)}
 	}
 	status := http.StatusOK
 	if formErr != nil {
@@ -124,7 +124,8 @@ func (q *request) viewUser(u *store.User) userView {
 type usersData struct {
 	Users []userView
 	// Set right after an admin made a one-time password link.
-	LinkFor, Link string
+	LinkFor string
+	Link    siteLink
 }
 
 func (s *Server) users(q *request) error { return q.showUsers(http.StatusOK, usersData{}, nil) }
@@ -220,5 +221,5 @@ func (s *Server) newPasswordLink(q *request) error {
 	if err != nil {
 		return err
 	}
-	return q.showUsers(http.StatusOK, usersData{LinkFor: u.Name, Link: s.cfg.Link("/password/" + token)}, nil)
+	return q.showUsers(http.StatusOK, usersData{LinkFor: u.Name, Link: s.link("/password/" + token)}, nil)
 }

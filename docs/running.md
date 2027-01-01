@@ -36,7 +36,7 @@ trusted-proxy = 127.0.0.1
 The same can be given as an option (`--port 9000`) or a variable (`KACHANA_PORT=9000`). An option wins over a variable, a
 variable over the file. By default the server listens on `127.0.0.1:8080`, so only this computer can reach it.
 
-The port and the public address can also be changed by a command, after which the server has to be restarted:
+The port and both addresses can also be changed by a command, after which the server has to be restarted:
 
 ```sh
 sudo kachana config --port 9000 --url https://ducks.example.com
@@ -44,8 +44,30 @@ sudo systemctl restart kachana
 ```
 
 - `url` is the address people open. Invite links and secure cookies depend on it, so set it when you use HTTPS.
+- `local-url` is the address for people in the same network as the server, see below. `off` turns it off.
 - `tls = auto` turns on HTTPS with its own certificate. The domain is taken from `url`, and ports 80 and 443 have to be
   reachable from the internet. `acme-url` selects another certificate authority.
+
+### Server behind a router (NAT)
+
+Forward a port on the router to the server and set `url` to the public address. Many routers do not let people inside the network open
+that address. So Kachana finds the private address of the server and shows a second link next to every invite, password link and the
+link of the first setup: one works *from anywhere*, the other *in the same network as the server*. Both open the same invite.
+It is found only when the server listens on all addresses, and never in a container. Set it by hand when it is wrong:
+
+```ini
+url = http://198.51.100.7:9000
+local-url = http://192.168.1.20:9000
+```
+
+Links are made only of these addresses, never of what a visitor's browser says. Everything else works the same at both, but each is a
+separate site for the browser, so people log in at each once.
+
+**With HTTPS** there is no second link: the login needs an encrypted connection, which `http://192.168.1.20` does not have. Make the public
+name work inside instead, in one of these ways:
+
+- add a DNS record in your router or local DNS server that leads the domain to the private address of the server (with a proxy, of the proxy),
+- or turn on *NAT loopback*, also called *hairpin NAT*, in the router.
 
 ### Reverse proxy
 
