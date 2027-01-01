@@ -189,11 +189,15 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		}
 		if !used {
 			lg.Print(t("cli.demo_filling"))
-			if err := demo.Fill(ctx, st); err != nil {
+			if err := demo.Fill(ctx, st, lang); err != nil {
 				return fail(err.Error())
 			}
 		}
-		lg.Print(t("cli.demo_accounts", demo.Password, strings.Join(demo.Accounts(), ", ")))
+		now, err := st.Settings(ctx) // the sample may be from an earlier start
+		if err != nil {
+			return fail(err.Error())
+		}
+		lg.Print(t("cli.demo_accounts", demo.Password, strings.Join(demo.Accounts(now.Lang), ", ")))
 	}
 
 	app, err := web.New(st, cfg, lg)

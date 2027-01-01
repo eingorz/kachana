@@ -115,7 +115,7 @@ func TestBackupAndRestoreOfARealInstance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := demo.Fill(ctx, st); err != nil {
+	if err := demo.Fill(ctx, st, "cs"); err != nil {
 		t.Fatal(err)
 	}
 	st.Close()

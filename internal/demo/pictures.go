@@ -25,11 +25,22 @@ func newCanvas(w, h int, bg uint32) canvas {
 func rgb(v uint32) color.RGBA { return color.RGBA{uint8(v >> 16), uint8(v >> 8), uint8(v), 255} }
 
 func (c canvas) poly(col uint32, xy ...float64) {
-	b := c.Bounds()
-	r := vector.NewRasterizer(b.Dx(), b.Dy())
-	r.MoveTo(float32(xy[0]), float32(xy[1]))
+	// Only the part of the canvas around the shape is looked at.
+	x0, y0, x1, y1 := xy[0], xy[1], xy[0], xy[1]
 	for i := 2; i < len(xy); i += 2 {
-		r.LineTo(float32(xy[i]), float32(xy[i+1]))
+		x0, y0, x1, y1 = min(x0, xy[i]), min(y0, xy[i+1]), max(x1, xy[i]), max(y1, xy[i+1])
+	}
+	b := image.Rect(int(math.Floor(x0)), int(math.Floor(y0)), int(math.Ceil(x1))+1, int(math.Ceil(y1))+1).Intersect(c.Bounds())
+	if b.Empty() {
+		return
+	}
+	at := func(i int) (x, y float32) {
+		return float32(xy[i] - float64(b.Min.X)), float32(xy[i+1] - float64(b.Min.Y))
+	}
+	r := vector.NewRasterizer(b.Dx(), b.Dy())
+	r.MoveTo(at(0))
+	for i := 2; i < len(xy); i += 2 {
+		r.LineTo(at(i))
 	}
 	r.ClosePath()
 	r.Draw(c.RGBA, b, image.NewUniform(rgb(col)), image.Point{})
@@ -155,6 +166,109 @@ func picture(name string) (*media.Image, error) {
 			a := float64(i) * 2.4
 			c.oval(0xfaf7ee, 490+math.Cos(a)*float64(i)*13, 715+math.Sin(a)*26, 17, 8, a)
 		}
+	case "cat": // asleep on the laundry
+		c = newCanvas(1100, 850, 0x39424f)
+		c.poly(0x2b323c, 0, 600, 1100, 600, 1100, 850, 0, 850)
+		c.oval(0xdfe6ea, 400, 660, 360, 130, .06)
+		c.oval(0xc4d3dc, 760, 680, 290, 110, -.08)
+		c.oval(0xf1f4f5, 560, 620, 330, 95, 0)
+		c.oval(0xc8722f, 590, 500, 270, 165, .05)
+		c.oval(0xdb8a3f, 560, 520, 190, 110, .1)
+		for i := range 4 {
+			x := 590 + float64(i)*62
+			c.line(0x9c511d, 17, x, 360+float64(i*i)*7, x+26, 440+float64(i*i)*7)
+		}
+		c.line(0xc8722f, 52, 830, 560, 800, 640, 660, 655, 560, 630)
+		c.poly(0xc8722f, 265, 440, 270, 318, 350, 385)
+		c.poly(0xc8722f, 420, 385, 482, 305, 502, 430)
+		c.oval(0xdb8a3f, 385, 480, 128, 108, 0)
+		c.line(0x3a2212, 8, 305, 468, 325, 482, 350, 470)
+		c.line(0x3a2212, 8, 418, 470, 442, 482, 465, 466)
+		c.poly(0xd9777a, 372, 502, 402, 502, 387, 520)
+		c.line(0x3a2212, 5, 387, 520, 370, 536)
+		c.line(0x3a2212, 5, 387, 520, 404, 536)
+		for i := range 3 {
+			d := float64(i) * 16
+			c.line(0xf3e3cf, 3, 330, 510+d*.6, 225, 495+d)
+			c.line(0xf3e3cf, 3, 445, 510+d*.6, 552, 492+d)
+		}
+	case "server":
+		c = newCanvas(1000, 1000, 0x10151b)
+		c.poly(0x1d252e, 130, 50, 870, 50, 870, 960, 130, 960)
+		for i := range 7 {
+			y := 85 + float64(i)*122
+			c.poly(0x303b47, 165, y, 835, y, 835, y+102, 165, y+102)
+			for k := range 8 {
+				x := 190 + float64(k)*56
+				c.poly(0x151b22, x, y+18, x+42, y+18, x+42, y+84, x, y+84)
+				if (i+k)%5 != 0 {
+					c.oval(0x3ddc84, x+21, y+72, 5, 5, 0)
+				}
+			}
+			col := uint32(0x3ddc84)
+			if i == 4 {
+				col = 0xffb02e
+			}
+			c.oval(col, 690, y+50, 11, 11, 0)
+			c.line(0x566472, 7, 725, y+34, 805, y+34)
+			c.line(0x566472, 7, 725, y+66, 805, y+66)
+		}
+		c.line(0x3a7bd5, 13, 850, 130, 930, 300, 900, 560, 850, 620)
+		c.line(0xe0a800, 13, 850, 250, 955, 470, 925, 760, 850, 860)
+	case "cactus":
+		c = newCanvas(900, 1100, 0xf0c9a4)
+		c.oval(0xf7e3c5, 640, 260, 150, 150, 0)
+		c.poly(0xd59a6c, 0, 860, 900, 830, 900, 1100, 0, 1100)
+		c.line(0x3f7d4e, 84, 450, 560, 250, 560, 250, 390)
+		c.line(0x3f7d4e, 84, 450, 640, 655, 640, 655, 440)
+		c.line(0x4b9160, 168, 450, 300, 450, 820)
+		for i := range 3 {
+			x := 405 + float64(i)*45
+			c.line(0x3a7448, 6, x, 280, x, 800)
+		}
+		for i := range 11 {
+			y := 290 + float64(i)*46
+			c.line(0xf7f0dc, 4, 372, y, 350, y-12)
+			c.line(0xf7f0dc, 4, 528, y+20, 550, y+8)
+		}
+		c.oval(0xe8517a, 450, 208, 46, 34, 0)
+		c.oval(0xffd166, 450, 205, 17, 14, 0)
+		c.poly(0xb5532f, 300, 800, 600, 800, 565, 1020, 335, 1020)
+		c.poly(0xc9633b, 280, 775, 620, 775, 620, 832, 280, 832)
+	case "pizza":
+		c = newCanvas(1000, 850, 0x33414c)
+		c.poly(0xc7a67c, 90, 60, 910, 60, 910, 800, 90, 800)
+		c.poly(0xb7946a, 110, 80, 890, 80, 890, 780, 110, 780)
+		c.oval(0xc98a42, 500, 430, 335, 335, 0)
+		c.oval(0xe6b04f, 500, 430, 295, 295, 0)
+		for i := range 30 {
+			a, d := float64(i)*2.4, 49*math.Sqrt(float64(i))
+			x, y := 500+math.Cos(a)*d, 430+math.Sin(a)*d
+			switch i % 3 {
+			case 0:
+				c.oval(0xb23a2a, x, y, 37, 37, 0)
+				c.oval(0xc65140, x-5, y-5, 25, 25, 0)
+			case 1:
+				c.poly(0xffe17a, x-27, y+17, x+27, y+17, x+14, y-17, x-14, y-17)
+			default:
+				c.oval(0x4d7d3a, x, y, 21, 10, a)
+			}
+		}
+		c.poly(0xb7946a, 500, 430, 880, 250, 880, 560)
+		c.line(0x8d6d48, 3, 560, 420, 790, 330)
+	case "fridge": // nothing but mustard
+		c = newCanvas(800, 1000, 0x59636b)
+		c.poly(0xdfe6ea, 110, 40, 690, 40, 690, 970, 110, 970)
+		c.poly(0xf7fbfd, 150, 80, 650, 80, 650, 930, 150, 930)
+		c.oval(0xfff6cf, 400, 130, 70, 24, 0)
+		for _, y := range []float64{330, 560, 760} {
+			c.line(0x9fb2bd, 10, 155, y, 645, y)
+		}
+		c.poly(0xf2b705, 350, 420, 450, 420, 462, 552, 338, 552)
+		c.poly(0xc8452d, 368, 382, 432, 382, 444, 422, 356, 422)
+		c.poly(0xfdf6e0, 352, 458, 448, 458, 453, 522, 347, 522)
+		c.poly(0xe3edf2, 170, 785, 630, 785, 630, 915, 170, 915)
+		c.line(0x9fb2bd, 8, 340, 812, 460, 812)
 	case "grid": // noughts and crosses, plus triangles
 		c = newCanvas(900, 900, 0xf7f6f0)
 		for i := 0.0; i <= 900; i += 100 {
