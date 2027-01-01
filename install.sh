@@ -332,7 +332,7 @@ local_address() {
 fill_in_local() {
 	case $url in http://*) ;; *) return ;; esac
 	case $addr in 127.* | ::1 | localhost) return ;; esac
-	"$BIN" help 2>/dev/null | grep -q -e --local-url || return 0 # an older version
+	timeout 5 "$BIN" --help 2>&1 | grep -q -e --local-url || return 0 # an older version
 	local=$(local_address)
 	[ -n "$local" ] || return 0
 	local=http://$local
