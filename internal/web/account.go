@@ -260,7 +260,7 @@ func (s *Server) saveSettings(q *request) error {
 		return q.settingsError(err)
 	}
 	if data != nil {
-		im, err := media.Square(data, store.AvatarSide)
+		im, err := processed(q, data, func(src media.Source) (*media.Image, error) { return media.Square(src, store.AvatarSide) })
 		if err != nil {
 			return q.settingsError(imageError(err))
 		}

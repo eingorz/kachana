@@ -288,10 +288,10 @@ func (q *request) saveImage(kind string) error {
 			return invalid("error.brand_pick")
 		}
 		if kind == store.BrandIcon {
-			files, err = media.Icons(data)
+			files, err = processed(q, data, media.Icons)
 		} else {
 			var f media.File
-			f, err = media.Brand(data, use == "outline")
+			f, err = processed(q, data, func(src media.Source) (media.File, error) { return media.Brand(src, use == "outline") })
 			files = map[string]media.File{kind: f}
 		}
 		if errors.Is(err, media.ErrType) {

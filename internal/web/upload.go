@@ -124,7 +124,7 @@ func (q *request) attachment(np *store.NewPost) error {
 		if err != nil {
 			return err
 		}
-		if np.Image, err = media.Process(data); errors.Is(err, media.ErrType) {
+		if np.Image, err = processed(q, data, media.Process); errors.Is(err, media.ErrType) {
 			return invalid("error.file_type")
 		}
 		return imageError(err)
@@ -138,17 +138,34 @@ func (q *request) attachment(np *store.NewPost) error {
 		}
 		return invalid(bad.Reason.Text(q.lang))
 	}
+	if err == nil {
+		err = q.recheck()
+	}
 	if err != nil {
 		return err
 	}
 	// The preview was made by a browser, so it is as untrusted as any other
 	// image. A bad one is not worth refusing the video.
 	if data, err := q.upload("poster"); err == nil && data != nil {
-		if np.Poster, err = media.Process(data); err != nil {
+		np.Poster, err = processed(q, data, media.Process)
+		if errors.Is(err, errLoggedOut) {
+			return err
+		}
+		if err != nil {
 			np.Poster = nil
 		}
 	}
 	return nil
+}
+
+// processed cleans an uploaded image and then checks the login again, because
+// the image may have waited for its turn.
+func processed[T any](q *request, src media.Source, clean func(media.Source) (T, error)) (T, error) {
+	v, err := clean(src)
+	if err == nil {
+		err = q.recheck()
+	}
+	return v, err
 }
 
 func imageError(err error) error {

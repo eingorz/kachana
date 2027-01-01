@@ -176,6 +176,9 @@ var (
 	errBadInput  = httpError{http.StatusBadRequest, "error.bad_input"}
 )
 
+// errLoggedOut leads to the login page.
+var errLoggedOut = errors.New("the login ended")
+
 // formError is shown next to the form that caused it.
 type formError struct {
 	key  string
@@ -196,6 +199,7 @@ type request struct {
 	settings store.Settings
 	lang     string
 	files    map[string]*os.File // uploaded, see readMultipart
+	level    level               // what the address asks for
 }
 
 func (q *request) T(key string, args ...any) string { return i18n.T(q.lang, key, args...) }
@@ -336,7 +340,7 @@ func (s *Server) Handler() http.Handler {
 }
 
 func (s *Server) serve(w http.ResponseWriter, r *http.Request, l level, h func(*request) error) {
-	q := &request{Request: r, w: w, s: s, lang: "cs"}
+	q := &request{Request: r, w: w, s: s, lang: "cs", level: l}
 	defer func() {
 		if v := recover(); v != nil {
 			if v == http.ErrAbortHandler {
@@ -366,12 +370,16 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, l level, h func(*
 			return
 		}
 	}
-	if l == mod && !q.user.IsMod() || l == admin && !q.user.IsAdmin() {
-		s.fail(q, errForbidden)
+	if err := q.allowed(); err != nil {
+		s.fail(q, err)
 		return
 	}
 	if r.Method == http.MethodPost {
-		if err := q.parseForm(); err != nil {
+		err := q.parseForm()
+		if err == nil {
+			err = q.recheck()
+		}
+		if err != nil {
 			s.fail(q, err)
 			return
 		}
@@ -384,6 +392,31 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, l level, h func(*
 	if r.Method == http.MethodPost && r.URL.Path != feedSeenPath {
 		s.live.wake()
 	}
+}
+
+func (q *request) allowed() error {
+	if q.level == mod && !q.user.IsMod() || q.level == admin && !q.user.IsAdmin() {
+		return errForbidden
+	}
+	return nil
+}
+
+// recheck makes sure that the login and the role are still what they were when
+// the request began. A body can take an hour to arrive and an image has to wait
+// for its turn; a ban in the meantime must count.
+func (q *request) recheck() error {
+	if q.user == nil {
+		return nil
+	}
+	id := q.user.ID
+	if err := q.authenticate(); err != nil {
+		return err
+	}
+	if q.user == nil || q.user.ID != id {
+		q.user = nil
+		return errLoggedOut
+	}
+	return q.allowed()
 }
 
 // authenticate finds out who is asking and loads the settings. A stream does
@@ -447,6 +480,10 @@ func (q *request) parseForm() error {
 
 // fail renders the error page. Unexpected errors are logged, not shown.
 func (s *Server) fail(q *request, err error) {
+	if errors.Is(err, errLoggedOut) {
+		q.redirect("/login")
+		return
+	}
 	var he httpError
 	if !errors.As(err, &he) {
 		var fe formError
