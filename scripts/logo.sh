@@ -1,7 +1,8 @@
 #!/bin/sh
 # Draws everything with the logo from one file, internal/web/static/mark.svg:
-# the icon of the browser tab, the icons of the app, docs/logo.svg, the banner
-# and the social preview. To change the logo, replace that file and run this.
+# the icon of the browser tab, the icons of the app and docs/logo.svg. To change
+# the logo, replace that file and run this. The pictures of the README and the
+# social preview have the logo too, but they are made by hand.
 #
 # The drawing is an SVG with a viewBox, without a width and a height, and uses
 # currentColor, because the same drawing is also in the top bar of the site
@@ -11,7 +12,7 @@
 # The bird was drawn by hand, mark.svg is its outline as it is. Where it is only
 # 16 to 32 pixels large, its lines would get lost, so they are made bolder there
 # by a stroke around the same outline.
-# The name next to it is docs/name.svg. Needs rsvg-convert and ImageMagick.
+# The name next to it is docs/name.svg. Needs rsvg-convert.
 set -eu
 cd "$(dirname "$0")/.."
 mark=internal/web/static/mark.svg icons=internal/push/pwa/icons light='#f2f2eb'
@@ -48,10 +49,3 @@ png badge 96 badge-96
 	put docs/name.svg 1340 352 6989 705 | sed 's|<title>.*</title>||'
 	echo '</svg>'
 } >docs/logo.svg
-
-draw() { # draw FILE WIDTH HEIGHT
-	rsvg-convert --keep-aspect-ratio -w $(($2 * 68 / 100)) -h $(($3 * 62 / 100)) docs/logo.svg |
-		magick -size "$2x$3" xc:black - -gravity center -composite -depth 8 -strip "docs/$1"
-}
-draw banner.png 1920 560
-draw social-preview.png 1280 640

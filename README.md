@@ -1,4 +1,7 @@
-<h1><img src="docs/banner.png" alt="Kachana" width="100%"></h1>
+<h1><picture>
+<source media="(max-width: 600px)" srcset="docs/screens/hero-mobile.webp">
+<img src="docs/screens/hero.webp" alt="Kachana: the name in the middle of a wall of threads with their pictures" width="100%">
+</picture></h1>
 
 [![CI](https://github.com/eingorz/kachana/actions/workflows/ci.yml/badge.svg)](https://github.com/eingorz/kachana/actions/workflows/ci.yml)
 
@@ -7,8 +10,6 @@ only by invite.
 
 > [!NOTE]
 > This is an early version, 0.4.0.
-
-![The main page: boards on the left, active threads in the middle, a preview of the selected thread on the right](docs/screens/home.webp)
 
 ## Features
 
@@ -27,16 +28,26 @@ only by invite.
 The admin of an instance can see who wrote an anonymous post. Moderators and everyone else cannot, and the rules page of
 every instance says so.
 
-![A thread: the first post with its picture stays on the left, replies with quotes and reactions are on the right](docs/screens/thread.webp)
-
 <p>
-<img src="docs/screens/catalog.webp" alt="The catalog of a board: a grid of threads with their pictures" width="69%">
-<img src="docs/screens/feed.webp" alt="The feed on a phone: one picture with its text and reactions over the whole screen" width="29%">
+<picture>
+<source media="(max-width: 600px)" srcset="docs/screens/phones-mobile.webp">
+<img src="docs/screens/phones.webp" alt="Three phones: the feed, a thread and the list of boards" width="100%">
+</picture>
 </p>
 
-![Ctrl K: results for the word schnitzel and commands](docs/screens/search.webp)
+<p>
+<picture>
+<source media="(max-width: 600px)" srcset="docs/screens/thread-mobile.webp">
+<img src="docs/screens/thread.webp" alt="A whole thread about a cat that sits on the server" width="100%">
+</picture>
+</p>
 
-![Statistics for the admin: numbers in a grid and a chart of posts and threads by day](docs/screens/statistics.webp)
+<p>
+<picture>
+<source media="(max-width: 600px)" srcset="docs/screens/search-mobile.webp">
+<img src="docs/screens/search.webp" alt="Ctrl K: threads and posts for the word schnitzel" width="100%">
+</picture>
+</p>
 
 ## Install
 
@@ -70,7 +81,7 @@ go build ./cmd/kachana
 ./kachana
 ```
 
-To look around first, `./kachana demo --data demo` starts an instance full of made-up people and posts, the one in the screenshots. Keep
+To look around first, `./kachana demo --data demo` starts an instance full of made-up people and posts. Keep
 it on your computer: all its accounts share one password.
 
 HTTPS, ports, backups and updates are described in [Running Kachana](docs/running.md).
@@ -108,3 +119,4 @@ JavaScript for the feed, live replies and keys. All data is in one directory. Mo
 
 [MIT](LICENSE). The licences of dependencies are printed by `kachana licenses`.
 The fonts [Geist Mono](internal/web/static/Geist-OFL.txt) and [Syne](internal/web/static/Syne-OFL.txt) are under the OFL 1.1.
+The photos in the screenshots are public domain or CC0, [by these people](docs/screens/photos.md).
